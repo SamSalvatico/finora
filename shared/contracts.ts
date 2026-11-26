@@ -1,0 +1,25 @@
+export type ISODate = string;
+export type DecimalString = string;
+export type Action = 'buy' | 'sell' | 'redemption';
+export type AssetType = 'etf' | 'bond' | 'certificate' | 'fund';
+export type Quotation = 'per-unit' | 'percentage';
+export type EntryKind = 'transactions' | 'prices' | 'cash';
+export type Account = {id:string;name:string;institution:string;kind:'bank'|'broker';trackingStart:ISODate|null;trackingEnd:ISODate|null};
+export type Instrument = {id:string;name:string;isin:string|null;assetType:AssetType;quotation:Quotation};
+export type TransactionInput = {accountId:string;instrumentId:string;date:ISODate;action:Action;quantity:DecimalString;quote:DecimalString;fee:DecimalString;actualTotal:DecimalString|null;note?:string};
+export type Transaction = TransactionInput & {id:string;withinDayOrder:number};
+export type Price = {instrumentId:string;date:ISODate;quote:DecimalString};
+export type CashSnapshot = {accountId:string;date:ISODate;balance:DecimalString};
+export type EntryRow = TransactionInput | Price | CashSnapshot;
+export type RowError = {row?:number;field?:string;message:string;conflictingTransactionId?:string};
+export type ApiFailure = {code:string;errors:RowError[]};
+export type Duplicate = {key:string;rows:number[];existingIds:string[]};
+export type BatchRequest = {kind:EntryKind;rows:EntryRow[];acknowledgedDuplicateKeys?:string[]};
+export type BatchPreview = {rows:EntryRow[];errors:RowError[];duplicates:Duplicate[]};
+export type SavedBatch = {records:EntryRow[]};
+export class DomainError extends Error {
+ status:number; code:string; errors:RowError[];
+ constructor(message:string,status=422,errors:RowError[]=[{message}],code='validation') {
+  super(message);this.status=status;this.code=code;this.errors=errors;
+ }
+}
