@@ -1,8 +1,10 @@
+import {DomainError} from '../shared/contracts.ts';
 import type {FastifyInstance} from 'fastify';
 import type Database from 'better-sqlite3';
-import type {BatchRequest,EntryKind} from '../shared/contracts.ts';
+import type {BatchRequest,EntryKind,ReportFilter,AssetType} from '../shared/contracts.ts';
 import {createMetadata,listRecords,mutateRecord,reorder,saveBatch,validateBatch} from './records.ts';
 import type {Collection} from './records.ts';
+import {holdingsAt,wealthSeries,comparePeriod} from './reports.ts';
 const text={type:'string',minLength:1,maxLength:1000};
 const decimal={type:'string',pattern:'^-?\\d+(?:\\.\\d+)?$',maxLength:1000};
 const day={type:'string',pattern:'^\\d{4}-\\d{2}-\\d{2}$'};
@@ -18,6 +20,15 @@ function rowSchema(kind:Collection,patch=false) {return {type:'object',propertie
 const batchSchema={type:'object',properties:{kind:{type:'string',enum:['transactions','prices','cash']},rows:{type:'array',minItems:1,items:{type:'object'}},acknowledgedDuplicateKeys:{type:'array',items:text}},required:['kind','rows'],additionalProperties:false,
  allOf:(['transactions','prices','cash'] as const).map(kind=>({if:{properties:{kind:{const:kind}}},then:{properties:{rows:{type:'array',items:rowSchema(kind)}}}}))};
 export function registerRoutes(app:FastifyInstance,db:Database.Database) {
+ for(const kind of ['holdings','wealth','comparison'] as const) app.get('/api/reports/'+kind,async request=>{
+  const params=new URLSearchParams(request.url.split('?')[1]||'');
+  const array=(key:string)=>params.getAll(key).flatMap(value=>value.split(',')).filter(Boolean);
+  const assetTypes=array('assetTypes');
+  if(assetTypes.some(value=>!['etf','bond','certificate','fund'].includes(value)))throw new DomainError('Unknown asset type');
+  if(params.has('includeCash')&&!['true','false'].includes(params.get('includeCash')!))throw new DomainError('includeCash must be true or false');
+  const filter:ReportFilter={accountIds:array('accountIds'),assetTypes:assetTypes as AssetType[],includeCash:params.get('includeCash')!=='false'};
+  return kind==='holdings'?holdingsAt(db,params.get('date')||'',filter):kind==='wealth'?wealthSeries(db,params.get('from')||'',params.get('to')||'',filter):comparePeriod(db,params.get('from')||'',params.get('to')||'',filter);
+ });
  for(const kind of ['accounts','instruments','transactions','prices','cash'] as const) {
   const path='/api/'+kind;
   app.get(path,async request=>{

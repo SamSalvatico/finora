@@ -23,3 +23,9 @@ export class DomainError extends Error {
   super(message);this.status=status;this.code=code;this.errors=errors;
  }
 }
+export type ReportFilter={accountIds?:string[];assetTypes?:AssetType[];includeCash:boolean};
+export type Holding={accountId:string;accountName:string;instrumentId:string;instrumentName:string;assetType:AssetType;quotation:Quotation;quantity:string;remainingCost:string;averageCost:string|null;value:string|null;unrealizedProfitLoss:string|null;priceDate:string|null;quote:string|null};
+export type CashValuation={accountId:string;accountName:string;value:string|null;sourceDate:string|null};
+export type WealthPoint={date:string;complete:boolean;total:string|null;knownSubtotal:string;investmentValue:string|null;cashValue:string|null;sources:{component:string;date:string|null}[];missing:string[]};
+export type HoldingsReport=WealthPoint&{holdings:Holding[];cash:CashValuation[];purchaseCost:string;unrealizedProfitLoss:string|null};
+export type PeriodComparison={from:string;to:string;startingValue:string|null;endingValue:string|null;absoluteChange:string|null;percentageChange:string|null;reason:string|null};
