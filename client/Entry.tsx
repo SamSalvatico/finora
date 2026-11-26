@@ -14,7 +14,7 @@ export function Entry({kind,accounts,instruments,revision,onSaved,onPaste,initia
  const fields=kind==='transactions'?['date','accountId','instrumentId','action','quantity','quote','fee','actualTotal','note']:kind==='prices'?['date','instrumentId','quote']:['date','accountId','balance'];
  const labels:Record<string,string>={date:'Date',accountId:'Account',instrumentId:'Instrument',action:'Action',quantity:'Quantity or nominal amount',quote:'Quote',fee:'Fee',actualTotal:draft.action==='buy'?'Total paid':'Total received',note:'Note',balance:'Balance'};
  useEffect(()=>{let live=true;request<Saved[]>('/api/'+kind).then(rows=>{if(live)setRecords(rows);}).catch(e=>{if(live)setErrors(e.errors??[{message:e.message}]);});return()=>{live=false;};},[kind,revision]);
- const focus=(field='date')=>requestAnimationFrame(()=>form.current?.querySelector<HTMLInputElement>(`[name="${field}"]`)?.focus());
+ const focus=(field='date')=>{const input=form.current?.querySelector<HTMLInputElement>(`[name="${field}"]`);input?.focus();if(field==='date')input?.select();};
  const showError=(next:RowError[])=>{setErrors(next);const first=fields.find(field=>next.some(e=>e.field===field));if(first)focus(first);};
  const keyFor=(row:Saved)=>'id'in row?row.id:('instrumentId'in row?row.instrumentId:row.accountId)+'/'+row.date;
  function newRow(){setEditing(null);setDraft(blank({date:draft.date,accountId:draft.accountId,instrumentId:draft.instrumentId,action:draft.action}));setReset(n=>n+1);setErrors([]);focus();}
