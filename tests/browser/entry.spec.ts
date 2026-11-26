@@ -1,0 +1,53 @@
+import {test,expect} from '@playwright/test';import {seed,pick,fillTransaction} from './helpers.ts';
+test('keyboard entry retains IDs and date, searches instruments, and guards picker Enter',async({page,request})=>{
+ const {a,i}=await seed(request,'keyboard');await page.goto('/');await fillTransaction(page,a.name,i.name);
+ await page.getByLabel('Note',{exact:true}).press('Enter');await expect(page.getByRole('status')).toContainText('Saved');
+ await expect(page.getByLabel('Date',{exact:true})).toBeFocused();await expect(page.getByLabel('Account',{exact:true})).toHaveValue(a.name);
+ await expect(page.getByLabel('Instrument',{exact:true})).toHaveValue(new RegExp(i.name));
+ await page.keyboard.press('Tab');await expect(page.getByLabel('Account',{exact:true})).toBeFocused();await page.keyboard.press('Shift+Tab');await expect(page.getByLabel('Date',{exact:true})).toBeFocused();
+ await page.getByLabel('Quantity or nominal amount').fill('2');await page.getByLabel('Quote',{exact:true}).fill('7');await page.getByLabel('Fee',{exact:true}).fill('0');
+ await pick(page,'Instrument',i.isin);await expect(page.getByRole('table',{name:'Saved transactions'}).getByRole('row')).toHaveCount(2);
+ await page.getByLabel('Note',{exact:true}).press('Enter');await expect(page.getByRole('table',{name:'Saved transactions'}).getByRole('row')).toHaveCount(3);
+ const records=await (await request.get('/api/transactions?accountId='+a.id)).json();expect(records.map((r:any)=>r.instrumentId)).toEqual([i.id,i.id]);
+});
+test('validation and server errors preserve draft; repeated Enter saves only once',async({page,request})=>{
+ const {a,i}=await seed(request,'errors');await page.goto('/');await fillTransaction(page,a.name,i.name);
+ await page.getByLabel('Date',{exact:true}).fill('31/02/2024');await page.getByLabel('Note',{exact:true}).fill('keep this');await page.getByLabel('Note',{exact:true}).press('Enter');
+ await expect(page.getByRole('alert')).toContainText('calendar');await expect(page.getByLabel('Date',{exact:true})).toBeFocused();await expect(page.getByLabel('Note',{exact:true})).toHaveValue('keep this');
+ await page.getByLabel('Date',{exact:true}).fill('01/01/2024');
+ await page.route('**/api/transactions',route=>route.request().method()==='POST'?route.fulfill({status:500,contentType:'application/json',body:JSON.stringify({code:'server_error',errors:[{message:'Temporary failure'}]})}):route.continue());
+ await page.getByLabel('Note',{exact:true}).press('Enter');await expect(page.getByRole('alert')).toContainText('Temporary failure');await expect(page.getByLabel('Quantity or nominal amount')).toHaveValue('10');
+ await page.unroute('**/api/transactions');
+ await page.route('**/api/transactions',async route=>{if(route.request().method()==='POST')await new Promise(r=>setTimeout(r,300));await route.continue();});
+ await page.getByLabel('Note',{exact:true}).press('Enter');await page.keyboard.press('Enter');await expect(page.getByRole('status')).toContainText('Saved');
+ expect((await (await request.get('/api/transactions?accountId='+a.id)).json()).length).toBe(1);
+});
+test('metadata and corrections work with keyboard, Escape, reorder and delete confirmation',async({page,request})=>{
+ await page.goto('/');await page.getByRole('button',{name:'Accounts & instruments'}).press('Enter');
+ await page.getByLabel('Account name').fill('Keyboard metadata');await page.getByLabel('Institution').fill('Bank');await page.getByRole('button',{name:'Save account',exact:true}).press('Enter');await expect(page.getByRole('status')).toContainText('Saved account');
+ await page.getByLabel('Instrument name').fill('Keyboard fund');await page.getByRole('button',{name:'Save instrument',exact:true}).press('Enter');await expect(page.getByRole('status')).toContainText('Saved instrument');
+ await page.getByRole('button',{name:'Transactions',exact:true}).press('Enter');await fillTransaction(page,'Keyboard metadata','Keyboard fund');await page.getByLabel('Note',{exact:true}).press('Enter');
+ const table=page.getByRole('table',{name:'Saved transactions'});const row=table.getByRole('row').filter({hasText:'Keyboard fund'});await row.getByRole('button',{name:'Edit',exact:true}).press('Enter');
+ await page.getByLabel('Quote',{exact:true}).fill('9');await page.keyboard.press('Escape');await expect(page.getByRole('button',{name:'Save transaction',exact:true})).toBeVisible();
+ await row.getByRole('button',{name:'Edit',exact:true}).press('Enter');await page.getByLabel('Quote',{exact:true}).fill('6');await page.getByLabel('Note',{exact:true}).press('Enter');await expect(row).toContainText('6');
+ page.once('dialog',dialog=>dialog.dismiss());await row.getByRole('button',{name:'Delete',exact:true}).press('Enter');await expect(row).toBeVisible();
+ page.once('dialog',dialog=>dialog.accept());await row.getByRole('button',{name:'Delete',exact:true}).press('Enter');await expect(row).toHaveCount(0);
+});
+test('entry drafts survive navigation and instrument search can replace a retained ID',async({page,request})=>{
+ const {a,i}=await seed(request,'navigation');const other=await (await request.post('/api/instruments',{data:{name:i.name,isin:'TWIN-NAV',assetType:'fund',quotation:'per-unit'}})).json();
+ await page.goto('/');await fillTransaction(page,a.name,i.isin);await page.getByLabel('Note',{exact:true}).fill('unsaved history');
+ await page.getByRole('button',{name:'Prices',exact:true}).click();await page.getByRole('button',{name:'Transactions',exact:true}).click();
+ await expect(page.getByLabel('Note',{exact:true})).toHaveValue('unsaved history');
+ await pick(page,'Instrument',other.isin);await page.getByLabel('Note',{exact:true}).press('Enter');await expect(page.getByRole('status')).toContainText('Saved');
+ const records=await (await request.get('/api/transactions?accountId='+a.id)).json();expect(records[0].instrumentId).toBe(other.id);
+});
+test('keyboard same-day reordering refreshes cost and rejects an overselling order',async({page,request})=>{
+ const {a,i}=await seed(request,'ordering');const ids=[];
+ for(const patch of [{action:'buy',quantity:'10',quote:'5'},{action:'sell',quantity:'5',quote:'5'},{action:'buy',quantity:'10',quote:'7'}])ids.push((await (await request.post('/api/transactions',{data:{date:'2024-01-01',accountId:a.id,instrumentId:i.id,fee:'0',actualTotal:null,...patch}})).json()).id);
+ await page.goto('/');const rows=page.getByRole('table',{name:'Saved transactions'}).getByRole('row').filter({hasText:i.name});await expect(rows).toHaveCount(3);
+ let saved=page.waitForResponse(r=>r.url().endsWith('/api/transactions/order'));await rows.nth(2).getByRole('button',{name:'Move earlier'}).press('Enter');await saved;
+ let report=await (await request.get('/api/reports/holdings?date=2024-01-01&includeCash=false&accountIds='+a.id)).json();expect(report.holdings[0].remainingCost).toBe('90');
+ await expect(rows.nth(2)).toContainText('sell');saved=page.waitForResponse(r=>r.url().endsWith('/api/transactions/order'));await rows.nth(2).getByRole('button',{name:'Move earlier'}).press('Enter');await saved;
+ await expect(rows.nth(1)).toContainText('sell');saved=page.waitForResponse(r=>r.url().endsWith('/api/transactions/order'));await rows.nth(1).getByRole('button',{name:'Move earlier'}).press('Enter');await saved;await expect(page.getByRole('alert')).toContainText('exceeds');
+ expect((await (await request.get('/api/transactions?accountId='+a.id)).json()).map((r:any)=>r.id)).toEqual(ids);
+});

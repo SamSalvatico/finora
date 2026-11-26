@@ -16,3 +16,18 @@ export function parseDecimal(text:string):string {
  return value.replace(',','.');
 }
 export function displayDate(date:string) { return `${date.slice(8,10)}/${date.slice(5,7)}/${date.slice(0,4)}`; }
+
+import type {EntryKind,EntryRow,RowError} from './contracts.ts';
+export function draftToRow(kind:EntryKind,draft:Record<string,string>):{row:EntryRow|null;errors:RowError[]} {
+ const errors:RowError[]=[],row:Record<string,string|null>={};
+ const fields=kind==='transactions'?['date','accountId','instrumentId','action','quantity','quote','fee','actualTotal','note']:kind==='prices'?['date','instrumentId','quote']:['date','accountId','balance'];
+ for(const field of fields) {
+  const text=draft[field]??'';
+  try {
+   if(field==='date')row.date=parseDate(text,false);
+   else if(['quantity','quote','fee','actualTotal','balance'].includes(field))row[field]=field==='actualTotal'&&!text.trim()?null:parseDecimal(field==='fee'&&!text.trim()?'0':text);
+   else {if((field==='accountId'||field==='instrumentId')&&!text)throw new DomainError('Select an existing '+(field==='accountId'?'account':'instrument'));row[field]=text;}
+  }catch(e){errors.push({field,message:(e as Error).message});}
+ }
+ return {row:errors.length?null:row as EntryRow,errors};
+}
