@@ -110,14 +110,15 @@ export function App() {
                   />
                 </div>
               ))}
-            {view === "metadata" ? (
+            <div hidden={view !== "metadata"}>
               <Metadata
                 onPendingChange={setPending}
                 accounts={accounts}
                 instruments={instruments}
                 onSaved={changed}
               />
-            ) : view === "reports" ? (
+            </div>
+            {view === "metadata" ? null : view === "reports" ? (
               <Suspense fallback={<p role="status">Loading reports…</p>}>
                 <Reports accounts={accounts} revision={revision} />
               </Suspense>

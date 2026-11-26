@@ -300,9 +300,10 @@ export function Metadata({
                     <div className="row-actions">
                       <button
                         onClick={() => {
-                          setAccountId(a.id);
+                          const { id, ...fields } = a;
+                          setAccountId(id);
                           setAccount({
-                            ...a,
+                            ...fields,
                             trackingStart: a.trackingStart
                               ? displayDate(a.trackingStart)
                               : "",
@@ -354,8 +355,9 @@ export function Metadata({
                     <div className="row-actions">
                       <button
                         onClick={() => {
-                          setInstrumentId(i.id);
-                          setInstrument({ ...i, isin: i.isin ?? "" });
+                          const { id, ...fields } = i;
+                          setInstrumentId(id);
+                          setInstrument({ ...fields, isin: i.isin ?? "" });
                         }}
                       >
                         Edit instrument
