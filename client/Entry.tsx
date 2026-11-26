@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type {
   Account,
   Instrument,
@@ -44,12 +44,16 @@ export function Entry({
   onPaste,
   initialState,
   onStateChange,
+  onPendingChange,
+  locked = false,
 }: {
   kind: EntryKind;
   accounts: Account[];
   instruments: Instrument[];
   revision: number;
   onSaved: () => void;
+  onPendingChange?: (pending: boolean) => void;
+  locked?: boolean;
   initialState?: EntryState;
   onStateChange?: (state: EntryState) => void;
   onPaste?: (context: Record<string, string>) => void;
@@ -118,13 +122,18 @@ export function Entry({
       live = false;
     };
   }, [kind, revision]);
-  const focus = (field = "date") => {
+  const [focusTarget, setFocusTarget] = useState<{ field: string } | null>(
+    null,
+  );
+  const focus = (field = "date") => setFocusTarget({ field });
+  useLayoutEffect(() => {
+    if (!focusTarget) return;
     const input = form.current?.querySelector<HTMLInputElement>(
-      `[name="${field}"]`,
+      `[name="${focusTarget.field}"]`,
     );
     input?.focus();
-    if (field === "date") input?.select();
-  };
+    if (focusTarget.field === "date") input?.select();
+  }, [focusTarget]);
   const showError = (next: RowError[]) => {
     setErrors(next);
     const first = fields.find((field) => next.some((e) => e.field === field));
@@ -136,7 +145,8 @@ export function Entry({
       : ("instrumentId" in row ? row.instrumentId : row.accountId) +
         "/" +
         row.date;
-  function newRow() {
+  function newRow(force = false) {
+    if ((saving.current || locked) && !force) return;
     setEditing(null);
     setDraft(
       blank({
@@ -151,6 +161,7 @@ export function Entry({
     focus();
   }
   function cancel() {
+    if (saving.current || locked) return;
     if (editing) {
       setEditing(null);
       setDraft(priorDraft.current);
@@ -168,9 +179,9 @@ export function Entry({
     };
     window.addEventListener("keydown", handler);
     return () => window.removeEventListener("keydown", handler);
-  }, [draft.date, draft.accountId, draft.instrumentId, draft.action]);
+  }, [draft.date, draft.accountId, draft.instrumentId, draft.action, locked]);
   async function save() {
-    if (saving.current) return;
+    if (saving.current || locked) return;
     setStatus("");
     const parsed = draftToRow(kind, draft);
     if (!parsed.row) {
@@ -179,6 +190,7 @@ export function Entry({
     }
     saving.current = true;
     setBusy(true);
+    onPendingChange?.(true);
     try {
       await write(
         "/api/" + kind + (editing ? "/" + keyFor(editing) : ""),
@@ -186,7 +198,7 @@ export function Entry({
         editing ? "PATCH" : "POST",
       );
       setStatus("Saved " + singular + ". Ready for another row.");
-      newRow();
+      newRow(true);
       onSaved();
     } catch (e) {
       showError(
@@ -197,9 +209,11 @@ export function Entry({
     } finally {
       saving.current = false;
       setBusy(false);
+      onPendingChange?.(false);
     }
   }
   function edit(row: Saved) {
+    if (saving.current || locked) return;
     priorDraft.current = draft;
     setEditing(row);
     setDraft({
@@ -429,7 +443,7 @@ export function Entry({
                 Cancel edit · Esc
               </button>
             )}
-            <button type="button" onClick={newRow}>
+            <button type="button" onClick={() => newRow()}>
               New row · Alt+N
             </button>
             <span role="status">{status}</span>

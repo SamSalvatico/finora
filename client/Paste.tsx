@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type {
   Account,
   Instrument,
@@ -19,6 +19,7 @@ export function Paste({
   accounts,
   instruments,
   onSaved,
+  onPendingChange,
   onClose,
 }: {
   kind: EntryKind;
@@ -26,6 +27,7 @@ export function Paste({
   accounts: Account[];
   instruments: Instrument[];
   onSaved: () => void;
+  onPendingChange?: (pending: boolean) => void;
   onClose: () => void;
 }) {
   const [text, setText] = useState(""),
@@ -90,23 +92,24 @@ export function Paste({
       ),
     );
   }
-  function focusError(error: RowError) {
-    requestAnimationFrame(() => {
-      const row = panel.current?.querySelector<HTMLElement>(
-        `[data-paste-row="${error.row}"]`,
-      );
-      const field = error.field
-        ? row?.querySelector<HTMLElement>(
-            `[aria-label="Row ${error.row} ${labels[error.field]}"]`,
-          )
-        : null;
-      (
-        field ??
-        row?.querySelector<HTMLElement>("input,select") ??
-        textarea.current
-      )?.focus();
-    });
-  }
+  const [focusTarget, setFocusTarget] = useState<RowError | null>(null);
+  const focusError = (error: RowError) => setFocusTarget({ ...error });
+  useLayoutEffect(() => {
+    if (!focusTarget) return;
+    const row = panel.current?.querySelector<HTMLElement>(
+      `[data-paste-row="${focusTarget.row}"]`,
+    );
+    const field = focusTarget.field
+      ? row?.querySelector<HTMLElement>(
+          `[aria-label="Row ${focusTarget.row} ${labels[focusTarget.field]}"]`,
+        )
+      : null;
+    (
+      field ??
+      row?.querySelector<HTMLElement>("input,select") ??
+      textarea.current
+    )?.focus();
+  }, [focusTarget]);
   async function review(next = raw) {
     if (saving.current) return;
     const result = resolvePaste(next, resolutionContext);
@@ -162,6 +165,7 @@ export function Paste({
     saving.current = true;
     setBusy(true);
     setStatus("");
+    onPendingChange?.(true);
     try {
       const response = await write<SavedBatch>("/api/batches", {
         kind,
@@ -179,7 +183,7 @@ export function Paste({
       );
       version.current++;
       onSaved();
-      textarea.current?.focus();
+      focusError({ message: "" });
     } catch (e) {
       const errors =
         e instanceof RequestError
@@ -192,6 +196,7 @@ export function Paste({
     } finally {
       saving.current = false;
       setBusy(false);
+      onPendingChange?.(false);
     }
   }
   return (
@@ -226,6 +231,7 @@ export function Paste({
           placeholder="Paste tab-separated rows from your spreadsheet"
           onChange={(e) => {
             setText(e.target.value);
+            setRaw([]);
             invalidate();
           }}
         />

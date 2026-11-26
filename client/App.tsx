@@ -36,10 +36,10 @@ export function App() {
       live = false;
     };
   }, [revision]);
-  const [paste, setPaste] = useState<{
-    kind: EntryKind;
-    context: Record<string, string>;
-  } | null>(null);
+  const [pastes, setPastes] = useState<
+    Partial<Record<EntryKind, Record<string, string>>>
+  >({});
+  const [pending, setPending] = useState(false);
   const drafts = useRef<Partial<Record<EntryKind, EntryState>>>({});
   const changed = () => setRevision((n) => n + 1);
   return (
@@ -54,80 +54,99 @@ export function App() {
           <span className="local-label">Local · EUR</span>
         </span>
       </header>
-      <div className="app-layout">
-        <nav aria-label="Main navigation">
-          <p className="nav-label">Record history</p>
-          {(
-            [
-              ["transactions", "Transactions"],
-              ["prices", "Prices"],
-              ["cash", "Cash snapshots"],
-              ["reports", "Reports"],
-              ["metadata", "Accounts & instruments"],
-            ] as const
-          ).map(([key, label]) => (
-            <button
-              key={key}
-              aria-current={view === key ? "page" : undefined}
-              onClick={() => setView(key)}
-            >
-              {label}
-            </button>
-          ))}
-          <p className="nav-note">
-            Manual records.
-            <br />
-            Independent cash.
-            <br />
-            Dated observations.
-          </p>
-        </nav>
-        <main id="main">
-          {error && (
-            <p role="alert" className="error-list">
-              {error}
+      <fieldset disabled={pending} className="app-interactions">
+        <div className="app-layout">
+          <nav aria-label="Main navigation">
+            <p className="nav-label">Record history</p>
+            {(
+              [
+                ["transactions", "Transactions"],
+                ["prices", "Prices"],
+                ["cash", "Cash snapshots"],
+                ["reports", "Reports"],
+                ["metadata", "Accounts & instruments"],
+              ] as const
+            ).map(([key, label]) => (
+              <button
+                key={key}
+                aria-current={view === key ? "page" : undefined}
+                onClick={() => setView(key)}
+              >
+                {label}
+              </button>
+            ))}
+            <p className="nav-note">
+              Manual records.
+              <br />
+              Independent cash.
+              <br />
+              Dated observations.
             </p>
-          )}
-          {paste && (
-            <div hidden={view !== paste.kind}>
-              <Paste
-                key={paste.kind}
-                kind={paste.kind}
-                context={paste.context}
+          </nav>
+          <main id="main">
+            {error && (
+              <p role="alert" className="error-list">
+                {error}
+              </p>
+            )}
+            {(["transactions", "prices", "cash"] as const)
+              .filter((kind) => pastes[kind])
+              .map((kind) => (
+                <div key={kind} hidden={view !== kind}>
+                  <Paste
+                    kind={kind}
+                    context={pastes[kind]!}
+                    accounts={accounts}
+                    instruments={instruments}
+                    onSaved={changed}
+                    onPendingChange={setPending}
+                    onClose={() =>
+                      setPastes((previous) => {
+                        const next = { ...previous };
+                        delete next[kind];
+                        return next;
+                      })
+                    }
+                  />
+                </div>
+              ))}
+            {view === "metadata" ? (
+              <Metadata
+                onPendingChange={setPending}
                 accounts={accounts}
                 instruments={instruments}
                 onSaved={changed}
-                onClose={() => setPaste(null)}
               />
-            </div>
-          )}
-          {view === "metadata" ? (
-            <Metadata
-              accounts={accounts}
-              instruments={instruments}
-              onSaved={changed}
-            />
-          ) : view === "reports" ? (
-            <Suspense fallback={<p role="status">Loading reports…</p>}>
-              <Reports accounts={accounts} revision={revision} />
-            </Suspense>
-          ) : (
-            <Entry
-              key={view}
-              kind={view}
-              onPaste={(context) => setPaste({ kind: view, context })}
-              initialState={drafts.current[view]}
-              onStateChange={(state) => {
-                drafts.current[view] = state;
-              }}
-              accounts={accounts}
-              instruments={instruments}
-              revision={revision}
-              onSaved={changed}
-            />
-          )}
-        </main>
-      </div>
+            ) : view === "reports" ? (
+              <Suspense fallback={<p role="status">Loading reports…</p>}>
+                <Reports accounts={accounts} revision={revision} />
+              </Suspense>
+            ) : (
+              <Entry
+                key={view}
+                kind={view}
+                locked={pending}
+                onPendingChange={setPending}
+                onPaste={(context) =>
+                  setPastes((previous) =>
+                    previous[view]
+                      ? previous
+                      : { ...previous, [view]: context },
+                  )
+                }
+                initialState={drafts.current[view]}
+                onStateChange={(state) => {
+                  drafts.current[view] = state;
+                }}
+                accounts={accounts}
+                instruments={instruments}
+                revision={revision}
+                onSaved={changed}
+              />
+            )}
+          </main>
+        </div>
+      </fieldset>
       <footer>
         All amounts in EUR. Recorded values may be older than the report date.
       </footer>

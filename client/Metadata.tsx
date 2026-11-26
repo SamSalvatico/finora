@@ -6,10 +6,12 @@ export function Metadata({
   accounts,
   instruments,
   onSaved,
+  onPendingChange,
 }: {
   accounts: Account[];
   instruments: Instrument[];
   onSaved: () => void;
+  onPendingChange?: (pending: boolean) => void;
 }) {
   const accountBlank = {
     name: "",
@@ -36,6 +38,7 @@ export function Metadata({
     if (saving.current) return;
     saving.current = true;
     setBusy(true);
+    onPendingChange?.(true);
     setError("");
     setStatus("");
     try {
@@ -71,6 +74,7 @@ export function Metadata({
     } finally {
       saving.current = false;
       setBusy(false);
+      onPendingChange?.(false);
     }
   }
   async function remove(kind: "accounts" | "instruments", id: string) {

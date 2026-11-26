@@ -633,3 +633,10 @@ summary {
 .numeric {
   white-space: nowrap;
 }
+.app-interactions {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  min-inline-size: 0;
+  width: 100%;
+}
