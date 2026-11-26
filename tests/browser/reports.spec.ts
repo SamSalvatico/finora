@@ -53,3 +53,44 @@ test("reports show exact P&L, missing observations, and updated historical value
     ),
   ).toBeVisible();
 });
+
+test("cash details and totals change together only when report filters are applied", async ({
+  page,
+  request,
+}) => {
+  const { a } = await seed(request, "applied-cash-filter");
+  await request.post("/api/cash", {
+    data: { accountId: a.id, date: "2024-01-01", balance: "100" },
+  });
+  await page.goto("/");
+  await page.getByRole("button", { name: "Reports", exact: true }).click();
+  await page.getByLabel("Holdings date").fill("01/01/2024");
+  await page.getByLabel("From date").fill("01/01/2024");
+  await page.getByLabel("To date").fill("02/01/2024");
+  await page.getByLabel("Report account").selectOption(a.id);
+  await page.getByRole("button", { name: "Update reports" }).click();
+  await expect(page.locator(".totals strong").first()).toHaveText("100.00 EUR");
+  await expect(
+    page.getByRole("table", { name: "Cash valuations" }),
+  ).toContainText("100.00 EUR");
+  await page.getByLabel("Include cash").uncheck();
+  await expect(
+    page.getByRole("table", { name: "Cash valuations" }),
+  ).toContainText("100.00 EUR");
+  await expect(page.locator(".totals strong").first()).toHaveText("100.00 EUR");
+  await page.getByRole("button", { name: "Update reports" }).click();
+  await expect(page.locator(".totals strong").first()).toHaveText("0.00 EUR");
+  await expect(
+    page.getByRole("table", { name: "Cash valuations" }),
+  ).toHaveCount(0);
+  await page.getByLabel("Include cash").check();
+  await expect(
+    page.getByRole("table", { name: "Cash valuations" }),
+  ).toHaveCount(0);
+  await expect(page.locator(".totals strong").first()).toHaveText("0.00 EUR");
+  await page.getByRole("button", { name: "Update reports" }).click();
+  await expect(
+    page.getByRole("table", { name: "Cash valuations" }),
+  ).toContainText("100.00 EUR");
+  await expect(page.locator(".totals strong").first()).toHaveText("100.00 EUR");
+});

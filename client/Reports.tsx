@@ -245,7 +245,7 @@ export function Reports({
               No investment holdings in this date and filter selection.
             </p>
           )}
-          {cash && (
+          {report.cash.length > 0 && (
             <>
               <h3>Independent cash snapshots</h3>
               <div className="table-scroll">
