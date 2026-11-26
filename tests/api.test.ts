@@ -363,3 +363,104 @@ test("batches are atomic, duplicate review is explicit and stale previews are re
     await s.close();
   }
 });
+
+test("ISINs are canonical and case-only duplicates are rejected on create and edit", async () => {
+  const s = await setup();
+  try {
+    const payload = {
+      name: "Canonical ETF",
+      isin: "  ie00AbcDef12  ",
+      assetType: "etf",
+      quotation: "per-unit",
+    };
+    const created = await s.call("POST", "/api/instruments", payload);
+    assert.equal(created.statusCode, 201);
+    const instrument = created.json();
+    assert.equal(instrument.isin, "IE00ABCDEF12");
+    for (const isin of ["IE00ABCDEF12", "ie00abcdef12", " Ie00AbCdEf12 "]) {
+      const duplicate = await s.call("POST", "/api/instruments", {
+        ...payload,
+        name: "Duplicate ETF",
+        isin,
+      });
+      assert.equal(duplicate.statusCode, 409);
+      assert.equal(duplicate.json().errors[0].field, "isin");
+    }
+    const rejectedEdit = await s.call(
+      "PATCH",
+      "/api/instruments/" + s.instrument.id,
+      { name: "Must roll back", isin: "ie00abcdef12" },
+    );
+    assert.equal(rejectedEdit.statusCode, 409);
+    const unchanged = (await s.call("GET", "/api/instruments"))
+      .json()
+      .find((row: any) => row.id === s.instrument.id);
+    assert.equal(unchanged.name, "ETF");
+    assert.equal(unchanged.isin, null);
+    const selfEdit = await s.call(
+      "PATCH",
+      "/api/instruments/" + instrument.id,
+      { isin: "ie00abcdef12" },
+    );
+    assert.equal(selfEdit.statusCode, 200);
+    assert.equal(selfEdit.json().isin, "IE00ABCDEF12");
+    await s.call("PATCH", "/api/instruments/" + instrument.id, { isin: null });
+    assert.equal(
+      (
+        await s.call("PATCH", "/api/instruments/" + s.instrument.id, {
+          isin: "ie00abcdef12",
+        })
+      ).statusCode,
+      200,
+    );
+  } finally {
+    await s.close();
+  }
+});
+
+test("existing mixed-case ISIN records remain intact while new collisions are rejected", async () => {
+  const s = await setup();
+  try {
+    s.db
+      .prepare("UPDATE instruments SET isin=? WHERE id=?")
+      .run("ie00legacy12", s.instrument.id);
+    s.db
+      .prepare(
+        "INSERT INTO instruments(id,name,isin,asset_type,quotation) VALUES(?,?,?,?,?)",
+      )
+      .run("legacy-twin", "Legacy twin", "IE00LEGACY12", "etf", "per-unit");
+    await s.call("POST", "/api/transactions", s.row());
+    const before = (await s.call("GET", "/api/instruments")).json();
+    const transactions = (await s.call("GET", "/api/transactions")).json();
+    const collision = await s.call("POST", "/api/instruments", {
+      name: "Third copy",
+      isin: "Ie00Legacy12",
+      assetType: "etf",
+      quotation: "per-unit",
+    });
+    assert.equal(collision.statusCode, 409);
+    assert.deepEqual((await s.call("GET", "/api/instruments")).json(), before);
+    assert.deepEqual(
+      (await s.call("GET", "/api/transactions")).json(),
+      transactions,
+    );
+    assert.equal(
+      (await s.call("PATCH", "/api/instruments/legacy-twin", { isin: null }))
+        .statusCode,
+      200,
+    );
+    const corrected = await s.call(
+      "PATCH",
+      "/api/instruments/" + s.instrument.id,
+      { name: "Corrected original" },
+    );
+    assert.equal(corrected.statusCode, 200);
+    assert.equal(corrected.json().isin, "IE00LEGACY12");
+    assert.deepEqual(
+      (await s.call("GET", "/api/transactions")).json(),
+      transactions,
+    );
+  } finally {
+    await s.close();
+  }
+});

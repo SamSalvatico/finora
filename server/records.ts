@@ -361,7 +361,7 @@ export function mutateRecord(
       if (!old) throw new DomainError("Record not found", 404);
       let next = patch ? { ...old, ...patch } : null;
       if (kind === "accounts" || kind === "instruments") {
-        if (next) next = normalizeMetadata(kind, next);
+        if (next) next = normalizeMetadata(db, kind, next);
         if (
           kind === "instruments" &&
           next &&
@@ -428,6 +428,7 @@ export function mutateRecord(
     .immediate();
 }
 function normalizeMetadata(
+  db: Database.Database,
   kind: "accounts" | "instruments",
   input: object,
 ): any {
@@ -449,7 +450,22 @@ function normalizeMetadata(
       row.trackingStart > row.trackingEnd
     )
       failure("trackingEnd", "Tracking end must be on or after tracking start");
-  } else row.isin = row.isin?.trim() || null;
+  } else {
+    row.isin = row.isin?.trim().toUpperCase() || null;
+    if (
+      row.isin &&
+      db
+        .prepare(
+          "SELECT id FROM instruments WHERE isin = ? COLLATE NOCASE AND id <> ? LIMIT 1",
+        )
+        .get(row.isin, row.id)
+    )
+      failure(
+        "isin",
+        "This ISIN is already assigned to another instrument. Resolve the existing ISIN explicitly.",
+        409,
+      );
+  }
   return row;
 }
 export function createMetadata(
@@ -457,9 +473,13 @@ export function createMetadata(
   kind: "accounts" | "instruments",
   input: object,
 ) {
-  const row = normalizeMetadata(kind, { ...input, id: randomUUID() });
-  insert(db, kind, row);
-  return row;
+  return db
+    .transaction(() => {
+      const row = normalizeMetadata(db, kind, { ...input, id: randomUUID() });
+      insert(db, kind, row);
+      return row;
+    })
+    .immediate();
 }
 export function reorder(
   db: Database.Database,
