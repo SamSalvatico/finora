@@ -1,0 +1,39 @@
+import { expect, type APIRequestContext, type Page } from "@playwright/test";
+export async function seed(request: APIRequestContext, suffix: string) {
+  const a = await (
+    await request.post("/api/accounts", {
+      data: { name: "Broker " + suffix, institution: "Bank", kind: "broker" },
+    })
+  ).json();
+  const i = await (
+    await request.post("/api/instruments", {
+      data: {
+        name: "ETF " + suffix,
+        isin: "ISIN-" + suffix,
+        assetType: "etf",
+        quotation: "per-unit",
+      },
+    })
+  ).json();
+  return { a, i };
+}
+export async function pick(page: Page, label: string, value: string) {
+  const input = page.getByRole("combobox", { name: label, exact: true });
+  await input.fill(value);
+  await expect(
+    page
+      .getByRole("listbox", { name: label + " matches" })
+      .getByRole("option")
+      .first(),
+  ).toBeVisible();
+  await input.press("ArrowDown");
+  await input.press("Enter");
+}
+export async function fillTransaction(page: Page, a: string, i: string) {
+  await page.getByLabel("Date", { exact: true }).fill("01/01/2024");
+  await pick(page, "Account", a);
+  await pick(page, "Instrument", i);
+  await page.getByLabel("Quantity or nominal amount").fill("10");
+  await page.getByLabel("Quote", { exact: true }).fill("5");
+  await page.getByLabel("Fee", { exact: true }).fill("7");
+}
