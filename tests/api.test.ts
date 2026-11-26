@@ -1,0 +1,82 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {openDatabase} from '../server/db.ts';
+import {buildApp} from '../server/app.ts';
+async function setup() {
+ const db=openDatabase(':memory:');const app=buildApp({db});
+ const call=async(method:string,url:string,payload?:unknown,headers:Record<string,string|undefined>={})=>app.inject({method:method as any,url,payload:payload as any,headers:{host:'localhost',...headers}});
+ const account=(await call('POST','/api/accounts',{name:'Broker',institution:'Bank',kind:'broker'})).json();
+ const instrument=(await call('POST','/api/instruments',{name:'ETF',assetType:'etf',quotation:'per-unit'})).json();
+ const row=(patch:Record<string,unknown>={})=>({date:'2024-01-01',accountId:account.id,instrumentId:instrument.id,action:'buy',quantity:'10',quote:'5',fee:'7',actualTotal:null,note:'',...patch});
+ return {db,app,call,account,instrument,row,close:async()=>{await app.close();db.close();}};
+}
+test('API CRUD retains exact decimals and protects dependent metadata',async()=>{
+ const s=await setup();try {
+ assert.ok(s.account.id);assert.ok(s.instrument.id);
+ const created=await s.call('POST','/api/transactions',s.row({quote:'5.7000'}));assert.equal(created.statusCode,201);const t=created.json();
+ assert.equal(t.quote,'5.7000');assert.equal(t.withinDayOrder,1);
+ assert.equal((await s.call('PATCH','/api/instruments/'+s.instrument.id,{quotation:'percentage'})).statusCode,409);
+ assert.equal((await s.call('DELETE','/api/accounts/'+s.account.id)).statusCode,409);
+ assert.equal((await s.call('PATCH','/api/transactions/'+t.id,{fee:'0'})).json().fee,'0');
+ assert.equal((await s.call('POST','/api/prices',{instrumentId:s.instrument.id,date:'2024-01-01',quote:'8'})).statusCode,201);
+ assert.equal((await s.call('POST','/api/cash',{accountId:s.account.id,date:'2024-01-01',balance:'-5.00'})).statusCode,201);
+ assert.equal((await s.call('PATCH',`/api/prices/${s.instrument.id}/2024-01-01`,{quote:'9'})).statusCode,200);
+ assert.equal((await s.call('PATCH',`/api/cash/${s.account.id}/2024-01-01`,{balance:'0'})).statusCode,200);
+ assert.equal((await s.call('GET','/api/transactions?from=2025-01-01')).json().length,0);
+ for(const url of [`/api/transactions/${t.id}`,`/api/prices/${s.instrument.id}/2024-01-01`,`/api/cash/${s.account.id}/2024-01-01`,`/api/instruments/${s.instrument.id}`,`/api/accounts/${s.account.id}`]) assert.equal((await s.call('DELETE',url)).statusCode,204,url);
+ assert.equal((await s.call('DELETE','/api/transactions/absent')).statusCode,404);
+ }finally{await s.close();}
+});
+test('API rejects malformed dates, financial numbers, unknown fields, currency and unsafe writes',async()=>{
+ const s=await setup();try {
+ for(const patch of [{quantity:2},{quote:'1,2'},{quantity:'0'},{fee:'-1'},{date:'2024-02-30'},{currency:'USD'},{unexpected:true},{instrumentId:'missing'}]) assert.ok((await s.call('POST','/api/transactions',s.row(patch))).statusCode>=400,JSON.stringify(patch));
+ assert.equal((await s.call('POST','/api/accounts',{name:'Bad',institution:'X',kind:'bank',trackingStart:'2025-01-01',trackingEnd:'2024-01-01'})).statusCode,422);
+ for(const headers of [{host:'evil.example'},{origin:'https://evil.example'},{'sec-fetch-site':'cross-site'}]) assert.equal((await s.call('POST','/api/transactions',s.row(),headers)).statusCode,403);
+ assert.equal((await s.call('POST','/api/transactions','not-json',{'content-type':'text/plain'})).statusCode,415);
+ assert.equal((await s.call('POST','/api/transactions',s.row(),{host:'localhost',origin:'http://localhost'})).statusCode,201);
+ }finally{await s.close();}
+});
+test('historical edits and deletions revalidate both holdings and roll back on overselling',async()=>{
+ const s=await setup();try {
+ const buy=(await s.call('POST','/api/transactions',s.row())).json();
+ const sale=(await s.call('POST','/api/transactions',s.row({date:'2024-02-01',action:'sell',quantity:'10'}))).json();
+ const other=(await s.call('POST','/api/accounts',{name:'Other',institution:'B',kind:'broker'})).json();
+ const before=(await s.call('GET','/api/transactions')).json();
+ for(const patch of [{quantity:'9'},{accountId:other.id},{date:'2024-03-01'}]) {
+ const response=await s.call('PATCH','/api/transactions/'+buy.id,patch);assert.equal(response.statusCode,422);assert.equal(response.json().errors[0].conflictingTransactionId,sale.id);
+ assert.deepEqual((await s.call('GET','/api/transactions')).json(),before);
+ }
+ assert.equal((await s.call('DELETE','/api/transactions/'+buy.id)).statusCode,422);
+ assert.deepEqual((await s.call('GET','/api/transactions')).json(),before);
+ }finally{await s.close();}
+});
+test('same-day reorder is explicit, complete and atomic',async()=>{
+ const s=await setup();try {
+ const records=[];for(const patch of [{fee:'0'},{action:'sell',quantity:'5',fee:'0'},{quote:'7',fee:'0'}])records.push((await s.call('POST','/api/transactions',s.row(patch))).json());
+ const order={accountId:s.account.id,instrumentId:s.instrument.id,date:'2024-01-01',transactionIds:[records[0].id,records[2].id,records[1].id]};
+ assert.equal((await s.call('PUT','/api/transactions/order',order)).statusCode,200);
+ const before=(await s.call('GET','/api/transactions')).json();
+ assert.deepEqual(before.map((t:any)=>t.id),order.transactionIds);
+ assert.equal((await s.call('PUT','/api/transactions/order',{...order,transactionIds:[records[1].id,records[0].id,records[2].id]})).statusCode,422);
+ assert.deepEqual((await s.call('GET','/api/transactions')).json(),before);
+ assert.equal((await s.call('PUT','/api/transactions/order',{...order,transactionIds:[records[0].id]})).statusCode,422);
+ }finally{await s.close();}
+});
+test('batches are atomic, duplicate review is explicit and stale previews are revalidated',async()=>{
+ const s=await setup();try {
+ const bad={kind:'transactions',rows:[s.row(),s.row({action:'sell',quantity:'11'})]};
+ const response=await s.call('POST','/api/batches',bad);assert.equal(response.statusCode,422);assert.equal(response.json().errors[0].row,2);assert.deepEqual((await s.call('GET','/api/transactions')).json(),[]);
+ const batch={kind:'transactions',rows:[s.row(),s.row({quote:'5.0'})]};
+ const preview=(await s.call('POST','/api/batches/preview',batch)).json();assert.equal(preview.duplicates.length,1);
+ assert.equal((await s.call('POST','/api/batches',batch)).statusCode,409);
+ assert.equal((await s.call('POST','/api/batches',{...batch,acknowledgedDuplicateKeys:preview.duplicates.map((d:any)=>d.key)})).statusCode,201);
+ const next={kind:'transactions',rows:[s.row()]};const p=(await s.call('POST','/api/batches/preview',next)).json();
+ await s.call('POST','/api/transactions',s.row());
+ assert.equal((await s.call('POST','/api/batches',{...next,acknowledgedDuplicateKeys:p.duplicates.map((d:any)=>d.key)})).statusCode,409);
+ for(const [kind,row] of [['prices',{instrumentId:s.instrument.id,date:'2024-01-01',quote:'8'}],['cash',{accountId:s.account.id,date:'2024-01-01',balance:'0'}]] as const) {
+ const batch={kind,rows:[row]};assert.equal((await s.call('POST','/api/batches/preview',batch)).json().errors.length,0);
+ await s.call('POST','/api/'+kind,row);
+ assert.equal((await s.call('POST','/api/batches',batch)).statusCode,409);
+ }
+ }finally{await s.close();}
+});

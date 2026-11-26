@@ -1,0 +1,151 @@
+import type Database from 'better-sqlite3';
+import {randomUUID,createHash} from 'node:crypto';
+import {DomainError} from '../shared/contracts.ts';
+import type {Account,Instrument,Transaction,TransactionInput,Price,CashSnapshot,EntryKind,EntryRow,BatchRequest,BatchPreview,Duplicate,RowError} from '../shared/contracts.ts';
+import {parseDate,parseDecimal} from '../shared/input.ts';
+import {Decimal,replayHolding} from './finance.ts';
+export type RecordMap={accounts:Account;instruments:Instrument;transactions:Transaction;prices:Price;cash:CashSnapshot};
+export type Collection=keyof RecordMap;
+const tables={accounts:'accounts',instruments:'instruments',transactions:'transactions',prices:'prices',cash:'cash_snapshots'};
+const columns:Record<Collection,Record<string,string>>={
+ accounts:{id:'id',name:'name',institution:'institution',kind:'kind',trackingStart:'tracking_start',trackingEnd:'tracking_end'},
+ instruments:{id:'id',name:'name',isin:'isin',assetType:'asset_type',quotation:'quotation'},
+ transactions:{id:'id',accountId:'account_id',instrumentId:'instrument_id',date:'date',withinDayOrder:'within_day_order',action:'action',quantity:'quantity',quote:'quote',fee:'fee',actualTotal:'actual_total',note:'note'},
+ prices:{instrumentId:'instrument_id',date:'date',quote:'quote'},cash:{accountId:'account_id',date:'date',balance:'balance'}
+};
+export function listRecords<K extends Collection>(db:Database.Database,kind:K):RecordMap[K][] {
+ const selection=Object.entries(columns[kind]).map(([key,column])=>`${column} AS ${key}`).join(',');
+ const order=kind==='transactions'?'date,within_day_order,id':kind==='prices'||kind==='cash'?'date': 'name,id';
+ return db.prepare(`SELECT ${selection} FROM ${tables[kind]} ORDER BY ${order}`).all() as RecordMap[K][];
+}
+function insert(db:Database.Database,kind:Collection,row:object) {
+ const pairs=Object.entries(columns[kind]).filter(([key])=>key in row);
+ db.prepare(`INSERT INTO ${tables[kind]} (${pairs.map(([,v])=>v).join(',')}) VALUES (${pairs.map(()=>'?').join(',')})`).run(...pairs.map(([k])=>(row as Record<string,string|number|null>)[k]));
+}
+function failure(field:string,message:string,status=422):never {throw new DomainError(message,status,[{field,message}]);}
+function decimal(value:string,field:string,positive=false,signed=false) {
+ try {const parsed=parseDecimal(value);const d=new Decimal(parsed);if(!signed&&(positive?d.lte(0):d.lt(0)))failure(field,positive?'Enter a positive quantity':'Enter zero or a positive value');return parsed;}
+ catch(e){if(e instanceof DomainError&&e.errors[0]?.field)throw e;return failure(field,'Enter a valid decimal without thousands separators');}
+}
+function date(value:string,field='date') {try{return parseDate(value,true);}catch(e){return failure(field,(e as Error).message);}}
+function normalize(db:Database.Database,kind:EntryKind,row:EntryRow):EntryRow {
+ const r={...row};r.date=date(r.date);
+ if('accountId'in r&&!db.prepare('SELECT id FROM accounts WHERE id=?').get(r.accountId))failure('accountId','Select an existing account');
+ if('instrumentId'in r&&!db.prepare('SELECT id FROM instruments WHERE id=?').get(r.instrumentId))failure('instrumentId','Select an existing instrument');
+ if(kind==='transactions') {const t=r as TransactionInput;t.quantity=decimal(t.quantity,'quantity',true);t.quote=decimal(t.quote,'quote');t.fee=decimal(t.fee??'0','fee');t.actualTotal=t.actualTotal==null?null:decimal(t.actualTotal,'actualTotal');t.note=t.note??'';}
+ else if(kind==='prices')(r as Price).quote=decimal((r as Price).quote,'quote');
+ else (r as CashSnapshot).balance=decimal((r as CashSnapshot).balance,'balance',false,true);
+ return r;
+}
+export function checkHistories(db:Database.Database,transactions:Transaction[]) {
+ const instruments=listRecords(db,'instruments');
+ // Small local history: replay each holding on demand; no cached derived state.
+ const groups=new Map<string,Transaction[]>();
+ for(const t of transactions){const key=JSON.stringify([t.accountId,t.instrumentId]);const group=groups.get(key)??[];group.push(t);groups.set(key,group);}
+ for(const group of groups.values()) replayHolding(group,instruments.find(i=>i.id===group[0].instrumentId)!.quotation,'9999-12-31');
+}
+function signature(t:TransactionInput) {
+ return JSON.stringify([t.date,t.accountId,t.instrumentId,t.action,...[t.quantity,t.quote,t.fee].map(v=>new Decimal(v).toString()),t.actualTotal==null?null:new Decimal(t.actualTotal).toString()]);
+}
+function duplicateKey(value:unknown){return createHash('sha256').update(JSON.stringify(value)).digest('hex');}
+export function validateBatch(db:Database.Database,request:BatchRequest):BatchPreview {
+ const errors:RowError[]=[],rows:EntryRow[]=[],duplicates:Duplicate[]=[];
+ const existing=listRecords(db,'transactions'),candidates=[...existing];
+ const seen=new Map<string,number>();
+ request.rows.forEach((input,index)=>{
+  try {
+   const row=normalize(db,request.kind,input);rows.push(row);
+   if(request.kind==='transactions') {
+    const t=row as TransactionInput;
+    const previous=candidates.filter(e=>e.accountId===t.accountId&&e.instrumentId===t.instrumentId&&e.date===t.date);
+    const next={...t,id:`draft-${index+1}`,withinDayOrder:Math.max(0,...previous.map(e=>e.withinDayOrder))+1};
+    candidates.push(next);rows[rows.length-1]=next;
+    const sig=signature(t);const matches=existing.filter(e=>signature(e)===sig).map(e=>e.id).sort();
+    if(matches.length)duplicates.push({key:duplicateKey([sig,index+1,matches]),rows:[index+1],existingIds:matches});
+    const prior=seen.get(sig);
+    if(prior!==undefined)duplicates.push({key:duplicateKey([sig,prior,index+1]),rows:[prior,index+1],existingIds:[]});
+    else seen.set(sig,index+1);
+   } else {
+    const key=JSON.stringify(request.kind==='prices'?[(row as Price).instrumentId,row.date]:[(row as CashSnapshot).accountId,row.date]);
+    const same=listRecords(db,request.kind).some(e=>JSON.stringify(request.kind==='prices'?[(e as Price).instrumentId,e.date]:[(e as CashSnapshot).accountId,e.date])===key);
+    if(same||seen.has(key))failure('date','An observation already exists for this date. Edit it explicitly.',409);
+    seen.set(key,index+1);
+   }
+  } catch(e) {if(!(e instanceof DomainError))throw e;errors.push(...e.errors.map(error=>({...error,row:index+1})));}
+ });
+ if(!errors.length&&request.kind==='transactions') {
+  try{checkHistories(db,candidates);}catch(e){if(!(e instanceof DomainError))throw e;
+   const conflicting=candidates.find(t=>t.id===e.errors[0]?.conflictingTransactionId);
+   const row=conflicting?.id.startsWith('draft-')?Number(conflicting.id.slice(6)):request.rows.findIndex(t=>'accountId'in t&&'instrumentId'in t&&t.accountId===conflicting?.accountId&&t.instrumentId===conflicting?.instrumentId)+1;
+   errors.push(...e.errors.map(error=>({...error,row:row||undefined})));
+  }
+ }
+ return {rows,errors,duplicates};
+}
+export function saveBatch(db:Database.Database,request:BatchRequest,reviewDuplicates=true) {
+ return db.transaction(()=>{
+  const preview=validateBatch(db,request);
+  if(preview.errors.length)throw new DomainError('Batch not saved',preview.errors.some(e=>e.message.includes('already exists'))?409:422,preview.errors);
+  const unreviewed=reviewDuplicates?preview.duplicates.filter(d=>!request.acknowledgedDuplicateKeys?.includes(d.key)):[];
+  if(unreviewed.length)throw new DomainError('Review potential duplicates before saving',409,unreviewed.flatMap(d=>d.rows.map(row=>({row,message:'Review and acknowledge this potential duplicate'}))),'duplicate_review');
+  const records=preview.rows.map(row=>request.kind==='transactions'?{...row,id:randomUUID()}:row);
+  for(const row of records)insert(db,request.kind,row);
+  return {records};
+ }).immediate();
+}
+function keyMatches(kind:Collection,row:RecordMap[Collection],key:string[]) {
+ if(kind==='prices')return (row as Price).instrumentId===key[0]&&(row as Price).date===key[1];
+ if(kind==='cash')return (row as CashSnapshot).accountId===key[0]&&(row as CashSnapshot).date===key[1];
+ return 'id'in row&&row.id===key[0];
+}
+export function mutateRecord(db:Database.Database,kind:Collection,key:string[],patch?:Record<string,unknown>):RecordMap[Collection]|null {
+ return db.transaction(()=>{
+  const old=listRecords(db,kind).find(row=>keyMatches(kind,row,key));
+  if(!old)throw new DomainError('Record not found',404);
+  let next=patch?{...old,...patch}:null;
+  if(kind==='accounts'||kind==='instruments') {
+   if(next)next=normalizeMetadata(kind,next);
+   if(kind==='instruments'&&next&&(next as Instrument).quotation!==(old as Instrument).quotation&&(db.prepare('SELECT 1 FROM transactions WHERE instrument_id=? UNION ALL SELECT 1 FROM prices WHERE instrument_id=? LIMIT 1').get(key[0],key[0])))failure('quotation','Quotation convention cannot change while dependent records exist',409);
+  }else if(next) {
+   next={...next,...normalize(db,kind,next as EntryRow)};
+   if(kind==='transactions') {
+    const t=next as Transaction,o=old as Transaction;
+    if(t.date!==o.date||t.accountId!==o.accountId||t.instrumentId!==o.instrumentId) t.withinDayOrder=1+Math.max(0,...listRecords(db,'transactions').filter(e=>e.id!==o.id&&e.date===t.date&&e.accountId===t.accountId&&e.instrumentId===t.instrumentId).map(e=>e.withinDayOrder));
+   }
+  }
+  if(kind==='transactions')checkHistories(db,[...listRecords(db,'transactions').filter(t=>t.id!==(old as Transaction).id),...(next?[next as Transaction]:[])]);
+  const where=kind==='prices'?'instrument_id=? AND date=?':kind==='cash'?'account_id=? AND date=?':'id=?';
+  if(next) {const pairs=Object.entries(columns[kind]);db.prepare(`UPDATE ${tables[kind]} SET ${pairs.map(([,column])=>column+'=?').join(',')} WHERE ${where}`).run(...pairs.map(([k])=>(next as any)[k]??null),...key);}
+  else db.prepare(`DELETE FROM ${tables[kind]} WHERE ${where}`).run(...key);
+  return next as RecordMap[Collection]|null;
+ }).immediate();
+}
+function normalizeMetadata(kind:'accounts'|'instruments',input:object):any {
+ const row={...input} as any;
+ row.name=row.name.trim();if(!row.name)failure('name','Enter a name');
+ if(kind==='accounts') {
+  row.institution=row.institution.trim();if(!row.institution)failure('institution','Enter an institution');
+  row.trackingStart=row.trackingStart?date(row.trackingStart,'trackingStart'):null;
+  row.trackingEnd=row.trackingEnd?date(row.trackingEnd,'trackingEnd'):null;
+  if(row.trackingStart&&row.trackingEnd&&row.trackingStart>row.trackingEnd)failure('trackingEnd','Tracking end must be on or after tracking start');
+ }else row.isin=row.isin?.trim()||null;
+ return row;
+}
+export function createMetadata(db:Database.Database,kind:'accounts'|'instruments',input:object) {
+ const row=normalizeMetadata(kind,{...input,id:randomUUID()});insert(db,kind,row);return row;
+}
+export function reorder(db:Database.Database,input:{accountId:string;instrumentId:string;date:string;transactionIds:string[]}) {
+ return db.transaction(()=>{
+  date(input.date);const all=listRecords(db,'transactions');
+  const day=all.filter(t=>t.accountId===input.accountId&&t.instrumentId===input.instrumentId&&t.date===input.date);
+  if(!day.length||day.length!==input.transactionIds.length||new Set(input.transactionIds).size!==day.length||day.some(t=>!input.transactionIds.includes(t.id)))failure('transactionIds','Supply every transaction for this holding and date exactly once');
+  const updated=all.map(t=>day.some(d=>d.id===t.id)?{...t,withinDayOrder:input.transactionIds.indexOf(t.id)+1}:t);
+  checkHistories(db,updated);
+  // Move to unused positive positions first to satisfy the unique order constraint.
+  const offset=Math.max(...day.map(t=>t.withinDayOrder))+day.length;
+  const update=db.prepare('UPDATE transactions SET within_day_order=? WHERE id=?');
+  day.forEach((t,i)=>update.run(offset+i+1,t.id));
+  input.transactionIds.forEach((id,i)=>update.run(i+1,id));
+  return listRecords(db,'transactions');
+ }).immediate();
+}
