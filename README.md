@@ -24,7 +24,7 @@ In Transactions, Prices or Cash snapshots:
 
 - Use **Tab / Shift+Tab** between fields. Search accounts/instruments by name, ISIN or ID; arrows move through matches, **Enter** selects, and **Escape** closes the list.
 - **Enter** in a row saves it and starts another. Account, instrument ID, action and editable date are retained; focus returns to the date. **Alt+N** starts a new row. **Escape** cancels an unsaved edit.
-- Dates use **DD/MM/YYYY**. Decimals accept comma or dot without thousands separators. Inputs are preserved after errors; select an error to return to its field. In-memory entry drafts survive navigation between views, but unsaved drafts are not durable across a browser refresh.
+- Dates use **DD/MM/YYYY**. Decimals accept comma or dot without thousands separators. Fields and navigation pause while a save is pending. Inputs are preserved after errors; select an error to return to its field. In-memory entry drafts survive navigation between views, but unsaved drafts are not durable across a browser refresh.
 - Use Edit/Delete for corrections. Deletions require confirmation. Earlier/Later controls reorder transactions within the same account, instrument and date. Changes that make any later disposal oversell are rejected entirely and identify the conflicting transaction.
 - Purchase fees are included in weighted-average cost. For percentage quotations, quantity is nominal amount. Optional **Total paid / Total received** is the actual settlement total, already including the fee; it overrides the calculated total.
 
@@ -42,7 +42,7 @@ Choose **Paste rows**, paste tab-separated text, then **Preview rows**. Columns,
 
 Use `buy`, `sell` or `redemption`. Trailing transaction fee/actual total/note cells may be blank or omitted; a blank fee means zero. ISO `YYYY-MM-DD` dates are also accepted on paste. Blank account/instrument cells inherit entry context or the preceding resolved row. Filled references must identify an existing ID, ISIN or unambiguous name. Unknown/ambiguous references require explicit selection; nothing is silently created.
 
-Correct cells with the keyboard, then **Review changes**. The preview shows normalized values, resolved entities, sequence, errors and potential duplicates. Check each legitimate duplicate explicitly. Existing price/cash dates require an explicit edit instead of an overwrite. **Save batch** revalidates current storage and saves all rows in one transaction, or saves none and preserves the draft.
+Changing the pasted source clears the previous preview and requires **Preview rows** again. Correct preview cells with the keyboard, then **Review changes**. Paste drafts are kept separately for each entry view. The preview shows normalized values, resolved entities, sequence, errors and potential duplicates. Check each legitimate duplicate explicitly. Existing price/cash dates require an explicit edit instead of an overwrite. **Save batch** revalidates current storage and saves all rows in one transaction, or saves none and preserves the draft.
 
 ## Read reports
 
@@ -62,6 +62,8 @@ npm run test:e2e
 
 Node tests cover decimal financial histories, input normalization, migrations/reopening, HTTP validation, corrections, atomic batches and report completeness. Browser checks use a separate temporary SQLite database and the production build. Playwright needs loopback/browser access; when using a nondefault `PLAYWRIGHT_BROWSERS_PATH`, set it for installation and test execution alike.
 
-Verified on macOS arm64 with Node 26.13.0 and npm 11.20.0: clean locked install, native SQLite loading/reopening, type checking, production build, 25 Node/API checks and 9 Chromium workflows. Production HTTP was additionally checked across server and browser restarts, including historical rollback, independent cash, corrected totals, local-origin write protection and desktop/mobile rendering.
+Verified on macOS arm64 with Node 26.13.0 and npm 11.20.0: clean locked install, native SQLite loading/reopening, type checking, production build, 26 Node/API checks and 14 Chromium workflows. Production HTTP was additionally checked across server and browser restarts, including historical rollback, independent cash, corrected totals, local-origin write protection and desktop/mobile rendering.
 
-Automatic imports/pricing, FX, tax calculations, income ledgers, backup/restore actions, PDF reports and return attribution are deferred. The server computes reports from source records on request; no background jobs or derived-data caches are required.
+Automatic imports/pricing, FX, tax calculations, income ledgers, backup/restore actions, PDF reports and return attribution are deferred. The server computes reports from source records on request; no background jobs or persistent derived-data caches are required. A report request loads source records once and advances holdings and observations in date order.
+
+The final independent review identified delayed-save draft/duplicate risks, stale pasted-source review, and repeated work in long-range reports. All four findings were fixed with regression checks. The report fixture with eight holdings, 20,000 observations and 366 output dates completed in approximately 21 ms on the verified local runtime.

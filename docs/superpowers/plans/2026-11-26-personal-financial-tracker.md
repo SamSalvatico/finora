@@ -164,4 +164,4 @@ Errors use `{ code, errors: [{ row?, field?, message, conflictingTransactionId? 
 
 ## Review and execution boundary
 
-The user selected native execution after reviewing this plan. Tasks 1–7 are implemented and verified on `feat/personal-financial-tracker` in `.worktrees/implementation`; final independent whole-branch review precedes integration. The approved design remains the source of truth. No remote push or publication has occurred.
+The user selected native execution after reviewing this plan. Tasks 1–7 are implemented and verified. The final independent whole-branch review found four important issues, now fixed with regression checks. The approved design remains the source of truth. No remote push or publication has occurred.
