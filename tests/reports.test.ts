@@ -221,3 +221,48 @@ test("report API exposes filtered decimal results and rejects malformed ranges",
     db.close();
   }
 });
+
+test("daily timeline reads source collections once and preserves boundary-day values", () => {
+  const db = openDatabase(":memory:");
+  try {
+    db.exec(`INSERT INTO accounts(id,name,institution,kind,tracking_start,tracking_end) VALUES('a','Main','Bank','broker','2024-01-02','2024-01-05');
+ INSERT INTO instruments(id,name,asset_type,quotation) VALUES('i','ETF','etf','per-unit');
+ INSERT INTO transactions(id,account_id,instrument_id,date,within_day_order,action,quantity,quote,fee) VALUES('buy','a','i','2024-01-02',1,'buy','3','1','0'),('sale','a','i','2024-01-04',1,'sell','1','2','0');
+ INSERT INTO prices VALUES('i','2024-01-03','2'),('i','2024-01-05','3'),('i','2024-01-07','999');
+ INSERT INTO cash_snapshots VALUES('a','2024-01-04','10');`);
+    let reads = 0;
+    const prepare = db.prepare.bind(db);
+    db.prepare = ((sql: string) => {
+      if (/^SELECT /i.test(sql)) reads++;
+      return prepare(sql);
+    }) as typeof db.prepare;
+    const series = wealthSeries(db, "2024-01-01", "2024-01-06", {
+      includeCash: true,
+    });
+    assert.deepEqual(
+      series.map((p) => p.total),
+      ["0", null, null, "14", "16", "0"],
+    );
+    assert.deepEqual(
+      series[2].sources.map((s) => s.date),
+      ["2024-01-03", null],
+    );
+    assert.deepEqual(
+      series[4].sources.map((s) => s.date),
+      ["2024-01-05", "2024-01-04"],
+    );
+    assert.ok(
+      reads <= 5,
+      `Read ${reads} collections; expected at most one read of each source collection per series`,
+    );
+    db.prepare = prepare;
+    db.exec("UPDATE prices SET quote='4' WHERE date='2024-01-05'");
+    assert.equal(
+      wealthSeries(db, "2024-01-05", "2024-01-05", { includeCash: true })[0]
+        .total,
+      "18",
+    );
+  } finally {
+    db.close();
+  }
+});

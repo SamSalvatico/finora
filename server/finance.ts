@@ -23,46 +23,46 @@ export function purchaseCost(
     .plus(transaction.fee)
     .toString();
 }
-export function replayHolding(
-  transactions: Transaction[],
+export type HoldingState = {
+  quantity: string;
+  remainingCost: string;
+  averageCost: string | null;
+};
+export const emptyHolding = (): HoldingState => ({
+  quantity: "0",
+  remainingCost: "0",
+  averageCost: null,
+});
+export function advanceHolding(
+  state: HoldingState,
+  t: Transaction,
   quotation: Quotation,
-  asOf: string,
-) {
-  let quantity = new Decimal(0),
-    cost = new Decimal(0);
-  const sorted = transactions
-    .filter((t) => t.date <= asOf)
-    .toSorted(
-      (a, b) =>
-        a.date.localeCompare(b.date) ||
-        a.withinDayOrder - b.withinDayOrder ||
-        a.id.localeCompare(b.id),
-    );
-  for (const t of sorted) {
-    const amount = new Decimal(t.quantity);
-    if (t.action === "buy") {
-      quantity = quantity.plus(amount);
-      cost = cost.plus(purchaseCost(t, quotation));
+): HoldingState {
+  let quantity = new Decimal(state.quantity),
+    cost = new Decimal(state.remainingCost);
+  const amount = new Decimal(t.quantity);
+  if (t.action === "buy") {
+    quantity = quantity.plus(amount);
+    cost = cost.plus(purchaseCost(t, quotation));
+  } else {
+    if (amount.gt(quantity))
+      throw new DomainError(
+        `Transaction ${t.id} on ${t.date} disposes of ${t.quantity}, but only ${quantity} is available`,
+        422,
+        [
+          {
+            field: "quantity",
+            message: `Transaction ${t.id} on ${t.date} exceeds the available quantity (${quantity})`,
+            conflictingTransactionId: t.id,
+          },
+        ],
+      );
+    if (amount.eq(quantity)) {
+      quantity = new Decimal(0);
+      cost = new Decimal(0);
     } else {
-      if (amount.gt(quantity))
-        throw new DomainError(
-          `Transaction ${t.id} on ${t.date} disposes of ${t.quantity}, but only ${quantity} is available`,
-          422,
-          [
-            {
-              field: "quantity",
-              message: `Transaction ${t.id} on ${t.date} exceeds the available quantity (${quantity})`,
-              conflictingTransactionId: t.id,
-            },
-          ],
-        );
-      if (amount.eq(quantity)) {
-        quantity = new Decimal(0);
-        cost = new Decimal(0);
-      } else {
-        cost = cost.minus(cost.div(quantity).times(amount));
-        quantity = quantity.minus(amount);
-      }
+      cost = cost.minus(cost.div(quantity).times(amount));
+      quantity = quantity.minus(amount);
     }
   }
   return {
@@ -70,4 +70,19 @@ export function replayHolding(
     remainingCost: cost.toString(),
     averageCost: quantity.isZero() ? null : cost.div(quantity).toString(),
   };
+}
+export function replayHolding(
+  transactions: Transaction[],
+  quotation: Quotation,
+  asOf: string,
+): HoldingState {
+  return transactions
+    .filter((t) => t.date <= asOf)
+    .toSorted(
+      (a, b) =>
+        a.date.localeCompare(b.date) ||
+        a.withinDayOrder - b.withinDayOrder ||
+        a.id.localeCompare(b.id),
+    )
+    .reduce((state, t) => advanceHolding(state, t, quotation), emptyHolding());
 }

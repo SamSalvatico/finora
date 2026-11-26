@@ -10,7 +10,12 @@ import type {
 import { DomainError } from "../shared/contracts.ts";
 import { parseDate } from "../shared/input.ts";
 import { listRecords } from "./records.ts";
-import { Decimal, replayHolding } from "./finance.ts";
+import {
+  Decimal,
+  advanceHolding,
+  emptyHolding,
+  type HoldingState,
+} from "./finance.ts";
 function reportDate(value: string) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(value))
     throw new DomainError("Use an ISO report date");
@@ -22,117 +27,160 @@ function range(from: string, to: string) {
   if (from > to)
     throw new DomainError("The end date must be on or after the start date");
 }
+// A request owns its timeline; source records are read once and never cached across requests.
+function timeline(db: Database.Database, filter: ReportFilter) {
+  const accounts = listRecords(db, "accounts").filter(
+    (a) => !filter.accountIds?.length || filter.accountIds.includes(a.id),
+  );
+  const instruments = listRecords(db, "instruments").filter(
+    (i) =>
+      !filter.assetTypes?.length || filter.assetTypes.includes(i.assetType),
+  );
+  const accountIds = new Set(accounts.map((a) => a.id));
+  const instrumentById = new Map(instruments.map((i) => [i.id, i]));
+  const transactions = listRecords(db, "transactions").filter(
+    (t) => accountIds.has(t.accountId) && instrumentById.has(t.instrumentId),
+  );
+  const prices = listRecords(db, "prices").filter((p) =>
+    instrumentById.has(p.instrumentId),
+  );
+  const snapshots = listRecords(db, "cash").filter((p) =>
+    accountIds.has(p.accountId),
+  );
+  const states = new Map<string, HoldingState>();
+  const observedPrices = new Map<string, (typeof prices)[number]>();
+  const observedCash = new Map<string, (typeof snapshots)[number]>();
+  const key = (accountId: string, instrumentId: string) =>
+    JSON.stringify([accountId, instrumentId]);
+  let transactionIndex = 0,
+    priceIndex = 0,
+    cashIndex = 0;
+  return (date: string): HoldingsReport => {
+    while (
+      transactionIndex < transactions.length &&
+      transactions[transactionIndex].date <= date
+    ) {
+      const t = transactions[transactionIndex++];
+      const id = key(t.accountId, t.instrumentId);
+      states.set(
+        id,
+        advanceHolding(
+          states.get(id) ?? emptyHolding(),
+          t,
+          instrumentById.get(t.instrumentId)!.quotation,
+        ),
+      );
+    }
+    while (priceIndex < prices.length && prices[priceIndex].date <= date) {
+      const price = prices[priceIndex++];
+      observedPrices.set(price.instrumentId, price);
+    }
+    while (cashIndex < snapshots.length && snapshots[cashIndex].date <= date) {
+      const snapshot = snapshots[cashIndex++];
+      observedCash.set(snapshot.accountId, snapshot);
+    }
+    const holdings: Holding[] = [],
+      cash: CashValuation[] = [],
+      missing: string[] = [],
+      sources: WealthPoint["sources"] = [];
+    let investment = new Decimal(0),
+      cashTotal = new Decimal(0),
+      cost = new Decimal(0);
+    let investmentComplete = true,
+      cashComplete = true;
+    for (const account of accounts) {
+      if (
+        (account.trackingStart && account.trackingStart > date) ||
+        (account.trackingEnd && account.trackingEnd < date)
+      )
+        continue;
+      for (const instrument of instruments) {
+        const holding = states.get(key(account.id, instrument.id));
+        if (!holding) continue;
+        const price = observedPrices.get(instrument.id);
+        const value = new Decimal(holding.quantity).isZero()
+          ? "0"
+          : price
+            ? new Decimal(holding.quantity)
+                .times(price.quote)
+                .div(instrument.quotation === "percentage" ? 100 : 1)
+                .toString()
+            : null;
+        const pnl =
+          value === null
+            ? null
+            : new Decimal(value).minus(holding.remainingCost).toString();
+        holdings.push({
+          ...holding,
+          accountId: account.id,
+          accountName: account.name,
+          instrumentId: instrument.id,
+          instrumentName: instrument.name,
+          assetType: instrument.assetType,
+          quotation: instrument.quotation,
+          value,
+          unrealizedProfitLoss: pnl,
+          priceDate: price?.date ?? null,
+          quote: price?.quote ?? null,
+        });
+        cost = cost.plus(holding.remainingCost);
+        if (value === null) {
+          investmentComplete = false;
+          missing.push(`Missing price: ${instrument.name} in ${account.name}`);
+        } else investment = investment.plus(value);
+        if (!new Decimal(holding.quantity).isZero())
+          sources.push({
+            component: `${account.name} · ${instrument.name}`,
+            date: price?.date ?? null,
+          });
+      }
+      if (filter.includeCash) {
+        const snapshot = observedCash.get(account.id);
+        cash.push({
+          accountId: account.id,
+          accountName: account.name,
+          value: snapshot?.balance ?? null,
+          sourceDate: snapshot?.date ?? null,
+        });
+        sources.push({
+          component: `${account.name} · Cash`,
+          date: snapshot?.date ?? null,
+        });
+        if (!snapshot) {
+          cashComplete = false;
+          missing.push(`Missing cash snapshot: ${account.name}`);
+        } else cashTotal = cashTotal.plus(snapshot.balance);
+      }
+    }
+    const complete = investmentComplete && cashComplete,
+      knownSubtotal = investment.plus(cashTotal).toString();
+    return {
+      date,
+      holdings,
+      cash,
+      complete,
+      total: complete ? knownSubtotal : null,
+      knownSubtotal,
+      investmentValue: investmentComplete ? investment.toString() : null,
+      cashValue: cashComplete ? cashTotal.toString() : null,
+      purchaseCost: cost.toString(),
+      unrealizedProfitLoss: investmentComplete
+        ? investment.minus(cost).toString()
+        : null,
+      sources,
+      missing,
+    };
+  };
+}
 export function holdingsAt(
   db: Database.Database,
   date: string,
   filter: ReportFilter,
 ): HoldingsReport {
   reportDate(date);
-  const accounts = listRecords(db, "accounts").filter(
-    (a) =>
-      (!filter.accountIds?.length || filter.accountIds.includes(a.id)) &&
-      (!a.trackingStart || a.trackingStart <= date) &&
-      (!a.trackingEnd || a.trackingEnd >= date),
-  );
-  const instruments = listRecords(db, "instruments").filter(
-    (i) =>
-      !filter.assetTypes?.length || filter.assetTypes.includes(i.assetType),
-  );
-  const transactions = listRecords(db, "transactions").filter(
-    (t) => t.date <= date,
-  );
-  const prices = listRecords(db, "prices").filter((p) => p.date <= date);
-  const snapshots = listRecords(db, "cash").filter((p) => p.date <= date);
-  const holdings: Holding[] = [],
-    cash: CashValuation[] = [],
-    missing: string[] = [],
-    sources: WealthPoint["sources"] = [];
-  let investment = new Decimal(0),
-    cashTotal = new Decimal(0),
-    cost = new Decimal(0);
-  let investmentComplete = true,
-    cashComplete = true;
-  for (const account of accounts) {
-    for (const instrument of instruments) {
-      const events = transactions.filter(
-        (t) => t.accountId === account.id && t.instrumentId === instrument.id,
-      );
-      if (!events.length) continue;
-      const holding = replayHolding(events, instrument.quotation, date);
-      const price = prices.findLast((p) => p.instrumentId === instrument.id);
-      const value = new Decimal(holding.quantity).isZero()
-        ? "0"
-        : price
-          ? new Decimal(holding.quantity)
-              .times(price.quote)
-              .div(instrument.quotation === "percentage" ? 100 : 1)
-              .toString()
-          : null;
-      const pnl =
-        value === null
-          ? null
-          : new Decimal(value).minus(holding.remainingCost).toString();
-      holdings.push({
-        ...holding,
-        accountId: account.id,
-        accountName: account.name,
-        instrumentId: instrument.id,
-        instrumentName: instrument.name,
-        assetType: instrument.assetType,
-        quotation: instrument.quotation,
-        value,
-        unrealizedProfitLoss: pnl,
-        priceDate: price?.date ?? null,
-        quote: price?.quote ?? null,
-      });
-      cost = cost.plus(holding.remainingCost);
-      if (value === null) {
-        investmentComplete = false;
-        missing.push(`Missing price: ${instrument.name} in ${account.name}`);
-      } else investment = investment.plus(value);
-      if (!new Decimal(holding.quantity).isZero())
-        sources.push({
-          component: `${account.name} · ${instrument.name}`,
-          date: price?.date ?? null,
-        });
-    }
-    if (filter.includeCash) {
-      const snapshot = snapshots.findLast((s) => s.accountId === account.id);
-      cash.push({
-        accountId: account.id,
-        accountName: account.name,
-        value: snapshot?.balance ?? null,
-        sourceDate: snapshot?.date ?? null,
-      });
-      sources.push({
-        component: `${account.name} · Cash`,
-        date: snapshot?.date ?? null,
-      });
-      if (!snapshot) {
-        cashComplete = false;
-        missing.push(`Missing cash snapshot: ${account.name}`);
-      } else cashTotal = cashTotal.plus(snapshot.balance);
-    }
-  }
-  const complete = investmentComplete && cashComplete,
-    knownSubtotal = investment.plus(cashTotal).toString();
-  return {
-    date,
-    holdings,
-    cash,
-    complete,
-    total: complete ? knownSubtotal : null,
-    knownSubtotal,
-    investmentValue: investmentComplete ? investment.toString() : null,
-    cashValue: cashComplete ? cashTotal.toString() : null,
-    purchaseCost: cost.toString(),
-    unrealizedProfitLoss: investmentComplete
-      ? investment.minus(cost).toString()
-      : null,
-    sources,
-    missing,
-  };
+  return timeline(db, filter)(date);
 }
+
 export function wealthSeries(
   db: Database.Database,
   from: string,
@@ -141,10 +189,12 @@ export function wealthSeries(
 ): WealthPoint[] {
   range(from, to);
   const points: WealthPoint[] = [];
+  const at = timeline(db, filter);
   const cursor = new Date(from + "T00:00:00Z");
   while (cursor.toISOString().slice(0, 10) <= to) {
-    const { holdings, cash, purchaseCost, unrealizedProfitLoss, ...point } =
-      holdingsAt(db, cursor.toISOString().slice(0, 10), filter);
+    const { holdings, cash, purchaseCost, unrealizedProfitLoss, ...point } = at(
+      cursor.toISOString().slice(0, 10),
+    );
     points.push(point);
     cursor.setUTCDate(cursor.getUTCDate() + 1);
     if (point.date === to) break;
@@ -158,8 +208,9 @@ export function comparePeriod(
   filter: ReportFilter,
 ): PeriodComparison {
   range(from, to);
-  const start = holdingsAt(db, from, filter),
-    end = holdingsAt(db, to, filter);
+  const at = timeline(db, filter);
+  const start = at(from),
+    end = at(to);
   const complete = start.total !== null && end.total !== null;
   const absolute = complete
     ? new Decimal(end.total!).minus(start.total!)
