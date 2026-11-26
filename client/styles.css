@@ -627,3 +627,9 @@ summary {
   font-size: 0.8rem;
   color: var(--muted);
 }
+.row-actions {
+  flex-wrap: nowrap;
+}
+.numeric {
+  white-space: nowrap;
+}
