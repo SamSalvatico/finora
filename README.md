@@ -18,13 +18,13 @@ The SQLite database is **`data/financial-life.sqlite`**, resolved from the worki
 
 ## Enter history
 
-Start in **Accounts & instruments**. Give accounts distinct names; create each ETF, bond, certificate or fund once, sharing its ID across accounts. Choose EUR per-unit or percentage-of-nominal quotation before entering dependent records. Tracking dates control report inclusion; empty boundaries are open-ended.
+Start in **Accounts & instruments**. Give accounts distinct names; create each ETF, bond, certificate or fund once, sharing its ID across accounts. ISIN entries are normalized to uppercase and checked without regard to letter case. Existing histories are never merged automatically. Choose EUR per-unit or percentage-of-nominal quotation before entering dependent records. Tracking dates control report inclusion; empty boundaries are open-ended.
 
 In Transactions, Prices or Cash snapshots:
 
 - Use **Tab / Shift+Tab** between fields. Search accounts/instruments by name, ISIN or ID; arrows move through matches, **Enter** selects, and **Escape** closes the list.
 - **Enter** in a row saves it and starts another. Account, instrument ID, action and editable date are retained; focus returns to the date. **Alt+N** starts a new row. **Escape** cancels an unsaved edit.
-- Dates use **DD/MM/YYYY**. Decimals accept comma or dot without thousands separators. Fields and navigation pause while a save is pending. Inputs are preserved after errors; select an error to return to its field. In-memory entry drafts survive navigation between views, but unsaved drafts are not durable across a browser refresh.
+- Dates use **DD/MM/YYYY**. Decimals accept comma or dot without thousands separators. Fields and navigation pause while a save is pending. Inputs are preserved after errors; select an error to return to its field. In-memory entry, paste, account and instrument drafts survive navigation between views, but unsaved drafts are not durable across a browser refresh.
 - Use Edit/Delete for corrections. Deletions require confirmation. Earlier/Later controls reorder transactions within the same account, instrument and date. Changes that make any later disposal oversell are rejected entirely and identify the conflicting transaction.
 - Purchase fees are included in weighted-average cost. For percentage quotations, quantity is nominal amount. Optional **Total paid / Total received** is the actual settlement total, already including the fee; it overrides the calculated total.
 
@@ -46,7 +46,7 @@ Changing the pasted source clears the previous preview and requires **Preview ro
 
 ## Read reports
 
-Select a holdings date, period and account/asset-type filters; cash remains a separate category. Reports use transactions and observations on or before each date, carried forward with their source dates. Missing prices or cash make the combined valuation **incomplete**: the known subtotal is separate, chart points have gaps, and full wealth comparisons are unavailable. Explicit zero balances and zero holdings are known values. Older observations retain their visible dates; there is no automatic pricing.
+Select a holdings date, period and account/asset-type filters, then choose **Update reports** to apply them together. Cash remains a separate category. Reports use transactions and observations on or before each date, carried forward with their source dates. Missing prices or cash make the combined valuation **incomplete**: the known subtotal is separate, chart points have gaps, and full wealth comparisons are unavailable. Explicit zero balances and zero holdings are known values. Older observations retain their visible dates; there is no automatic pricing.
 
 Unrealized profit/loss is recorded value minus remaining purchase cost, before sale fees and taxes. Period wealth change includes new savings and is **not investment return**. A zero starting value has no percentage change.
 
@@ -62,8 +62,10 @@ npm run test:e2e
 
 Node tests cover decimal financial histories, input normalization, migrations/reopening, HTTP validation, corrections, atomic batches and report completeness. Browser checks use a separate temporary SQLite database and the production build. Playwright needs loopback/browser access; when using a nondefault `PLAYWRIGHT_BROWSERS_PATH`, set it for installation and test execution alike.
 
-Verified on macOS arm64 with Node 26.13.0 and npm 11.20.0: clean locked install, native SQLite loading/reopening, type checking, production build, 26 Node/API checks and 14 Chromium workflows. Production HTTP was additionally checked across server and browser restarts, including historical rollback, independent cash, corrected totals, local-origin write protection and desktop/mobile rendering.
+Verified on macOS arm64 with Node 26.13.0 and npm 11.20.0: clean locked install, native SQLite loading/reopening, type checking, production build, 28 Node/API checks and 17 Chromium workflows. Production HTTP was additionally checked across server and browser restarts, including historical rollback, independent cash, corrected totals, local-origin write protection and desktop/mobile rendering.
 
 Automatic imports/pricing, FX, tax calculations, income ledgers, backup/restore actions, PDF reports and return attribution are deferred. The server computes reports from source records on request; no background jobs or persistent derived-data caches are required. A report request loads source records once and advances holdings and observations in date order.
 
 The final independent review identified delayed-save draft/duplicate risks, stale pasted-source review, and repeated work in long-range reports. All four findings were fixed with regression checks. The report fixture with eight holdings, 20,000 observations and 366 output dates completed in approximately 21 ms on the verified local runtime.
+
+Follow-up regression checks cover case-insensitive ISIN conflicts, preservation and saving of metadata edits across navigation, and consistent application of cash report filters.
