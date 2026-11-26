@@ -1,29 +1,374 @@
-import {useRef,useState} from 'react';
-import type {Account,Instrument} from '../shared/contracts.ts';
-import {displayDate,parseDate} from '../shared/input.ts';import {request,write} from './api.ts';
-export function Metadata({accounts,instruments,onSaved}:{accounts:Account[];instruments:Instrument[];onSaved:()=>void}){
- const accountBlank={name:'',institution:'',kind:'broker',trackingStart:'',trackingEnd:''};const instrumentBlank={name:'',isin:'',assetType:'etf',quotation:'per-unit'};
- const [account,setAccount]=useState(accountBlank),[instrument,setInstrument]=useState(instrumentBlank),[accountId,setAccountId]=useState(''),[instrumentId,setInstrumentId]=useState(''),[error,setError]=useState(''),[status,setStatus]=useState(''),[busy,setBusy]=useState(false);const saving=useRef(false);
- async function save(kind:'accounts'|'instruments'){
-  if(saving.current)return;saving.current=true;setBusy(true);setError('');setStatus('');
-  try {const id=kind==='accounts'?accountId:instrumentId;const payload=kind==='accounts'?{...account,trackingStart:account.trackingStart?parseDate(account.trackingStart):null,trackingEnd:account.trackingEnd?parseDate(account.trackingEnd):null}:{...instrument,isin:instrument.isin||null};
-   await write('/api/'+kind+(id?'/'+id:''),payload,id?'PATCH':'POST');
-   if(kind==='accounts'){setAccount(accountBlank);setAccountId('');}else{setInstrument(instrumentBlank);setInstrumentId('');}setStatus('Saved '+(kind==='accounts'?'account':'instrument'));onSaved();
-  }catch(e){setError((e as Error).message);}finally{saving.current=false;setBusy(false);}
- }
- async function remove(kind:'accounts'|'instruments',id:string){if(!confirm('Delete this '+(kind==='accounts'?'account':'instrument')+'? Referenced records must be handled first.'))return;try{await request('/api/'+kind+'/'+id,{method:'DELETE'});onSaved();setError('');}catch(e){setError((e as Error).message);}}
- return <section><h1>Accounts & instruments</h1><p>Use distinct account names. An instrument is shared across accounts; its ID stays with every transaction and price.</p>{error&&<p role="alert" className="error-list">{error}</p>}<p role="status">{status}</p>
- <div className="metadata-grid"><section><h2>{accountId?'Edit account':'New account'}</h2><form className="stack-form" onSubmit={e=>{e.preventDefault();void save('accounts');}}>
- <label>Account name<input required value={account.name} onChange={e=>setAccount({...account,name:e.target.value})}/></label><label>Institution<input required value={account.institution} onChange={e=>setAccount({...account,institution:e.target.value})}/></label>
- <label>Account kind<select value={account.kind} onChange={e=>setAccount({...account,kind:e.target.value})}><option value="broker">Broker</option><option value="bank">Bank</option></select></label>
- <label>Tracking start<input placeholder="DD/MM/YYYY · optional" value={account.trackingStart} onChange={e=>setAccount({...account,trackingStart:e.target.value})}/></label><label>Tracking end<input placeholder="DD/MM/YYYY · optional" value={account.trackingEnd} onChange={e=>setAccount({...account,trackingEnd:e.target.value})}/></label>
- <div className="form-actions"><button className="primary" disabled={busy}>Save account</button>{accountId&&<button type="button" onClick={()=>{setAccount(accountBlank);setAccountId('');}}>Cancel account edit</button>}</div></form></section>
- <section><h2>{instrumentId?'Edit instrument':'New instrument'}</h2><form className="stack-form" onSubmit={e=>{e.preventDefault();void save('instruments');}}>
- <label>Instrument name<input required value={instrument.name} onChange={e=>setInstrument({...instrument,name:e.target.value})}/></label><label>ISIN<input value={instrument.isin} placeholder="Optional" onChange={e=>setInstrument({...instrument,isin:e.target.value})}/></label>
- <label>Asset type<select value={instrument.assetType} onChange={e=>setInstrument({...instrument,assetType:e.target.value})}>{['etf','bond','certificate','fund'].map(type=><option value={type} key={type}>{type==='etf'?'ETF':type[0].toUpperCase()+type.slice(1)}</option>)}</select></label>
- <label>Quotation convention<select value={instrument.quotation} onChange={e=>setInstrument({...instrument,quotation:e.target.value})}><option value="per-unit">EUR per unit</option><option value="percentage">Percentage of nominal</option></select></label><p className="field-help">Quotation convention is fixed once transactions or prices depend on it.</p>
- <div className="form-actions"><button className="primary" disabled={busy}>Save instrument</button>{instrumentId&&<button type="button" onClick={()=>{setInstrument(instrumentBlank);setInstrumentId('');}}>Cancel instrument edit</button>}</div></form></section></div>
- <h2>Accounts</h2>{accounts.length?<div className="table-scroll"><table><thead><tr><th>Name</th><th>Institution</th><th>Kind</th><th>Tracking dates</th><th>Actions</th></tr></thead><tbody>{accounts.map(a=><tr key={a.id}><td>{a.name}<small>{a.id}</small></td><td>{a.institution}</td><td>{a.kind}</td><td>{a.trackingStart?displayDate(a.trackingStart):'Open start'} – {a.trackingEnd?displayDate(a.trackingEnd):'Open end'}</td><td><div className="row-actions"><button onClick={()=>{setAccountId(a.id);setAccount({...a,trackingStart:a.trackingStart?displayDate(a.trackingStart):'',trackingEnd:a.trackingEnd?displayDate(a.trackingEnd):''});}}>Edit account</button><button onClick={()=>void remove('accounts',a.id)}>Delete account</button></div></td></tr>)}</tbody></table></div>:<p className="empty">Add your first bank or broker account above.</p>}
- <h2>Instruments</h2>{instruments.length?<div className="table-scroll"><table><thead><tr><th>Name / ISIN</th><th>Type</th><th>Quotation</th><th>Actions</th></tr></thead><tbody>{instruments.map(i=><tr key={i.id}><td>{i.name}<small>{i.isin||'No ISIN'} · {i.id}</small></td><td>{i.assetType}</td><td>{i.quotation}</td><td><div className="row-actions"><button onClick={()=>{setInstrumentId(i.id);setInstrument({...i,isin:i.isin??''});}}>Edit instrument</button><button onClick={()=>void remove('instruments',i.id)}>Delete instrument</button></div></td></tr>)}</tbody></table></div>:<p className="empty">Add an ETF, bond, certificate or fund above.</p>}
- </section>;
+import { useRef, useState } from "react";
+import type { Account, Instrument } from "../shared/contracts.ts";
+import { displayDate, parseDate } from "../shared/input.ts";
+import { request, write } from "./api.ts";
+export function Metadata({
+  accounts,
+  instruments,
+  onSaved,
+}: {
+  accounts: Account[];
+  instruments: Instrument[];
+  onSaved: () => void;
+}) {
+  const accountBlank = {
+    name: "",
+    institution: "",
+    kind: "broker",
+    trackingStart: "",
+    trackingEnd: "",
+  };
+  const instrumentBlank = {
+    name: "",
+    isin: "",
+    assetType: "etf",
+    quotation: "per-unit",
+  };
+  const [account, setAccount] = useState(accountBlank),
+    [instrument, setInstrument] = useState(instrumentBlank),
+    [accountId, setAccountId] = useState(""),
+    [instrumentId, setInstrumentId] = useState(""),
+    [error, setError] = useState(""),
+    [status, setStatus] = useState(""),
+    [busy, setBusy] = useState(false);
+  const saving = useRef(false);
+  async function save(kind: "accounts" | "instruments") {
+    if (saving.current) return;
+    saving.current = true;
+    setBusy(true);
+    setError("");
+    setStatus("");
+    try {
+      const id = kind === "accounts" ? accountId : instrumentId;
+      const payload =
+        kind === "accounts"
+          ? {
+              ...account,
+              trackingStart: account.trackingStart
+                ? parseDate(account.trackingStart)
+                : null,
+              trackingEnd: account.trackingEnd
+                ? parseDate(account.trackingEnd)
+                : null,
+            }
+          : { ...instrument, isin: instrument.isin || null };
+      await write(
+        "/api/" + kind + (id ? "/" + id : ""),
+        payload,
+        id ? "PATCH" : "POST",
+      );
+      if (kind === "accounts") {
+        setAccount(accountBlank);
+        setAccountId("");
+      } else {
+        setInstrument(instrumentBlank);
+        setInstrumentId("");
+      }
+      setStatus("Saved " + (kind === "accounts" ? "account" : "instrument"));
+      onSaved();
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      saving.current = false;
+      setBusy(false);
+    }
+  }
+  async function remove(kind: "accounts" | "instruments", id: string) {
+    if (
+      !confirm(
+        "Delete this " +
+          (kind === "accounts" ? "account" : "instrument") +
+          "? Referenced records must be handled first.",
+      )
+    )
+      return;
+    try {
+      await request("/api/" + kind + "/" + id, { method: "DELETE" });
+      onSaved();
+      setError("");
+    } catch (e) {
+      setError((e as Error).message);
+    }
+  }
+  return (
+    <section>
+      <h1>Accounts & instruments</h1>
+      <p>
+        Use distinct account names. An instrument is shared across accounts; its
+        ID stays with every transaction and price.
+      </p>
+      {error && (
+        <p role="alert" className="error-list">
+          {error}
+        </p>
+      )}
+      <p role="status">{status}</p>
+      <div className="metadata-grid">
+        <section>
+          <h2>{accountId ? "Edit account" : "New account"}</h2>
+          <form
+            className="stack-form"
+            onSubmit={(e) => {
+              e.preventDefault();
+              void save("accounts");
+            }}
+          >
+            <label>
+              Account name
+              <input
+                required
+                value={account.name}
+                onChange={(e) =>
+                  setAccount({ ...account, name: e.target.value })
+                }
+              />
+            </label>
+            <label>
+              Institution
+              <input
+                required
+                value={account.institution}
+                onChange={(e) =>
+                  setAccount({ ...account, institution: e.target.value })
+                }
+              />
+            </label>
+            <label>
+              Account kind
+              <select
+                value={account.kind}
+                onChange={(e) =>
+                  setAccount({ ...account, kind: e.target.value })
+                }
+              >
+                <option value="broker">Broker</option>
+                <option value="bank">Bank</option>
+              </select>
+            </label>
+            <label>
+              Tracking start
+              <input
+                placeholder="DD/MM/YYYY · optional"
+                value={account.trackingStart}
+                onChange={(e) =>
+                  setAccount({ ...account, trackingStart: e.target.value })
+                }
+              />
+            </label>
+            <label>
+              Tracking end
+              <input
+                placeholder="DD/MM/YYYY · optional"
+                value={account.trackingEnd}
+                onChange={(e) =>
+                  setAccount({ ...account, trackingEnd: e.target.value })
+                }
+              />
+            </label>
+            <div className="form-actions">
+              <button className="primary" disabled={busy}>
+                Save account
+              </button>
+              {accountId && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setAccount(accountBlank);
+                    setAccountId("");
+                  }}
+                >
+                  Cancel account edit
+                </button>
+              )}
+            </div>
+          </form>
+        </section>
+        <section>
+          <h2>{instrumentId ? "Edit instrument" : "New instrument"}</h2>
+          <form
+            className="stack-form"
+            onSubmit={(e) => {
+              e.preventDefault();
+              void save("instruments");
+            }}
+          >
+            <label>
+              Instrument name
+              <input
+                required
+                value={instrument.name}
+                onChange={(e) =>
+                  setInstrument({ ...instrument, name: e.target.value })
+                }
+              />
+            </label>
+            <label>
+              ISIN
+              <input
+                value={instrument.isin}
+                placeholder="Optional"
+                onChange={(e) =>
+                  setInstrument({ ...instrument, isin: e.target.value })
+                }
+              />
+            </label>
+            <label>
+              Asset type
+              <select
+                value={instrument.assetType}
+                onChange={(e) =>
+                  setInstrument({ ...instrument, assetType: e.target.value })
+                }
+              >
+                {["etf", "bond", "certificate", "fund"].map((type) => (
+                  <option value={type} key={type}>
+                    {type === "etf"
+                      ? "ETF"
+                      : type[0].toUpperCase() + type.slice(1)}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label>
+              Quotation convention
+              <select
+                value={instrument.quotation}
+                onChange={(e) =>
+                  setInstrument({ ...instrument, quotation: e.target.value })
+                }
+              >
+                <option value="per-unit">EUR per unit</option>
+                <option value="percentage">Percentage of nominal</option>
+              </select>
+            </label>
+            <p className="field-help">
+              Quotation convention is fixed once transactions or prices depend
+              on it.
+            </p>
+            <div className="form-actions">
+              <button className="primary" disabled={busy}>
+                Save instrument
+              </button>
+              {instrumentId && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setInstrument(instrumentBlank);
+                    setInstrumentId("");
+                  }}
+                >
+                  Cancel instrument edit
+                </button>
+              )}
+            </div>
+          </form>
+        </section>
+      </div>
+      <h2>Accounts</h2>
+      {accounts.length ? (
+        <div className="table-scroll">
+          <table>
+            <thead>
+              <tr>
+                <th>Name</th>
+                <th>Institution</th>
+                <th>Kind</th>
+                <th>Tracking dates</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              {accounts.map((a) => (
+                <tr key={a.id}>
+                  <td>
+                    {a.name}
+                    <small>{a.id}</small>
+                  </td>
+                  <td>{a.institution}</td>
+                  <td>{a.kind}</td>
+                  <td>
+                    {a.trackingStart
+                      ? displayDate(a.trackingStart)
+                      : "Open start"}{" "}
+                    – {a.trackingEnd ? displayDate(a.trackingEnd) : "Open end"}
+                  </td>
+                  <td>
+                    <div className="row-actions">
+                      <button
+                        onClick={() => {
+                          setAccountId(a.id);
+                          setAccount({
+                            ...a,
+                            trackingStart: a.trackingStart
+                              ? displayDate(a.trackingStart)
+                              : "",
+                            trackingEnd: a.trackingEnd
+                              ? displayDate(a.trackingEnd)
+                              : "",
+                          });
+                        }}
+                      >
+                        Edit account
+                      </button>
+                      <button onClick={() => void remove("accounts", a.id)}>
+                        Delete account
+                      </button>
+                    </div>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      ) : (
+        <p className="empty">Add your first bank or broker account above.</p>
+      )}
+      <h2>Instruments</h2>
+      {instruments.length ? (
+        <div className="table-scroll">
+          <table>
+            <thead>
+              <tr>
+                <th>Name / ISIN</th>
+                <th>Type</th>
+                <th>Quotation</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              {instruments.map((i) => (
+                <tr key={i.id}>
+                  <td>
+                    {i.name}
+                    <small>
+                      {i.isin || "No ISIN"} · {i.id}
+                    </small>
+                  </td>
+                  <td>{i.assetType}</td>
+                  <td>{i.quotation}</td>
+                  <td>
+                    <div className="row-actions">
+                      <button
+                        onClick={() => {
+                          setInstrumentId(i.id);
+                          setInstrument({ ...i, isin: i.isin ?? "" });
+                        }}
+                      >
+                        Edit instrument
+                      </button>
+                      <button onClick={() => void remove("instruments", i.id)}>
+                        Delete instrument
+                      </button>
+                    </div>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      ) : (
+        <p className="empty">Add an ETF, bond, certificate or fund above.</p>
+      )}
+    </section>
+  );
 }

@@ -1,12 +1,24 @@
-import Database from 'better-sqlite3';
-import { readFileSync, mkdirSync } from 'node:fs';
-import { dirname } from 'node:path';
+import Database from "better-sqlite3";
+import { readFileSync, mkdirSync } from "node:fs";
+import { dirname } from "node:path";
 
 type Migration = { version: number; sql: string };
-const initial: Migration[] = [{ version: 1, sql: readFileSync(new URL('./migrations/001-initial.sql', import.meta.url), 'utf8') }];
+const initial: Migration[] = [
+  {
+    version: 1,
+    sql: readFileSync(
+      new URL("./migrations/001-initial.sql", import.meta.url),
+      "utf8",
+    ),
+  },
+];
 export function migrate(db: Database.Database, migrations = initial) {
   for (const migration of migrations) {
-    if ((db.pragma('user_version', { simple: true }) as number) >= migration.version) continue;
+    if (
+      (db.pragma("user_version", { simple: true }) as number) >=
+      migration.version
+    )
+      continue;
     db.transaction(() => {
       db.exec(migration.sql);
       db.pragma(`user_version = ${migration.version}`);
@@ -14,11 +26,14 @@ export function migrate(db: Database.Database, migrations = initial) {
   }
 }
 export function openDatabase(path: string): Database.Database {
-  if (path !== ':memory:') mkdirSync(dirname(path), { recursive: true });
+  if (path !== ":memory:") mkdirSync(dirname(path), { recursive: true });
   const db = new Database(path);
   try {
-    db.pragma('foreign_keys = ON');
+    db.pragma("foreign_keys = ON");
     migrate(db);
     return db;
-  } catch (error) { db.close(); throw error; }
+  } catch (error) {
+    db.close();
+    throw error;
+  }
 }
