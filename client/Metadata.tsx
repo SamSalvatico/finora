@@ -1,19 +1,57 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { assetTypes, exposureLabels, exposuresByAssetType } from "../shared/contracts.ts";
-import type { Account, Instrument, AssetType, Exposure } from "../shared/contracts.ts";
+import type { Account, Instrument, AssetType, Exposure, Price, CashSnapshot } from "../shared/contracts.ts";
 import { displayDate, parseDate } from "../shared/input.ts";
+import { isStale, latestDates, staleAfterDays } from "../shared/freshness.ts";
 import { request, write } from "./api.ts";
+const staleDays = staleAfterDays(import.meta.env.VITE_STALE_AFTER_DAYS);
 export function Metadata({
   accounts,
   instruments,
   onSaved,
   onPendingChange,
+  revision,
+  active,
 }: {
   accounts: Account[];
   instruments: Instrument[];
   onSaved: () => void;
   onPendingChange?: (pending: boolean) => void;
+  revision: number;
+  active: boolean;
 }) {
+  const [observations, setObservations] = useState<{
+    snapshots: Record<string, string>;
+    prices: Record<string, string>;
+  } | null>(null);
+  const [observationError, setObservationError] = useState(false);
+  useEffect(() => {
+    if (!active) return;
+    let live = true;
+    setObservations(null);
+    setObservationError(false);
+    Promise.all([
+      request<CashSnapshot[]>("/api/cash"),
+      request<Price[]>("/api/prices"),
+    ]).then(([snapshots, prices]) => {
+      if (live) setObservations({
+        snapshots: latestDates(snapshots, row => row.accountId),
+        prices: latestDates(prices, row => row.instrumentId),
+      });
+    }).catch(() => {
+      if (live) setObservationError(true);
+    });
+    return () => { live = false; };
+  }, [active, revision]);
+  function observationDate(date: string | undefined, missing: string) {
+    if (observationError) return "Unavailable";
+    if (!observations) return "Loading…";
+    if (!date) return missing;
+    return <div className="observation-date">
+      <time dateTime={date}>{displayDate(date)}</time>
+      {isStale(date, staleDays) && <span className="stale-badge">Stale</span>}
+    </div>;
+  }
   const accountBlank = {
     name: "",
     institution: "",
@@ -349,6 +387,8 @@ export function Metadata({
           </form>
         </section>
       </div>
+      <p className="field-help">Observations are stale when older than {staleDays} calendar days.</p>
+      {observationError && <p role="alert" className="error-list">Could not load latest observation dates. Reopen this page to retry.</p>}
       <h2>Accounts</h2>
       {accounts.length ? (
         <div className="table-scroll">
@@ -360,6 +400,7 @@ export function Metadata({
                 <th>Kind</th>
                 <th>Holds cash</th>
                 <th>Tracking dates</th>
+                <th>Latest snapshot</th>
                 <th>Actions</th>
               </tr>
             </thead>
@@ -379,6 +420,7 @@ export function Metadata({
                       : "Open start"}{" "}
                     – {a.trackingEnd ? displayDate(a.trackingEnd) : "Open end"}
                   </td>
+                  <td>{a.holdsCash ? observationDate(observations?.snapshots[a.id], "No snapshot") : "Not applicable"}</td>
                   <td>
                     <div className="row-actions">
                       <button
@@ -418,10 +460,13 @@ export function Metadata({
             <thead>
               <tr>
                 <th>Name / ISIN</th>
+                <th>Ticker</th>
+                <th>Exchange</th>
                 <th>Type</th>
                 <th>Exposure</th>
                 <th>Default broker</th>
                 <th>Quotation</th>
+                <th>Latest price</th>
                 <th>Actions</th>
               </tr>
             </thead>
@@ -433,10 +478,13 @@ export function Metadata({
                     <small>{i.isin || "No ISIN"}</small>
                     <details className="record-details"><summary>CSV ID</summary><code>{i.id}</code></details>
                   </td>
+                  <td>{i.eodhdTicker || "Not set"}</td>
+                  <td>{i.eodhdExchange || "Not set"}</td>
                   <td>{i.assetType}</td>
                   <td>{exposureLabels[i.exposure]}</td>
                   <td>{accounts.find((a) => a.id === i.defaultBrokerId)?.name ?? "Not assigned"}</td>
                   <td>{i.quotation}</td>
+                  <td>{observationDate(observations?.prices[i.id], "No price")}</td>
                   <td>
                     <div className="row-actions">
                       <button

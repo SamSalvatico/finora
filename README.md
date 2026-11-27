@@ -24,6 +24,10 @@ Keep **Asset type** (the instrument's form) separate from **Exposure** (what it 
 
 Optionally choose a **Default broker** for each instrument in **Accounts & instruments**. Selecting that instrument for a new transaction preselects its broker; you can override the account. Existing transactions retain their recorded accounts. Existing instruments start without a default broker; CSV imports can assign one using `default_broker`.
 
+Both tables show the latest cash snapshot or price date. A **Stale** badge marks dates older than the shared cutoff in calendar days, using the browser's local date. Dates exactly at the cutoff are not stale. Missing observations show **No snapshot** or **No price**; accounts that do not hold cash show **Not applicable**.
+
+Copy the root `.env.sample` to `.env` and set `VITE_STALE_AFTER_DAYS` (default 7). Use a whole number of days, including zero. Missing, blank or invalid values use 7. Restart development mode after a change; for production, rebuild the UI with `npm run build`. This setting belongs in the root `.env`, separate from `server/.env`. The active cutoff appears above the tables.
+
 In Transactions, Prices or Cash snapshots:
 
 - Use **Tab / Shift+Tab** between fields. Search accounts/instruments by name, ISIN or ID; arrows move through matches, **Enter** selects, and **Escape** closes the list.

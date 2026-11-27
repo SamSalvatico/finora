@@ -1,6 +1,57 @@
 import { test, expect } from "@playwright/test";
 import { seed, pick } from "./helpers.ts";
 
+test("both metadata tables show stale latest observations using the configured cutoff", async ({ page, request }) => {
+  await page.clock.setFixedTime(new Date("2026-11-27T12:00:00Z"));
+  const records = [];
+  for (const [label, date] of [["old", "2026-11-23"], ["cutoff", "2026-11-24"], ["recent", "2026-11-25"], ["future", "2026-11-28"], ["missing", null]] as const) {
+    const { a, i } = await seed(request, "freshness-" + label);
+    if (date) {
+      for (const day of [date, "2026-01-01"]) {
+        expect((await request.post("/api/cash", { data: { accountId: a.id, date: day, balance: "0" } })).ok()).toBeTruthy();
+        expect((await request.post("/api/prices", { data: { instrumentId: i.id, date: day, quote: "10" } })).ok()).toBeTruthy();
+      }
+    }
+    records.push({ a, i, label, date });
+  }
+  const cashFree = await seed(request, "freshness-cash-free");
+  expect((await request.patch(`/api/accounts/${cashFree.a.id}`, { data: { holdsCash: false } })).ok()).toBeTruthy();
+  expect((await request.post("/api/cash", { data: { accountId: cashFree.a.id, date: "2026-01-01", balance: "0" } })).ok()).toBeTruthy();
+  await page.goto("/");
+  await page.getByRole("button", { name: "Accounts & instruments", exact: true }).click();
+  await expect(page.getByText("Observations are stale when older than 3 calendar days.", { exact: true })).toBeVisible();
+  for (const { a, i, label, date } of records) {
+    for (const entity of [a, i]) {
+      const row = page.getByRole("row").filter({ hasText: entity.name });
+      if (date) await expect(row.locator("time")).toHaveAttribute("datetime", date);
+      if (label === "missing") await expect(row).toContainText(entity === a ? "No snapshot" : "No price");
+      await expect(row.getByText("Stale", { exact: true })).toHaveCount(label === "old" ? 1 : 0);
+      if (label === "cutoff") await expect(row).toContainText("24/11/2026");
+    }
+  }
+  const cashFreeRow = page.getByRole("row").filter({ hasText: cashFree.a.name });
+  await expect(cashFreeRow).toContainText("Not applicable");
+  await expect(cashFreeRow.getByText("Stale", { exact: true })).toHaveCount(0);
+
+  const old = records[0];
+  await page.getByRole("button", { name: "Cash snapshots", exact: true }).click();
+  await page.getByLabel("Date", { exact: true }).fill("27/11/2026");
+  await pick(page, "Account", old.a.name);
+  await page.getByLabel("Balance", { exact: true }).fill("0");
+  await page.getByRole("button", { name: "Save cash snapshot", exact: true }).click();
+  await expect(page.getByRole("status")).toContainText("Saved cash snapshot");
+  await page.getByRole("button", { name: "Accounts & instruments", exact: true }).click();
+  const refreshed = page.getByRole("row").filter({ hasText: old.a.name });
+  await expect(refreshed).toContainText("27/11/2026");
+  await expect(refreshed.getByText("Stale", { exact: true })).toHaveCount(0);
+  await page.screenshot({ path: test.info().outputPath("freshness-desktop.png"), fullPage: true });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.getByRole("columnheader", { name: "Latest snapshot", exact: true }).scrollIntoViewIfNeeded();
+  await page.getByRole("columnheader", { name: "Latest price", exact: true }).scrollIntoViewIfNeeded();
+  await page.screenshot({ path: test.info().outputPath("freshness-mobile.png"), fullPage: true });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBeTruthy();
+});
+
 test("instrument default brokers are editable and preselect new transactions while allowing overrides", async ({ page, request }) => {
   const { a, i } = await seed(request, "default-broker");
   const other = (await request.post("/api/accounts", { data: { name: "Alternative broker", institution: "Other", kind: "broker" } }));

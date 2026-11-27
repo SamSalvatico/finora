@@ -376,6 +376,23 @@ td {
   background: var(--warning-background);
   color: var(--warning);
 }
+.observation-date {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+.observation-date time {
+  white-space: nowrap;
+}
+.stale-badge {
+  color: var(--warning);
+  background: var(--warning-background);
+  border-radius: var(--radius-control);
+  padding: 0.1rem var(--space-2);
+  font-size: var(--text-caption);
+  font-weight: var(--weight-label);
+}
 .notice p {
   margin: 0.2rem 0;
 }

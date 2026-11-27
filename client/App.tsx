@@ -116,6 +116,8 @@ export function App() {
               ))}
             <div hidden={view !== "metadata"}>
               <Metadata
+                revision={revision}
+                active={view === "metadata"}
                 onPendingChange={setPending}
                 accounts={accounts}
                 instruments={instruments}
