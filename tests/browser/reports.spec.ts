@@ -1,5 +1,36 @@
 import { test, expect } from "@playwright/test";
 import { seed } from "./helpers.ts";
+
+test("financial tables round displayed values while editing and saving retain exact precision", async ({ page, request }) => {
+  const { a, i } = await seed(request, "ui-rounding");
+  const quote = "108.8315789473684210526315789473684210526", quantity = "3.12345";
+  const saved = await request.post("/api/transactions", { data: { accountId: a.id, instrumentId: i.id, date: "2024-01-01", action: "buy", quantity, quote, fee: "0", transactionRef: "rounding-precision" } });
+  expect(saved.ok()).toBeTruthy();
+  const transaction = await saved.json();
+  await page.goto("/");
+  const row = page.getByRole("table", { name: "Saved transactions" }).getByRole("row").filter({ hasText: "rounding-precision" });
+  await expect(row.getByRole("cell").nth(5)).toHaveText("3.12");
+  await expect(row.getByRole("cell").nth(6)).toHaveText("108.83");
+  await expect(row.getByRole("cell").nth(7)).toHaveText("0.00");
+  await row.getByRole("button", { name: "Edit", exact: true }).click();
+  await expect(page.getByLabel("Quote", { exact: true })).toHaveValue(quote);
+  await expect(page.getByLabel("Quantity or nominal amount")).toHaveValue(quantity);
+  await page.getByRole("button", { name: "Save changes", exact: true }).click();
+  await expect(page.getByRole("status")).toContainText("Saved transaction");
+  const stored = await (await request.get("/api/transactions?accountId=" + a.id)).json();
+  expect(stored.find((t: any) => t.id === transaction.id)).toMatchObject({ quote, quantity, fee: "0" });
+  await page.getByRole("button", { name: "Reports", exact: true }).click();
+  await page.getByLabel("Report account").selectOption(a.id);
+  await page.getByLabel("Include cash").uncheck();
+  await page.getByLabel("From date").fill("01/01/2024");
+  await page.getByLabel("To date").fill("02/01/2024");
+  await page.getByRole("button", { name: "Update reports" }).click();
+  const holding = page.getByRole("table", { name: "Dated holdings" }).getByRole("row").filter({ hasText: i.name });
+  await expect(holding.getByRole("cell").nth(1)).toHaveText("3.12");
+  await expect(holding.getByRole("cell").nth(2)).toHaveText("108.83");
+  const report = await (await request.get(`/api/reports/holdings?date=2024-01-02&includeCash=false&accountIds=${a.id}`)).json();
+  expect(report.holdings[0].averageCost.length).toBeGreaterThan(10);
+});
 test("reports show exact P&L, missing observations, and updated historical values", async ({
   page,
   request,

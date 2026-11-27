@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { Decimal as BaseDecimal } from "decimal.js";
 import type {
   Account,
   Instrument,
@@ -10,7 +11,8 @@ import type {
 } from "../shared/contracts.ts";
 import { displayDate, draftToRow } from "../shared/input.ts";
 import { Picker } from "./Picker.tsx";
-import { request, write, RequestError } from "./api.ts";
+import { request, write, RequestError, formatNumber } from "./api.ts";
+const Decimal = BaseDecimal.clone({ precision: 40 });
 type Saved = Transaction | Price | CashSnapshot;
 export type EntryState = {
   draft: Record<string, string>;
@@ -508,16 +510,21 @@ export function Entry({
                     <>
                       <td>{row.withinDayOrder}</td>
                       <td>{row.action}</td>
-                      <td className="numeric">{row.quantity}</td>
+                      <td className="numeric">{formatNumber(row.quantity)}</td>
                     </>
                   )}
                   <td className="numeric">
-                    {"balance" in row ? row.balance : row.quote}
+                    {formatNumber("balance" in row ? row.balance : row.quote)}
                   </td>
                   {"fee" in row && (
                     <>
-                      <td>{row.fee}</td>
-                      <td>{row.actualTotal ?? "Calculated"}</td>
+                      <td className="numeric">{formatNumber(row.fee)}</td>
+                      <td className="numeric">
+                        {formatNumber(row.actualTotal ?? new Decimal(row.quantity)
+                          .times(row.quote)
+                          .div(instruments.find((i) => i.id === row.instrumentId)?.quotation === "percentage" ? 100 : 1)
+                          .toString())}
+                      </td>
                       <td>{row.transactionRef ?? ""}</td>
                     </>
                   )}

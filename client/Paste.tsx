@@ -12,7 +12,7 @@ import type {
 import { parsePaste, resolvePaste, pasteFields } from "../shared/paste.ts";
 import type { RawPasteRow } from "../shared/paste.ts";
 import { Picker } from "./Picker.tsx";
-import { write, RequestError } from "./api.ts";
+import { write, RequestError, displayField } from "./api.ts";
 export function Paste({
   kind,
   context,
@@ -328,7 +328,7 @@ export function Paste({
                             )
                             .map(([key, value]) => (
                               <small key={key}>
-                                {labels[key]}: {value ?? "—"}
+                                {labels[key]}: {displayField(key, value) ?? "—"}
                               </small>
                             ))}
                           {kind === "transactions" && preview && (

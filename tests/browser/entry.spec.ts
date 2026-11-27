@@ -1,5 +1,28 @@
 import { test, expect } from "@playwright/test";
 import { seed, pick, fillTransaction } from "./helpers.ts";
+
+test("settlement displays quote times quantity without fees and retains explicit totals", async ({ page, request }) => {
+  const { a, i } = await seed(request, "settlement-display");
+  const bondResponse = await request.post("/api/instruments", { data: { name: "Settlement bond", assetType: "bond", quotation: "percentage" } });
+  expect(bondResponse.ok()).toBeTruthy();
+  const bond = await bondResponse.json();
+  const cases = [
+    { ref: "fractional-value", instrumentId: i.id, quantity: "0.1", quote: "0.2", actualTotal: null, expected: "0.02" },
+    { ref: "percentage-value", instrumentId: bond.id, quantity: "10000", quote: "98.5", actualTotal: null, expected: "9850.00" },
+    { ref: "explicit-value", instrumentId: i.id, quantity: "10", quote: "5", actualTotal: "123.4500", expected: "123.45" },
+    { ref: "explicit-zero", instrumentId: i.id, quantity: "10", quote: "5", actualTotal: "0", expected: "0.00" },
+    { ref: "precise-value", instrumentId: i.id, quantity: "100000000000000000000.01", quote: "1", actualTotal: null, expected: "100000000000000000000.01" },
+  ];
+  for (const sample of cases) {
+    const response = await request.post("/api/transactions", { data: { accountId: a.id, instrumentId: sample.instrumentId, date: "2024-01-01", action: "buy", quantity: sample.quantity, quote: sample.quote, fee: "7", actualTotal: sample.actualTotal, transactionRef: sample.ref } });
+    expect(response.ok()).toBeTruthy();
+  }
+  await page.goto("/");
+  const table = page.getByRole("table", { name: "Saved transactions" });
+  for (const sample of cases) {
+    await expect(table.getByRole("row").filter({ hasText: sample.ref }).getByRole("cell").nth(8)).toHaveText(sample.expected);
+  }
+});
 test("keyboard entry retains IDs and date, searches instruments, and guards picker Enter", async ({
   page,
   request,
@@ -23,12 +46,12 @@ test("keyboard entry retains IDs and date, searches instruments, and guards pick
   await page.getByLabel("Fee", { exact: true }).fill("0");
   await pick(page, "Instrument", i.isin);
   await expect(
-    page.getByRole("table", { name: "Saved transactions" }).getByRole("row"),
-  ).toHaveCount(2);
+    page.getByRole("table", { name: "Saved transactions" }).getByRole("row").filter({ hasText: i.name }),
+  ).toHaveCount(1);
   await page.getByLabel("Note", { exact: true }).press("Enter");
   await expect(
-    page.getByRole("table", { name: "Saved transactions" }).getByRole("row"),
-  ).toHaveCount(3);
+    page.getByRole("table", { name: "Saved transactions" }).getByRole("row").filter({ hasText: i.name }),
+  ).toHaveCount(2);
   const records = await (
     await request.get("/api/transactions?accountId=" + a.id)
   ).json();

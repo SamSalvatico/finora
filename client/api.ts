@@ -48,8 +48,16 @@ export async function request<T>(path: string, init?: RequestInit): Promise<T> {
 }
 export const write = <T>(path: string, body: unknown, method = "POST") =>
   request<T>(path, { method, body: JSON.stringify(body) });
+export function formatNumber(value: string | number | null | undefined) {
+  return value == null ? "Unavailable" : new Decimal(value).toFixed(2, Decimal.ROUND_HALF_UP);
+}
+export function displayField(field: string, value: string | null | undefined) {
+  return value && ["quantity", "quote", "fee", "actualTotal", "actual_total", "balance"].includes(field) && /^-?\d+(?:\.\d+)?$/.test(value)
+    ? formatNumber(value)
+    : value;
+}
 export function money(value: string | null | undefined) {
   return value == null
     ? "Unavailable"
-    : new Decimal(value).toFixed(2, Decimal.ROUND_HALF_UP) + " EUR";
+    : formatNumber(value) + " EUR";
 }

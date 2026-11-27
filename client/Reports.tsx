@@ -16,7 +16,7 @@ import type {
 } from "../shared/contracts.ts";
 import { assetTypes, exposureLabels } from "../shared/contracts.ts";
 import { displayDate, parseDate } from "../shared/input.ts";
-import { request, money } from "./api.ts";
+import { request, money, formatNumber } from "./api.ts";
 export function Reports({
   accounts,
   revision,
@@ -231,11 +231,11 @@ export function Reports({
                       </small>
                     </td>
                     <td className="numeric">
-                      {h.quantity}
+                      {formatNumber(h.quantity)}
                       {h.quotation === "percentage" ? " nominal" : ""}
                     </td>
                     <td className="numeric">
-                      {h.averageCost ?? "Unavailable"}
+                      {formatNumber(h.averageCost)}
                     </td>
                     <td className="numeric">{money(h.remainingCost)}</td>
                     <td className="numeric">{money(h.value)}</td>
@@ -306,7 +306,7 @@ export function Reports({
                   tickFormatter={displayDate}
                   minTickGap={70}
                 />
-                <YAxis width={90} />
+                <YAxis width={90} tickFormatter={formatNumber} />
                 <Tooltip
                   content={({ active, label }) => {
                     const p = chart.find((p) => p.date === label);
@@ -402,7 +402,7 @@ export function Reports({
                   <dd>
                     {comparison.percentageChange === null
                       ? "Unavailable"
-                      : comparison.percentageChange + "%"}
+                      : formatNumber(comparison.percentageChange) + "%"}
                   </dd>
                 </div>
               </dl>
