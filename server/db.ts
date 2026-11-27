@@ -14,6 +14,7 @@ const initial: Migration[] = [
   { version: 2, sql: readFileSync(new URL("./migrations/002-transaction-references.sql", import.meta.url), "utf8") },
   { version: 3, sql: readFileSync(new URL("./migrations/003-import-receipts.sql", import.meta.url), "utf8") },
   { version: 4, sql: readFileSync(new URL("./migrations/004-account-cash.sql", import.meta.url), "utf8") },
+  { version: 5, sql: readFileSync(new URL("./migrations/005-instrument-classification.sql", import.meta.url), "utf8") },
 ];
 export function migrate(db: Database.Database, migrations = initial) {
   for (const migration of migrations) {

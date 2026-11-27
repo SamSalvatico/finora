@@ -5,8 +5,16 @@ The financial assets tracked by one person across banks and brokers, including t
 ## Language
 
 **Instrument**:
-A particular investment, such as an ETF, bond, certificate, or fund, whose identity is independent of the accounts holding it.
+A particular investment, such as an ETF, bond, stock, certificate, or fund, whose identity is independent of the accounts holding it.
 _Avoid_: Holding, asset name
+
+**Asset type**:
+An instrument's broad form: ETF, bond, stock, certificate or fund.
+_Avoid_: Exposure, tax category
+
+**Exposure**:
+The economic focus of an instrument, such as equity, government bonds, corporate bonds or money market. Exposure is constrained by its asset type and does not specify its tax treatment.
+_Avoid_: Asset type, tax category
 
 **Account**:
 A bank or broker account in which cash or investment holdings are tracked. Separate accounts at the same institution remain distinct.

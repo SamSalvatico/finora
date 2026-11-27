@@ -1,8 +1,9 @@
 import type Database from "better-sqlite3";
 import { randomUUID, createHash } from "node:crypto";
-import { DomainError } from "../shared/contracts.ts";
+import { DomainError, exposuresByAssetType } from "../shared/contracts.ts";
 import type {
   Account,
+  AssetType,
   Instrument,
   Transaction,
   TransactionInput,
@@ -47,6 +48,7 @@ const columns: Record<Collection, Record<string, string>> = {
     name: "name",
     isin: "isin",
     assetType: "asset_type",
+    exposure: "exposure",
     quotation: "quotation",
   },
   transactions: {
@@ -474,6 +476,12 @@ export function normalizeMetadata(
     )
       failure("trackingEnd", "Tracking end must be on or after tracking start");
   } else {
+    const allowed = exposuresByAssetType[row.assetType as AssetType];
+    if (!Object.hasOwn(exposuresByAssetType, row.assetType))
+      failure("assetType", "Choose a supported asset type");
+    if (row.exposure === undefined) row.exposure = allowed[0];
+    if (!allowed.includes(row.exposure))
+      failure("exposure", `Choose a valid exposure for ${row.assetType}: ${allowed.join(", ")}`);
     row.isin = row.isin?.trim().toUpperCase() || null;
     if (
       row.isin &&

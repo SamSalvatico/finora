@@ -96,7 +96,7 @@ test("invalid file errors receive focus and allow a corrected upload", async ({ 
 
 test("each CSV type shows its complete column guide and correct template", async ({ page }) => {
  await page.goto("/"); await page.getByRole("button", { name: "Import", exact: true }).click();
- const expected: Record<string, string[]> = { accounts: ["name","institution","kind","id","tracking_start","tracking_end"], instruments: ["name","asset_type","quotation","id","isin"], cash: ["date","account","balance","currency"], transactions: ["date","account","instrument","action","quantity","quote","fee","actual_total","note","transaction_ref","currency"], prices: ["date","instrument","quote","currency"] };
+ const expected: Record<string, string[]> = { accounts: ["name","institution","kind","id","tracking_start","tracking_end"], instruments: ["name","asset_type","quotation","id","isin","exposure"], cash: ["date","account","balance","currency"], transactions: ["date","account","instrument","action","quantity","quote","fee","actual_total","note","transaction_ref","currency"], prices: ["date","instrument","quote","currency"] };
  for (const [kind, headers] of Object.entries(expected)) {
   await page.getByLabel("CSV type").selectOption(kind);
   const rows = page.getByRole("table", { name: "CSV column guide" }).locator("tbody tr"); await expect(rows).toHaveCount(headers.length);

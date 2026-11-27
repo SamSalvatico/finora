@@ -1,7 +1,26 @@
 export type ISODate = string;
 export type DecimalString = string;
 export type Action = "buy" | "sell" | "redemption";
-export type AssetType = "etf" | "bond" | "certificate" | "fund";
+export const assetTypes = ["etf", "bond", "stock", "certificate", "fund"] as const;
+export type AssetType = (typeof assetTypes)[number];
+export const exposureLabels = {
+  unspecified: "Unspecified",
+  equity: "Equity",
+  "government-bonds": "Government bonds",
+  "corporate-bonds": "Corporate bonds",
+  "money-market": "Money market",
+  mixed: "Mixed",
+  other: "Other",
+} as const;
+export type Exposure = keyof typeof exposureLabels;
+const allExposures = Object.keys(exposureLabels) as Exposure[];
+export const exposuresByAssetType: Record<AssetType, readonly Exposure[]> = {
+  etf: allExposures,
+  bond: ["unspecified", "government-bonds", "corporate-bonds", "mixed", "other"],
+  stock: ["equity"],
+  certificate: allExposures,
+  fund: allExposures,
+};
 export type Quotation = "per-unit" | "percentage";
 export type EntryKind = "transactions" | "prices" | "cash";
 export type Account = {
@@ -18,6 +37,7 @@ export type Instrument = {
   name: string;
   isin: string | null;
   assetType: AssetType;
+  exposure: Exposure;
   quotation: Quotation;
 };
 export type TransactionInput = {
@@ -93,6 +113,7 @@ export type Holding = {
   instrumentId: string;
   instrumentName: string;
   assetType: AssetType;
+  exposure: Exposure;
   quotation: Quotation;
   quantity: string;
   remainingCost: string;

@@ -18,7 +18,9 @@ The SQLite database is **`data/financial-life.sqlite`**, resolved from the worki
 
 ## Enter history
 
-Start in **Accounts & instruments**. Give accounts distinct names; create each ETF, bond, certificate or fund once, sharing its ID across accounts. ISIN entries are normalized to uppercase and checked without regard to letter case. Existing histories are never merged automatically. Choose EUR per-unit or percentage-of-nominal quotation before entering dependent records. Tracking dates control report inclusion; empty boundaries are open-ended.
+Start in **Accounts & instruments**. Give accounts distinct names; create each ETF, bond, stock, certificate or fund once, sharing its ID across accounts. ISIN entries are normalized to uppercase and checked without regard to letter case. Existing histories are never merged automatically. Choose EUR per-unit or percentage-of-nominal quotation before entering dependent records. Tracking dates control report inclusion; empty boundaries are open-ended.
+
+Keep **Asset type** (the instrument's form) separate from **Exposure** (what it invests in). Stocks allow Equity only. Bonds allow Government bonds, Corporate bonds, Mixed, Other or Unspecified. ETFs, funds and certificates allow those plus Equity and Money market. Existing instruments start as Unspecified; new stocks default to Equity. Changing asset type clears an incompatible exposure. These classifications do not assign or calculate taxes.
 
 In Transactions, Prices or Cash snapshots:
 
@@ -75,3 +77,5 @@ Follow-up regression checks cover case-insensitive ISIN conflicts, preservation 
 The Import screen documents every column and provides a downloadable template for accounts, instruments, cash snapshots, transactions, and prices. Each file may contain at most 300 data rows. Import accounts and instruments first, then transactions, cash snapshots, and prices; valid transactions can be entered before observations exist, so reports may remain incomplete until observations are added. Use ISO dates and dot-decimal numbers, and declare EUR or leave currency blank.
 
 Import previews never overwrite existing records. Identical identified records are skipped; conflicts must be corrected in the app or the source file. Transaction references are optional, case-sensitive, and unique within an account. Stable references make recurring imports predictable; without them, financial matches require an explicit keep-or-skip decision. A skipped duplicate does not acquire a reference. If a save response is lost, use Retry save: it repeats the same import identity, so a committed import is not inserted again. If data changes after preview, preview it again before saving.
+
+Instrument CSV files accept an optional `exposure` column: `unspecified`, `equity`, `government-bonds`, `corporate-bonds`, `money-market`, `mixed` or `other`, constrained by `asset_type`. Omit it or leave it blank to preserve an existing instrument's classification; new instruments default to `unspecified` (`equity` for stocks). Conflicting classifications require an explicit edit in Accounts & instruments.

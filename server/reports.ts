@@ -135,6 +135,7 @@ function timeline(db: Database.Database, filter: ReportFilter) {
           instrumentId: instrument.id,
           instrumentName: instrument.name,
           assetType: instrument.assetType,
+          exposure: instrument.exposure,
           quotation: instrument.quotation,
           value,
           unrealizedProfitLoss: pnl,

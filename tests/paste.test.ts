@@ -18,6 +18,7 @@ const instruments = [
     name: "ETF",
     isin: "ISIN1",
     assetType: "etf" as const,
+    exposure: "unspecified" as const,
     quotation: "per-unit" as const,
   },
 ];

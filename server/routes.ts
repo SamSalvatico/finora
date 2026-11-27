@@ -1,4 +1,4 @@
-import { DomainError } from "../shared/contracts.ts";
+import { DomainError, assetTypes as supportedAssetTypes, exposureLabels } from "../shared/contracts.ts";
 import type { FastifyInstance } from "fastify";
 import type Database from "better-sqlite3";
 import type {
@@ -39,7 +39,8 @@ const fields = {
   instruments: {
     name: text,
     isin: { anyOf: [text, { type: "null" }] },
-    assetType: { type: "string", enum: ["etf", "bond", "certificate", "fund"] },
+    assetType: { type: "string", enum: supportedAssetTypes },
+    exposure: { type: "string", enum: Object.keys(exposureLabels) },
     quotation: { type: "string", enum: ["per-unit", "percentage"] },
   },
   transactions: {
@@ -119,7 +120,7 @@ export function registerRoutes(app: FastifyInstance, db: Database.Database) {
       const assetTypes = array("assetTypes");
       if (
         assetTypes.some(
-          (value) => !["etf", "bond", "certificate", "fund"].includes(value),
+          (value) => !supportedAssetTypes.includes(value as AssetType),
         )
       )
         throw new DomainError("Unknown asset type");

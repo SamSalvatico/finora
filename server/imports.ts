@@ -35,10 +35,10 @@ export function prepareImport(db: Database.Database, request: ImportReviewReques
     const byName = metadata.filter(x => ci(x.name) === ci(v.name));
     let match = byId ?? byIsin[0];
     if (!match && !(kind === "instruments" && v.isin)) { if (byName.length > 1) fail("Name is ambiguous", "name"); match = byName[0]; }
-    const raw: any = kind === "accounts" ? { name: v.name, institution: v.institution, kind: v.kind, trackingStart: v.tracking_start || match?.trackingStart || null, trackingEnd: v.tracking_end || match?.trackingEnd || null } : { name: v.name, assetType: v.asset_type, quotation: v.quotation, isin: v.isin || match?.isin || null };
+    const raw: any = kind === "accounts" ? { name: v.name, institution: v.institution, kind: v.kind, trackingStart: v.tracking_start || match?.trackingStart || null, trackingEnd: v.tracking_end || match?.trackingEnd || null } : { name: v.name, assetType: v.asset_type, exposure: v.exposure || match?.exposure, quotation: v.quotation, isin: v.isin || match?.isin || null };
     const normalized = normalizeMetadata(db, kind, { ...raw, id: match?.id ?? `pending-${item.row}` });
     if (match) {
-     const fields = kind === "accounts" ? ["name", "institution", "kind", ...(v.tracking_start ? ["trackingStart"] : []), ...(v.tracking_end ? ["trackingEnd"] : [])] : ["name", "assetType", "quotation", ...(v.isin ? ["isin"] : [])];
+     const fields = kind === "accounts" ? ["name", "institution", "kind", ...(v.tracking_start ? ["trackingStart"] : []), ...(v.tracking_end ? ["trackingEnd"] : [])] : ["name", "assetType", "quotation", ...(v.isin ? ["isin"] : []), ...(v.exposure ? ["exposure"] : [])];
      if (fields.some(k => k === "name" || k === "isin" ? ci(normalized[k]) !== ci(match[k]) : normalized[k] !== match[k])) fail("Existing metadata differs; edit it explicitly");
      view.disposition = "skip";
     } else { metadata.push(normalized); const { id, ...creation } = normalized; createRows.push(creation); }

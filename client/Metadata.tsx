@@ -1,5 +1,6 @@
 import { useRef, useState } from "react";
-import type { Account, Instrument } from "../shared/contracts.ts";
+import { assetTypes, exposureLabels, exposuresByAssetType } from "../shared/contracts.ts";
+import type { Account, Instrument, AssetType, Exposure } from "../shared/contracts.ts";
 import { displayDate, parseDate } from "../shared/input.ts";
 import { request, write } from "./api.ts";
 export function Metadata({
@@ -24,7 +25,8 @@ export function Metadata({
   const instrumentBlank = {
     name: "",
     isin: "",
-    assetType: "etf",
+    assetType: "etf" as AssetType,
+    exposure: "unspecified" as Exposure,
     quotation: "per-unit",
   };
   const [account, setAccount] = useState(accountBlank),
@@ -235,11 +237,17 @@ export function Metadata({
               Asset type
               <select
                 value={instrument.assetType}
-                onChange={(e) =>
-                  setInstrument({ ...instrument, assetType: e.target.value })
-                }
+                onChange={(e) => {
+                  const assetType = e.target.value as AssetType;
+                  const allowed = exposuresByAssetType[assetType];
+                  setInstrument({
+                    ...instrument,
+                    assetType,
+                    exposure: allowed.includes(instrument.exposure) ? instrument.exposure : allowed[0],
+                  });
+                }}
               >
-                {["etf", "bond", "certificate", "fund"].map((type) => (
+                {assetTypes.map((type) => (
                   <option value={type} key={type}>
                     {type === "etf"
                       ? "ETF"
@@ -248,6 +256,21 @@ export function Metadata({
                 ))}
               </select>
             </label>
+            <label>
+              Exposure
+              <select
+                value={instrument.exposure}
+                onChange={(e) => setInstrument({ ...instrument, exposure: e.target.value as Exposure })}
+              >
+                {exposuresByAssetType[instrument.assetType].map((value) => (
+                  <option value={value} key={value}>{exposureLabels[value]}</option>
+                ))}
+              </select>
+            </label>
+            <p className="field-help">
+              Exposure describes what the instrument invests in. Choices depend
+              on its asset type; this does not assign a tax treatment.
+            </p>
             <label>
               Quotation convention
               <select
@@ -353,6 +376,7 @@ export function Metadata({
               <tr>
                 <th>Name / ISIN</th>
                 <th>Type</th>
+                <th>Exposure</th>
                 <th>Quotation</th>
                 <th>Actions</th>
               </tr>
@@ -367,6 +391,7 @@ export function Metadata({
                     </small>
                   </td>
                   <td>{i.assetType}</td>
+                  <td>{exposureLabels[i.exposure]}</td>
                   <td>{i.quotation}</td>
                   <td>
                     <div className="row-actions">
@@ -390,7 +415,7 @@ export function Metadata({
           </table>
         </div>
       ) : (
-        <p className="empty">Add an ETF, bond, certificate or fund above.</p>
+        <p className="empty">Add an ETF, bond, stock, certificate or fund above.</p>
       )}
     </section>
   );

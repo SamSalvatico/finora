@@ -14,6 +14,7 @@ import type {
   WealthPoint,
   PeriodComparison,
 } from "../shared/contracts.ts";
+import { assetTypes, exposureLabels } from "../shared/contracts.ts";
 import { displayDate, parseDate } from "../shared/input.ts";
 import { request, money } from "./api.ts";
 export function Reports({
@@ -131,7 +132,7 @@ export function Reports({
           Report asset type
           <select value={asset} onChange={(e) => setAsset(e.target.value)}>
             <option value="">All investments</option>
-            {["etf", "bond", "certificate", "fund"].map((t) => (
+            {assetTypes.map((t) => (
               <option key={t} value={t}>
                 {t.toUpperCase()}
               </option>
@@ -226,7 +227,7 @@ export function Reports({
                     <td>
                       {h.instrumentName}
                       <small>
-                        {h.accountName} · {h.assetType}
+                        {h.accountName} · {h.assetType} · {exposureLabels[h.exposure]}
                       </small>
                     </td>
                     <td className="numeric">
