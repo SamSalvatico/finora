@@ -1,6 +1,23 @@
 import { test, expect } from "@playwright/test";
 import { seed } from "./helpers.ts";
 
+test("instrument CSV previews and saves a default broker from its optional column", async ({ page, request }) => {
+ const { a } = await seed(request, "csv-default-broker");
+ await page.goto("/"); await page.getByRole("button", { name: "Import", exact: true }).click();
+ await page.getByLabel("CSV type").selectOption("instruments");
+ const guide = page.getByRole("table", { name: "CSV column guide" }).getByRole("row").filter({ hasText: "default_broker" });
+ await expect(guide).toContainText("Optional"); await expect(guide).toContainText("broker account name or ID");
+ await page.getByLabel("CSV file").setInputFiles({ name: "instruments.csv", mimeType: "text/csv", buffer: Buffer.from(`name,asset_type,quotation,default_broker\nCSV assigned ETF,etf,per-unit,${a.id}`) });
+ await page.getByRole("button", { name: "Preview", exact: true }).click();
+ await expect(page.getByRole("table", { name: "Import preview" })).toContainText(`Default broker: ${a.name}`);
+ await page.getByRole("button", { name: "Save import" }).click();
+ await expect(page.getByRole("status")).toContainText("Created 1");
+ const instruments = await (await request.get("/api/instruments")).json();
+ expect(instruments.find((i: any) => i.name === "CSV assigned ETF").defaultBrokerId).toBe(a.id);
+ await page.getByRole("button", { name: "Accounts & instruments", exact: true }).click();
+ await expect(page.getByRole("row").filter({ hasText: "CSV assigned ETF" })).toContainText(a.name);
+});
+
 test("column guide describes each import and supplies a template", async ({ page }) => {
  await page.goto("/"); await page.getByRole("button", { name: "Import", exact: true }).click();
  await page.getByLabel("CSV type", { exact: true }).selectOption("instruments");
@@ -96,7 +113,7 @@ test("invalid file errors receive focus and allow a corrected upload", async ({ 
 
 test("each CSV type shows its complete column guide and correct template", async ({ page }) => {
  await page.goto("/"); await page.getByRole("button", { name: "Import", exact: true }).click();
- const expected: Record<string, string[]> = { accounts: ["name","institution","kind","id","tracking_start","tracking_end"], instruments: ["name","asset_type","quotation","id","isin","exposure"], cash: ["date","account","balance","currency"], transactions: ["date","account","instrument","action","quantity","quote","fee","actual_total","note","transaction_ref","currency"], prices: ["date","instrument","quote","currency"] };
+ const expected: Record<string, string[]> = { accounts: ["name","institution","kind","id","tracking_start","tracking_end"], instruments: ["name","asset_type","quotation","id","isin","exposure","default_broker"], cash: ["date","account","balance","currency"], transactions: ["date","account","instrument","action","quantity","quote","fee","actual_total","note","transaction_ref","currency"], prices: ["date","instrument","quote","currency"] };
  for (const [kind, headers] of Object.entries(expected)) {
   await page.getByLabel("CSV type").selectOption(kind);
   const rows = page.getByRole("table", { name: "CSV column guide" }).locator("tbody tr"); await expect(rows).toHaveCount(headers.length);

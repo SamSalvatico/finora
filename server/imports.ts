@@ -17,7 +17,7 @@ export function prepareImport(db: Database.Database, request: ImportReviewReques
  const metadata: any[] = request.kind === "accounts" ? [...accounts] : [...instruments];
  const pendingEntries: { row: number; value: EntryRow; view: ImportPreviewRow }[] = [];
  const choiceKeys = new Set<string>();
- function resolve<T extends Account | Instrument>(value: string, all: T[], field: "account" | "instrument", isin = false): T {
+ function resolve<T extends Account | Instrument>(value: string, all: T[], field: "account" | "instrument" | "default_broker", isin = false): T {
   const matches = all.filter(x => x.id === value || ci(x.name) === ci(value) || (isin && "isin" in x && !!x.isin && ci(x.isin) === ci(value)));
   if (matches.length !== 1) return fail(matches.length ? "Reference is ambiguous; use an unambiguous ID" : "Unknown reference", field);
   return matches[0];
@@ -35,9 +35,13 @@ export function prepareImport(db: Database.Database, request: ImportReviewReques
     const byName = metadata.filter(x => ci(x.name) === ci(v.name));
     let match = byId ?? byIsin[0];
     if (!match && !(kind === "instruments" && v.isin)) { if (byName.length > 1) fail("Name is ambiguous", "name"); match = byName[0]; }
-    const raw: any = kind === "accounts" ? { name: v.name, institution: v.institution, kind: v.kind, trackingStart: v.tracking_start || match?.trackingStart || null, trackingEnd: v.tracking_end || match?.trackingEnd || null } : { name: v.name, assetType: v.asset_type, exposure: v.exposure || match?.exposure, quotation: v.quotation, isin: v.isin || match?.isin || null };
+    const broker = kind === "instruments" ? (v.default_broker ? resolve(v.default_broker, accounts, "default_broker") : accounts.find(a => a.id === match?.defaultBrokerId)) : undefined;
+    if (broker && broker.kind !== "broker") fail("Choose an existing broker account", "default_broker");
+    if (broker) view.resolved = { account: { id: broker.id, name: broker.name } };
+    const raw: any = kind === "accounts" ? { name: v.name, institution: v.institution, kind: v.kind, trackingStart: v.tracking_start || match?.trackingStart || null, trackingEnd: v.tracking_end || match?.trackingEnd || null } : { name: v.name, assetType: v.asset_type, exposure: v.exposure || match?.exposure, quotation: v.quotation, isin: v.isin || match?.isin || null, defaultBrokerId: broker?.id ?? null };
     const normalized = normalizeMetadata(db, kind, { ...raw, id: match?.id ?? `pending-${item.row}` });
     if (match) {
+     if (kind === "instruments" && v.default_broker && normalized.defaultBrokerId !== match.defaultBrokerId) fail("Existing default broker differs; edit it explicitly", "default_broker");
      const fields = kind === "accounts" ? ["name", "institution", "kind", ...(v.tracking_start ? ["trackingStart"] : []), ...(v.tracking_end ? ["trackingEnd"] : [])] : ["name", "assetType", "quotation", ...(v.isin ? ["isin"] : []), ...(v.exposure ? ["exposure"] : [])];
      if (fields.some(k => k === "name" || k === "isin" ? ci(normalized[k]) !== ci(match[k]) : normalized[k] !== match[k])) fail("Existing metadata differs; edit it explicitly");
      view.disposition = "skip";

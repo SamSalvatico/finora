@@ -6,6 +6,59 @@ import { join } from "node:path";
 import { openDatabase } from "../server/db.ts";
 import { buildApp } from "../server/app.ts";
 import { createMetadata, listRecords } from "../server/records.ts";
+import { randomUUID } from "node:crypto";
+import { previewImport, commitImport } from "../server/imports.ts";
+
+test("instrument CSV assigns default brokers by name or ID and preserves blank assignments", t => {
+  const db = openDatabase(":memory:"); t.after(() => db.close());
+  const broker = createMetadata(db, "accounts", { name: "Main broker", institution: "Bank", kind: "broker" });
+  const source = { kind: "instruments" as const, csv: `name,asset_type,quotation,default_broker\nBy name,etf,per-unit,  MAIN BROKER  \nBy ID,fund,per-unit,${broker.id}\nUnassigned,stock,per-unit,` };
+  const preview = previewImport(db, source);
+  assert.equal(preview.canSave, true);
+  assert.deepEqual(preview.rows[1].resolved?.account, { id: broker.id, name: "Main broker" });
+  assert.equal(listRecords(db, "instruments").length, 0);
+  assert.equal(commitImport(db, { ...source, reviewToken: preview.reviewToken, importId: randomUUID() }).created, 3);
+  assert.deepEqual(listRecords(db, "instruments").map(i => [i.name, i.defaultBrokerId]), [["By ID", broker.id], ["By name", broker.id], ["Unassigned", null]]);
+  for (const csv of [source.csv, "name,asset_type,quotation,default_broker\nBy name,etf,per-unit,", "name,asset_type,quotation\nBy name,etf,per-unit"]) {
+    const p = previewImport(db, { kind: "instruments", csv });
+    assert.equal(p.canSave, true); assert.equal(p.created, 0);
+    assert.deepEqual(p.rows[0].resolved?.account, { id: broker.id, name: "Main broker" });
+    commitImport(db, { kind: "instruments", csv, reviewToken: p.reviewToken, importId: randomUUID() });
+  }
+  assert.equal(listRecords(db, "instruments").find(i => i.name === "By name")!.defaultBrokerId, broker.id);
+});
+
+test("instrument CSV rejects unknown, bank and ambiguous broker references by row", t => {
+  const db = openDatabase(":memory:"); t.after(() => db.close());
+  const bank = createMetadata(db, "accounts", { name: "Bank", institution: "Bank", kind: "bank" });
+  const broker = createMetadata(db, "accounts", { name: "Broker", institution: "Bank", kind: "broker" });
+  createMetadata(db, "accounts", { name: broker.id, institution: "Bank", kind: "broker" });
+  for (const reference of ["missing", bank.name, bank.id, broker.id]) {
+    const source = { kind: "instruments" as const, csv: `name,asset_type,quotation,default_broker\nInvalid,etf,per-unit,${reference}` };
+    const p = previewImport(db, source);
+    assert.equal(p.canSave, false);
+    assert.equal(p.rows[0].disposition, "error");
+    assert.ok(p.errors.some(e => e.row === 1 && e.field === "default_broker"));
+    assert.throws(() => commitImport(db, { ...source, reviewToken: p.reviewToken, importId: randomUUID() }));
+  }
+  assert.equal(listRecords(db, "instruments").length, 0);
+});
+
+test("instrument CSV never overwrites conflicting default brokers", t => {
+  const db = openDatabase(":memory:"); t.after(() => db.close());
+  const first = createMetadata(db, "accounts", { name: "First", institution: "Bank", kind: "broker" });
+  createMetadata(db, "accounts", { name: "Second", institution: "Bank", kind: "broker" });
+  createMetadata(db, "instruments", { name: "Existing", assetType: "etf", quotation: "per-unit", defaultBrokerId: first.id });
+  const header = "name,asset_type,quotation,default_broker\n";
+  for (const csv of [header + "Existing,etf,per-unit,Second", header + "New,etf,per-unit,First\nNew,etf,per-unit,Second"]) {
+    const source = { kind: "instruments" as const, csv }, p = previewImport(db, source);
+    assert.equal(p.canSave, false);
+    assert.ok(p.errors.some(e => e.field === "default_broker"));
+    assert.throws(() => commitImport(db, { ...source, reviewToken: p.reviewToken, importId: randomUUID() }));
+  }
+  assert.equal(listRecords(db, "instruments").length, 1);
+  assert.equal(listRecords(db, "instruments")[0].defaultBrokerId, first.id);
+});
 
 test("instrument default brokers persist across reopening", t => {
   const directory = mkdtempSync(join(tmpdir(), "instrument-broker-"));

@@ -22,7 +22,7 @@ Start in **Accounts & instruments**. Give accounts distinct names; create each E
 
 Keep **Asset type** (the instrument's form) separate from **Exposure** (what it invests in). Stocks allow Equity only. Bonds allow Government bonds, Corporate bonds, Mixed, Other or Unspecified. ETFs, funds and certificates allow those plus Equity and Money market. Existing instruments start as Unspecified; new stocks default to Equity. Changing asset type clears an incompatible exposure. These classifications do not assign or calculate taxes.
 
-Optionally choose a **Default broker** for each instrument in **Accounts & instruments**. Selecting that instrument for a new transaction preselects its broker; you can override the account. Existing transactions retain their recorded accounts. Existing and CSV-imported instruments start without a default broker.
+Optionally choose a **Default broker** for each instrument in **Accounts & instruments**. Selecting that instrument for a new transaction preselects its broker; you can override the account. Existing transactions retain their recorded accounts. Existing instruments start without a default broker; CSV imports can assign one using `default_broker`.
 
 In Transactions, Prices or Cash snapshots:
 
@@ -81,3 +81,5 @@ The Import screen documents every column and provides a downloadable template fo
 Import previews never overwrite existing records. Identical identified records are skipped; conflicts must be corrected in the app or the source file. Transaction references are optional, case-sensitive, and unique within an account. Stable references make recurring imports predictable; without them, financial matches require an explicit keep-or-skip decision. A skipped duplicate does not acquire a reference. If a save response is lost, use Retry save: it repeats the same import identity, so a committed import is not inserted again. If data changes after preview, preview it again before saving.
 
 Instrument CSV files accept an optional `exposure` column: `unspecified`, `equity`, `government-bonds`, `corporate-bonds`, `money-market`, `mixed` or `other`, constrained by `asset_type`. Omit it or leave it blank to preserve an existing instrument's classification; new instruments default to `unspecified` (`equity` for stocks). Conflicting classifications require an explicit edit in Accounts & instruments.
+
+Instrument CSV files also accept an optional `default_broker` column containing an existing broker account's unambiguous name or internal ID. Names match without regard to letter case; bank accounts are rejected. Omit it or leave it blank to preserve an existing assignment or leave a new instrument unassigned. The preview shows the resolved broker name. A different broker on an existing instrument is a conflict and requires an explicit edit in Accounts & instruments.
