@@ -1,3 +1,141 @@
+---
+name: Financial Life
+description: A calm, precise workspace for personal financial history
+colors:
+  primary: "#235e63"
+  primary-hover: "#17484d"
+  ink: "#26383d"
+  muted: "#53676c"
+  canvas: "#f5f6f4"
+  surface: "#ffffff"
+  border: "#d5ddde"
+  navigation: "#edf1ef"
+  navigation-selected: "#dbe7e3"
+  error: "#9f3026"
+  error-background: "#fff0ed"
+  warning: "#755313"
+  warning-background: "#f5ecd9"
+  success: "#24623e"
+  focus: "#317c87"
+typography:
+  headline:
+    fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif'
+    fontSize: "1.8rem"
+    fontWeight: 650
+    lineHeight: 1.2
+    letterSpacing: "-0.02em"
+  title:
+    fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif'
+    fontSize: "1.2rem"
+    fontWeight: 650
+    lineHeight: 1.2
+    letterSpacing: "-0.02em"
+  body:
+    fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif'
+    lineHeight: 1.5
+  label:
+    fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif'
+    fontSize: "0.83rem"
+    fontWeight: 600
+rounded:
+  input: "4px"
+  control: "5px"
+spacing:
+  compact: "0.5rem"
+  standard: "1rem"
+  section: "2rem"
+components:
+  button-primary:
+    backgroundColor: "{colors.primary}"
+    textColor: "{colors.surface}"
+    rounded: "{rounded.control}"
+    padding: "0.5rem 0.8rem"
+  button-primary-hover:
+    backgroundColor: "{colors.primary-hover}"
+    textColor: "{colors.surface}"
+  button-secondary:
+    backgroundColor: "{colors.surface}"
+    textColor: "{colors.ink}"
+    rounded: "{rounded.control}"
+    padding: "0.5rem 0.8rem"
+  input:
+    backgroundColor: "{colors.surface}"
+    textColor: "{colors.ink}"
+    rounded: "{rounded.input}"
+    padding: "0.55rem 0.6rem"
+---
+
+# Design System: Financial Life
+
+## Overview
+
+**Creative North Star: "The Calm Ledger"**
+
+A calm, precise financial workspace makes detailed history easy to scan and correct. Controls are restrained and functional; typography, spacing, and state cues support the task without competing with financial data.
+
+**Key Characteristics:**
+
+- Muted teal actions against light neutral surfaces.
+- Mostly flat, bordered working areas with shadows reserved for floating elements.
+- Keyboard-visible focus and clear error, warning, and success states.
+- Tables and forms that remain usable at narrow widths.
+
+## Colors
+
+Muted teal identifies primary actions, links, and selected navigation. Dark ink carries ordinary text; a pale neutral canvas, white surfaces, and subtle borders separate working areas. Muted text supports labels and secondary details.
+
+Error red and its pale background identify invalid inputs and error summaries. Warm warning colors distinguish notices and duplicate review; green identifies successful or complete states. The focus color marks keyboard focus independently of validation state.
+
+## Typography
+
+The system sans-serif stack is used throughout. Headings use 650 weight, 1.2 line-height, and -0.02em tracking: the main heading is 1.8rem, section headings are 1.2rem, and smaller headings are 1rem. Body text uses 1.5 line-height; paragraphs are limited to 76ch. Form labels use 0.83rem at 600 weight, and table headers use 0.75rem at 650 weight. Tables and financial values use tabular numerals for alignment.
+
+## Layout
+
+The desktop shell pairs a 210px navigation rail with a flexible main area, limited to 1800px. Main content uses 2rem 2.2rem 4rem padding; the two-column metadata forms use a 3rem gap. At 850px and below, navigation becomes a wrapping horizontal row, metadata forms stack, and main padding becomes 1.5rem 1rem 3rem. Wide tables scroll horizontally instead of compressing their contents.
+
+## Elevation & Depth
+
+Working surfaces are flat and separated with background tone and 1px borders. Floating picker lists use `0 8px 24px #18393c26`; chart tooltips use `0 4px 16px #18393c26`. These shadows distinguish overlays, not ordinary panels.
+
+## Shapes
+
+Controls use small, practical corners: 5px for buttons and picker lists, 4px for fields. Entry panels and tables are rectangular with subtle borders and row dividers. Avoid introducing rounded card treatments that change this established shape language.
+
+## Components
+
+### Buttons
+
+Buttons use 0.5rem 0.8rem padding and a 1.3 line-height. Primary actions use muted teal with white text and a darker hover state; secondary actions use white with a visible border. Disabled buttons use 0.55 opacity. Background-color transitions last 0.15s with ease-out only when reduced motion is not requested.
+
+### Inputs and fields
+
+Fields use a white background, a 1px border, 4px corners, and 0.55rem 0.6rem padding. Invalid fields use the error border and a light error background. Keyboard focus uses a 3px focus-colored outline with a 3px offset on buttons, inputs, selects, textareas, links, and summaries.
+
+### Navigation
+
+The desktop rail uses a pale neutral background. Navigation actions span its width and align left; the selected item uses a tinted background, darker teal text, and 650 weight. On narrow screens the items wrap above the main content, and the rail's explanatory label and note are hidden.
+
+### Tables and entry panels
+
+Tables use white backgrounds, lightly tinted headers, 1px row dividers, and compact padding. Numeric cells align right and use tabular numerals. Spreadsheet-style entry panels keep fields in a horizontal table with scrolling where necessary; error summaries use a pale error surface and readable text.
+
+## Do's and Don'ts
+
+### Do:
+
+- **Do** preserve visible keyboard focus and semantic labels.
+- **Do** keep financial figures and state messages easy to scan.
+- **Do** retain horizontal scrolling for wide tables on narrow screens.
+
+### Don't:
+
+- **Don't** use shadows on ordinary flat working panels.
+- **Don't** remove the distinction between incomplete, warning, error, and success states.
+- **Don't** rely on motion when reduced motion is requested.
+
+---
+
 # Personal financial tracker design
 
 Status: consolidated design for user review. Product implementation has not started.
