@@ -1,11 +1,15 @@
 import { resolve } from "node:path";
-import { buildApp } from "./app.ts";
+import { buildApp, createServer } from "./app.ts";
 import { openDatabase } from "./db.ts";
+import { loadServerEnvironment } from "./env.ts";
+const server = createServer();
+await loadServerEnvironment(server);
 const db = openDatabase(
   resolve(process.env.FINANCIAL_LIFE_DB || "data/financial-life.sqlite"),
 );
 const port = Number(process.env.PORT || 3000);
 const app = buildApp({
+  app: server,
   db,
   uiDirectory: resolve("dist/client"),
   allowedHosts: [`127.0.0.1:${port}`, `localhost:${port}`],

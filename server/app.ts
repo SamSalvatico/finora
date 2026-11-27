@@ -1,4 +1,5 @@
 import Fastify from "fastify";
+import type { FastifyInstance } from "fastify";
 import fastifyStatic from "@fastify/static";
 import type Database from "better-sqlite3";
 import { DomainError } from "../shared/contracts.ts";
@@ -6,25 +7,22 @@ import { registerRoutes } from "./routes.ts";
 
 type AppOptions = {
   db: Database.Database;
+  app?: FastifyInstance;
   uiDirectory?: string;
   allowedHosts?: string[];
   developmentOrigins?: string[];
 };
+export function createServer() {
+  return Fastify({ ajv: { customOptions: { coerceTypes: false, removeAdditional: false, allErrors: true } } });
+}
 export function buildApp({
   db,
   uiDirectory,
   allowedHosts = ["localhost", "127.0.0.1", "[::1]"],
   developmentOrigins = [],
+  app = createServer(),
 }: AppOptions) {
-  const app = Fastify({
-    ajv: {
-      customOptions: {
-        coerceTypes: false,
-        removeAdditional: false,
-        allErrors: true,
-      },
-    },
-  });
+
   app.addHook("onRequest", async (request, reply) => {
     if (["GET", "HEAD", "OPTIONS"].includes(request.method)) return;
     const host = request.headers.host || "";
