@@ -122,7 +122,7 @@ function date(value: string, field = "date") {
     return failure(field, (e as Error).message);
   }
 }
-function normalize(
+export function normalizeEntryRow(
   db: Database.Database,
   kind: EntryKind,
   row: EntryRow,
@@ -179,7 +179,7 @@ export function checkHistories(
       "9999-12-31",
     );
 }
-function signature(t: TransactionInput) {
+export function transactionSignature(t: TransactionInput) {
   return JSON.stringify([
     t.date,
     t.accountId,
@@ -204,7 +204,7 @@ export function validateBatch(
   const seen = new Map<string, number>();
   request.rows.forEach((input, index) => {
     try {
-      const row = normalize(db, request.kind, input);
+      const row = normalizeEntryRow(db, request.kind, input);
       rows.push(row);
       if (request.kind === "transactions") {
         const t = row as TransactionInput;
@@ -224,9 +224,9 @@ export function validateBatch(
         };
         candidates.push(next);
         rows[rows.length - 1] = next;
-        const sig = signature(t);
+        const sig = transactionSignature(t);
         const matches = existing
-          .filter((e) => signature(e) === sig)
+          .filter((e) => transactionSignature(e) === sig)
           .map((e) => e.id)
           .sort();
         if (matches.length)
@@ -382,7 +382,7 @@ export function mutateRecord(
             409,
           );
       } else if (next) {
-        next = { ...next, ...normalize(db, kind, next as EntryRow) };
+        next = { ...next, ...normalizeEntryRow(db, kind, next as EntryRow) };
         if (kind === "transactions") {
           const t = next as Transaction,
             o = old as Transaction;
@@ -433,7 +433,7 @@ export function mutateRecord(
     })
     .immediate();
 }
-function normalizeMetadata(
+export function normalizeMetadata(
   db: Database.Database,
   kind: "accounts" | "instruments",
   input: object,

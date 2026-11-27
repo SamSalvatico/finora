@@ -148,7 +148,7 @@ The selected API and options are documented by the package's [synchronous API](h
 
 The test fixture exports `seedImportDatabase(db: Database.Database): { account: Account; instrument: Instrument }`, creating account `Broker` and instrument `ETF` through existing metadata functions. It does not own database lifetime.
 
-- [ ] **Step 1: Write failing preview tests.** A minimal read-only case is:
+- [x] **Step 1: Write failing preview tests.** A minimal read-only case is:
 
 ```ts
 test("cash preview is read-only and normalizes a new row", t => {
@@ -166,13 +166,13 @@ Add cases for all five types. Assert ID/name/ISIN resolution, case handling, cro
 
 Also pin same-day append order, partial/full disposal cost behavior through existing replay, percentage quotes and actual totals, retroactive disposals invalidating later sales, and valid transactions without cash/prices. Repeated preview calls against unchanged data must produce the same token, without consuming UUIDs or writing records.
 
-- [ ] **Step 2: Run `node --test tests/imports.test.ts`.** Expect the missing preview service to fail.
-- [ ] **Step 3: Implement preparation in `server/imports.ts`.** Map CSV headers to existing domain field names; validate scalars before resolving references. Match metadata by the spec's explicit ID/ISIN/name precedence and compare populated values only, merging optional blanks with an existing target for validation. Track pending creations so in-file matches follow the same rules. Record references must resolve uniquely among all allowed namespaces, with no inheritance. Reuse domain normalizers and the financial signature; apply CSV skip/conflict rules before selecting writes.
+- [x] **Step 2: Run `node --test tests/imports.test.ts`.** Expect the missing preview service to fail.
+- [x] **Step 3: Implement preparation in `server/imports.ts`.** Map CSV headers to existing domain field names; validate scalars before resolving references. Match metadata by the spec's explicit ID/ISIN/name precedence and compare populated values only, merging optional blanks with an existing target for validation. Track pending creations so in-file matches follow the same rules. Record references must resolve uniquely among all allowed namespaces, with no inheritance. Reuse domain normalizers and the financial signature; apply CSV skip/conflict rules before selecting writes.
 
 For remaining transaction candidates, compute stable per-row duplicate keys from normalized financial signatures and matching existing/in-file identities, independent of current choices. Different supplied nonblank refs remain distinct; any financial pair with a missing ref requires review. Never let a choice hide a malformed row or a conflict. Run existing batch/history validation on the selected entry rows to allocate same-day order and replay the full history; map its errors back to original data ordinals. Ordinary TSV duplicate acknowledgements are not the CSV decision protocol. Build preview display values/resolved names from the normalized result. Its review token fingerprints source, choices, dispositions/resolutions/errors, matched entity state, and complete affected holding histories; exclude random future IDs and unrelated import receipts.
 
-- [ ] **Step 4: Run `node --test tests/imports.test.ts tests/api.test.ts tests/paste.test.ts` and `npm run typecheck`.** Expect preview cases and existing API/paste behavior to pass.
-- [ ] **Step 5: Commit.** Stage only the Task 3 files and commit `feat: preview CSV identity conflicts and duplicate decisions`.
+- [x] **Step 4: Run `node --test tests/imports.test.ts tests/api.test.ts tests/paste.test.ts` and `npm run typecheck`.** Expect preview cases and existing API/paste behavior to pass.
+- [x] **Step 5: Commit.** Stage only the Task 3 files and commit `feat: preview CSV identity conflicts and duplicate decisions`.
 
 ### Task 4: Commit imports atomically with durable retry receipts
 

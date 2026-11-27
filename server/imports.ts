@@ -1,0 +1,93 @@
+import type Database from "better-sqlite3";
+import { createHash } from "node:crypto";
+import { DomainError } from "../shared/contracts.ts";
+import type { Account, Instrument, EntryKind, EntryRow, Transaction, TransactionInput, RowError } from "../shared/contracts.ts";
+import type { ImportReviewRequest, ImportPreview, ImportPreviewRow } from "../shared/imports.ts";
+import { parseImportCsv } from "./csv.ts";
+import { listRecords, normalizeEntryRow, normalizeMetadata, transactionSignature, validateBatch } from "./records.ts";
+import { Decimal } from "./finance.ts";
+const hash = (value: unknown) => createHash("sha256").update(JSON.stringify(value)).digest("hex");
+const ci = (s: string | null | undefined) => (s ?? "").toLocaleLowerCase();
+const equalNumber = (a: string, b: string) => new Decimal(a).eq(new Decimal(b));
+const fail = (message: string, field?: string): never => { throw new DomainError(message, 422, [{ message, field }]); };
+
+export function prepareImport(db: Database.Database, request: ImportReviewRequest): { preview: ImportPreview; createRows: Record<string, unknown>[] } {
+ const parsed = parseImportCsv(request), errors: RowError[] = [...parsed.errors], rows: ImportPreviewRow[] = [], createRows: Record<string, unknown>[] = [];
+ const accounts = listRecords(db, "accounts"), instruments = listRecords(db, "instruments"), transactions = listRecords(db, "transactions"), cash = listRecords(db, "cash"), prices = listRecords(db, "prices");
+ const metadata: any[] = request.kind === "accounts" ? [...accounts] : [...instruments];
+ const pendingEntries: { row: number; value: EntryRow; view: ImportPreviewRow }[] = [];
+ const choiceKeys = new Set<string>();
+ function resolve<T extends Account | Instrument>(value: string, all: T[], isin = false): T {
+  const matches = all.filter(x => x.id === value || ci(x.name) === ci(value) || (isin && "isin" in x && !!x.isin && ci(x.isin) === ci(value)));
+  if (matches.length !== 1) return fail(matches.length ? "Reference is ambiguous; use an unambiguous ID" : "Unknown reference");
+  return matches[0];
+ }
+ for (const item of parsed.rows) {
+  const v = item.values, view: ImportPreviewRow = { row: item.row, values: { ...v }, disposition: "create" }; rows.push(view);
+  if (errors.some(e => e.row === item.row)) { view.disposition = "error"; continue; }
+  try {
+   if (request.kind === "accounts" || request.kind === "instruments") {
+    const kind = request.kind;
+    const byId = v.id ? metadata.find(x => x.id === v.id && !String(x.id).startsWith("pending-")) : undefined;
+    if (v.id && !byId) fail("Unknown internal ID", "id");
+    const byIsin = kind === "instruments" && v.isin ? metadata.filter(x => ci(x.isin) === ci(v.isin)) : [];
+    if (byIsin.length > 1 || (byId && byIsin.length && byId !== byIsin[0])) fail("Conflicting or ambiguous identifiers", "isin");
+    const byName = metadata.filter(x => ci(x.name) === ci(v.name));
+    let match = byId ?? byIsin[0];
+    if (!match && !(kind === "instruments" && v.isin)) { if (byName.length > 1) fail("Name is ambiguous", "name"); match = byName[0]; }
+    const raw: any = kind === "accounts" ? { name: v.name, institution: v.institution, kind: v.kind, trackingStart: v.tracking_start || match?.trackingStart || null, trackingEnd: v.tracking_end || match?.trackingEnd || null } : { name: v.name, assetType: v.asset_type, quotation: v.quotation, isin: v.isin || match?.isin || null };
+    const normalized = normalizeMetadata(db, kind, { ...raw, id: match?.id ?? `pending-${item.row}` });
+    if (match) {
+     const fields = kind === "accounts" ? ["name", "institution", "kind", ...(v.tracking_start ? ["trackingStart"] : []), ...(v.tracking_end ? ["trackingEnd"] : [])] : ["name", "assetType", "quotation", ...(v.isin ? ["isin"] : [])];
+     if (fields.some(k => k === "name" || k === "isin" ? ci(normalized[k]) !== ci(match[k]) : normalized[k] !== match[k])) fail("Existing metadata differs; edit it explicitly");
+     view.disposition = "skip";
+    } else { metadata.push(normalized); const { id, ...creation } = normalized; createRows.push(creation); }
+   } else {
+    const kind = request.kind;
+    const a = kind !== "prices" ? resolve(v.account, accounts) : undefined;
+    const i = kind !== "cash" ? resolve(v.instrument, instruments, true) : undefined;
+    view.resolved = { ...(a ? { account: { id: a.id, name: a.name } } : {}), ...(i ? { instrument: { id: i.id, name: i.name } } : {}) };
+    const raw: any = kind === "cash" ? { date: v.date, accountId: a!.id, balance: v.balance } : kind === "prices" ? { date: v.date, instrumentId: i!.id, quote: v.quote } : { date: v.date, accountId: a!.id, instrumentId: i!.id, action: v.action, quantity: v.quantity, quote: v.quote, fee: v.fee || "0", actualTotal: v.actual_total || null, note: v.note || "", transactionRef: v.transaction_ref || null };
+    const value = normalizeEntryRow(db, kind, raw);
+    if (kind !== "transactions") {
+     const existing: any[] = kind === "cash" ? cash : prices;
+     const key = kind === "cash" ? "accountId" : "instrumentId", amount = kind === "cash" ? "balance" : "quote";
+     const match: any = [...existing, ...pendingEntries.map(p => p.value)].find((x: any) => x[key] === (value as any)[key] && x.date === value.date);
+     if (match) { if (!equalNumber(match[amount], (value as any)[amount])) fail("A different observation already exists for this date"); view.disposition = "skip"; }
+    } else {
+     const t = value as TransactionInput;
+     const pool = [...transactions.map(x => ({ id: x.id, value: x })), ...pendingEntries.map(p => ({ id: `row-${p.row}`, value: p.value as TransactionInput }))];
+     const ref = t.transactionRef && pool.find(x => x.value.accountId === t.accountId && x.value.transactionRef === t.transactionRef);
+     if (ref) {
+      if (transactionSignature(ref.value) !== transactionSignature(t) || (ref.value.note ?? "") !== (t.note ?? "")) fail("Transaction reference conflicts with existing contents", "transaction_ref");
+      view.disposition = "skip";
+     } else {
+      const matches = pool.filter(x => transactionSignature(x.value) === transactionSignature(t) && (!x.value.transactionRef || !t.transactionRef)).map(x => x.id).sort();
+      if (matches.length) {
+       const key = hash(["duplicate", item.row, transactionSignature(t), matches]); view.duplicateKey = key; choiceKeys.add(key);
+       const choice = request.choices?.[key]; view.disposition = choice === "keep" ? "create" : choice === "skip" ? "skip" : "duplicate";
+      }
+     }
+    }
+    pendingEntries.push({ row: item.row, value, view });
+   }
+  } catch (e) {
+   if (!(e instanceof DomainError)) throw e;
+   view.disposition = "error"; errors.push(...e.errors.map(x => ({ ...x, row: item.row })));
+  }
+ }
+ for (const key of Object.keys(request.choices ?? {})) if (!choiceKeys.has(key)) errors.push({ message: "Duplicate choices have changed; review again" });
+ if (request.kind !== "accounts" && request.kind !== "instruments") {
+  const selected = pendingEntries.filter(x => x.view.disposition === "create");
+  if (selected.length) {
+   const validation = validateBatch(db, { kind: request.kind as EntryKind, rows: selected.map(x => x.value) });
+   for (const error of validation.errors) { const original = error.row ? selected[error.row - 1] : undefined; errors.push({ ...error, row: original?.row }); if (original) original.view.disposition = "error"; }
+   selected.filter(x => x.view.disposition === "create").forEach(x => createRows.push(x.value as unknown as Record<string, unknown>));
+  }
+ }
+ const created = rows.filter(r => r.disposition === "create").length, skipped = rows.filter(r => r.disposition === "skip").length;
+ const preview: ImportPreview = { kind: request.kind, rows, errors, created, skipped, canSave: !errors.length && !rows.some(r => r.disposition === "duplicate" || r.disposition === "error"), reviewToken: "" };
+ preview.reviewToken = hash([request.kind, request.csv, Object.entries(request.choices ?? {}).sort(), rows, errors, accounts, instruments, transactions, cash, prices]);
+ return { preview, createRows };
+}
+export function previewImport(db: Database.Database, request: ImportReviewRequest): ImportPreview { return prepareImport(db, request).preview; }
