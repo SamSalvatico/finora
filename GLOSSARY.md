@@ -24,6 +24,9 @@ An amount of a particular investment owned in a particular broker account.
 **Investment transaction**:
 A dated purchase, sale, or redemption of an investment in a broker account. Historical holdings are reconstructed from these transactions.
 
+**Transaction reference**:
+An optional user-supplied identifier for one investment transaction within an account, such as a broker execution reference. Distinct transactions may have identical financial details.
+
 **Unit purchase price**:
 The purchase price for one unit of an investment, before the separately recorded transaction fee.
 
@@ -44,7 +47,7 @@ _Avoid_: Unit purchase price
 The way an investment price is expressed: money per unit or a percentage of its nominal amount.
 
 **Price observation**:
-A manually recorded price for an investment on a particular date. The latest recorded price is not necessarily a current market price.
+A recorded market price for an investment on a particular date, separate from the price recorded in an investment transaction. The latest recorded price is not necessarily a current market price.
 
 **Unrealized profit/loss**:
 The difference between a remaining holding's value at its latest recorded price and its attributable purchase cost, before sale fees and taxes. Dividends and coupons are excluded from this measure.
