@@ -119,7 +119,7 @@ Also assert: blank/omitted references become null; `000123`, `123`, and differen
 
 `ImportColumn` in `shared/imports.ts` has string fields `header`, `description`, `format`, `blank`, and `example`; `required: boolean`; machine `type: "text" | "date" | "decimal" | "enum" | "currency"`; optional `values: readonly string[]`; and optional `maxLength: number`. Export `ImportFormat = { label: string; columns: readonly ImportColumn[]; help: readonly string[] }`. Populate all five definitions directly from the approved spec, including exact enums, default/blank semantics, currency handling, and all per-column examples. Templates contain those headers and a final CRLF, without example data rows.
 
-- [ ] **Step 1: Write failing parser/contract tests.** Include these direct assertions plus table-driven syntax cases:
+- [x] **Step 1: Write failing parser/contract tests.** Include these direct assertions plus table-driven syntax cases:
 
 ```ts
 const p = parseImportCsv({ kind: "cash", csv: "\uFEFFbalance,account,date\r\n1.00,Broker,2024-01-01\r\n" });
@@ -132,13 +132,13 @@ assert.equal(importFormats.transactions.columns.find(c => c.header === "transact
 
 Assert acceptance of 300 nonblank data records and rejection of 301 even when they would all be skipped later. Test header reordering, omitted optional columns, LF/CRLF, BOM, quoted commas, escaped quotes, multiline notes with exact whitespace, and blank records. Reject zero data records, missing/unknown/duplicate headers, bad quoting, wrong field counts, blank required cells (no inheritance), quoted comma decimals, thousands separators, non-ISO/invalid dates, bad enums, non-EUR currencies, and existing text/note/number length limits. Check expected required/optional header lists against the literal spec, not only against another function reading the same definitions.
 
-- [ ] **Step 2: Run `node --test tests/csv.test.ts`.** Expect failure because the format/parser modules do not exist.
-- [ ] **Step 3: Implement the format definitions and parser.** Run `npm view csv-parse@latest version engines --json` and confirm a stable release, then run `npm install --save-exact csv-parse@latest` and record the resolved version in the dependency notes. Use `parse` from `csv-parse/sync` with arrays (`columns: false`), `bom: true`, `cast: false`, `trim: false`, `skip_empty_lines: true`, and `relax_column_count: true`; explicitly validate each array's length yourself. Keep malformed-quote handling strict. Ignore completely blank records before applying the data-record limit; preserve notes, trim ordinary values, uppercase ISIN/currency, and enforce the CSV-specific ISO/dot syntax before calling the existing parsers. Convert expected parser/cell failures to `RowError[]`, retaining source data ordinals and header names. Do not pass permissive manual-entry date/decimal syntax through unchecked.
+- [x] **Step 2: Run `node --test tests/csv.test.ts`.** Expect failure because the format/parser modules do not exist.
+- [x] **Step 3: Implement the format definitions and parser.** Run `npm view csv-parse@latest version engines --json` and confirm a stable release, then run `npm install --save-exact csv-parse@latest` and record the resolved version in the dependency notes. Use `parse` from `csv-parse/sync` with arrays (`columns: false`), `bom: true`, `cast: false`, `trim: false`, `skip_empty_lines: true`, and `relax_column_count: true`; explicitly validate each array's length yourself. Keep malformed-quote handling strict. Ignore completely blank records before applying the data-record limit; preserve notes, trim ordinary values, uppercase ISIN/currency, and enforce the CSV-specific ISO/dot syntax before calling the existing parsers. Convert expected parser/cell failures to `RowError[]`, retaining source data ordinals and header names. Do not pass permissive manual-entry date/decimal syntax through unchecked.
 
 The selected API and options are documented by the package's [synchronous API](https://csv.js.org/parse/api/sync/) and [options reference](https://csv.js.org/parse/options/). No browser parser or streaming layer is needed.
 
-- [ ] **Step 4: Run `node --test tests/csv.test.ts tests/input.test.ts` and `npm run typecheck`.** Expect all cases to pass and existing manual-entry formats to remain supported.
-- [ ] **Step 5: Commit.** Stage only the Task 2 files and commit `feat: define and parse the five CSV import formats`.
+- [x] **Step 4: Run `node --test tests/csv.test.ts tests/input.test.ts` and `npm run typecheck`.** Expect all cases to pass and existing manual-entry formats to remain supported.
+- [x] **Step 5: Commit.** Stage only the Task 2 files and commit `feat: define and parse the five CSV import formats`.
 
 ### Task 3: Prepare read-only previews and explicit duplicate decisions
 

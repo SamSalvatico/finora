@@ -15,23 +15,24 @@
     "test:e2e": "playwright test"
   },
   "dependencies": {
-    "fastify": "5.12.8",
     "@fastify/static": "11.0.0",
+    "better-sqlite3": "13.2.0",
+    "csv-parse": "7.0.3",
+    "decimal.js": "10.6.0",
+    "fastify": "5.12.8",
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "react-is": "19.3.1",
-    "better-sqlite3": "13.2.0",
-    "decimal.js": "10.6.0",
     "recharts": "3.11.1"
   },
   "devDependencies": {
-    "vite": "8.4.0",
-    "@vitejs/plugin-react": "6.3.0",
-    "typescript": "7.0.2",
+    "@playwright/test": "1.65.1",
+    "@types/better-sqlite3": "9.6.0",
     "@types/node": "26.6.11",
     "@types/react": "19.3.3",
     "@types/react-dom": "19.3.0",
-    "@types/better-sqlite3": "9.6.0",
-    "@playwright/test": "1.65.1"
+    "@vitejs/plugin-react": "6.3.0",
+    "typescript": "7.0.2",
+    "vite": "8.4.0"
   }
 }
