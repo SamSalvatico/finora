@@ -7,7 +7,7 @@ Status: approved by the user on 2026-11-27, including final confirmation of shar
 Confirmed by the user on 2026-11-27:
 
 - Configure an optional free-text Market on an instrument, independently of its optional EODHD ticker and exchange. The two EODHD fields must be supplied together or both left blank. Use text inputs; validate the provider listing when fetching.
-- Provide a dedicated page with a requested date, defaulting to today, and instrument selection with select-all and deselect-all controls.
+- Provide a dedicated page with a requested date, defaulting to yesterday (changed after initial approval), and instrument selection with select-all and deselect-all controls.
 - Include every instrument with both fields configured, including instruments without a current holding. Exclude instruments missing either field.
 - Fetch prices only on explicit user action. Scheduled background updates are outside this version.
 - Show a preview of successful and failed lookups. Store price observations only after explicit confirmation.

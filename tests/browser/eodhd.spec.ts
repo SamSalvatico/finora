@@ -17,3 +17,12 @@ test("automatic pricing starts unselected and asks before replacing an existing 
  await replace.check(); await page.getByRole("button",{name:"Save selected prices"}).click();
  await expect(page.getByRole("status").filter({hasText:"Saved 1"})).toBeVisible(); expect(commits).toBe(1);
 });
+
+test("automatic pricing defaults to the previous local calendar day", async ({page}) => {
+ await page.clock.setFixedTime(new Date(2027, 0, 1, 12));
+ await page.goto("/");
+ await page.getByRole("button",{name:"Automatic pricing"}).click();
+ await expect(page.getByLabel("Price date")).toHaveValue("2026-12-31");
+ await page.getByLabel("Price date").fill("2027-01-01");
+ await expect(page.getByLabel("Price date")).toHaveValue("2027-01-01");
+});

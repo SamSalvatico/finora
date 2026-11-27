@@ -7,7 +7,7 @@ type Row = { instrumentId:string; name:string; ticker:string; exchange:string; d
 type Review = { rows:Row[]; token:string };
 export function Eodhd({instruments,onSaved}:{instruments:Instrument[];onSaved:()=>void}) {
  const saveAttempt = useRef<{key:string;id:string;token:string}|null>(null);
- const [date,setDate] = useState(() => new Date().toLocaleDateString("en-CA"));
+ const [date,setDate] = useState(() => { const yesterday = new Date(); yesterday.setDate(yesterday.getDate() - 1); return yesterday.toLocaleDateString("en-CA"); });
  const [ids,setIds] = useState<string[]>([]), [selected,setSelected] = useState<string[]>([]), [results,setResults] = useState<Lookup[]>([]), [review,setReview] = useState<Review|null>(null), [message,setMessage] = useState(""), [configured,setConfigured] = useState(false), [busy,setBusy] = useState(false);
  const eligible = instruments.filter(i => i.eodhdTicker && i.eodhdExchange);
  useEffect(() => { request<{configured:boolean}>("/api/eodhd/status").then(v=>setConfigured(v.configured)).catch(e=>setMessage(e.message)); }, []);
