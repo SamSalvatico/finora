@@ -123,9 +123,12 @@ export function App() {
               />
             </div>
             <div hidden={view !== "import"}><Import onSaved={changed} onPendingChange={setPending} /></div>
-            <div hidden={view !== "eodhd"}><Eodhd instruments={instruments} onSaved={changed} /></div>
+            <div hidden={view !== "eodhd"}><Eodhd instruments={instruments} onSaved={changed} onConfigure={() => {
+              setView("metadata");
+              requestAnimationFrame(() => document.getElementById("instrument-settings")?.focus());
+            }} /></div>
             {view === "metadata" || view === "import" || view === "eodhd" ? null : view === "reports" ? (
-              <Suspense fallback={<p role="status">Loading reports…</p>}>
+              <Suspense fallback={<p role="status" className="loading">Loading reports…</p>}>
                 <Reports accounts={accounts} revision={revision} />
               </Suspense>
             ) : (

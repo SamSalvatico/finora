@@ -95,6 +95,10 @@ export function Reports({
     ...point,
     chartValue: point.total === null ? null : Number(point.total),
   }));
+  const sourceDates = report ? [
+    ...report.holdings.map(h => h.priceDate),
+    ...report.cash.map(c => c.sourceDate),
+  ].filter((date): date is string => !!date).sort() : [];
   return (
     <section>
       <h1>Reports</h1>
@@ -109,13 +113,13 @@ export function Reports({
           void load();
         }}
       >
-        <label>
+        <label className="field-date">
           From date
-          <input value={from} onChange={(e) => setFrom(e.target.value)} />
+          <input aria-describedby="report-date-help" value={from} onChange={(e) => setFrom(e.target.value)} />
         </label>
-        <label>
+        <label className="field-date">
           To date
-          <input value={to} onChange={(e) => setTo(e.target.value)} />
+          <input aria-describedby="report-date-help" value={to} onChange={(e) => setTo(e.target.value)} />
         </label>
         <label>
           Report account
@@ -154,6 +158,7 @@ export function Reports({
           Update reports
         </button>
       </form>
+      <p id="report-date-help" className="field-help">Enter dates as DD/MM/YYYY. Update reports to apply the selected filters.</p>
       {error && (
         <p className="error-list" role="alert">
           {error}
@@ -179,6 +184,12 @@ export function Reports({
                 ? "Complete recorded valuation"
                 : "Incomplete recorded valuation"}
             </p>
+          </div>
+          <div className="observation-context">
+            <p><strong>Observation dates:</strong> {sourceDates.length
+              ? `${displayDate(sourceDates[0])}${sourceDates[0] !== sourceDates.at(-1) ? ` – ${displayDate(sourceDates.at(-1)!)}` : ""}`
+              : "No price or cash observations in this selection."}</p>
+            <p className="field-help">Completeness means the required recorded values are available. It does not measure observation age. Source dates appear in the tables below.</p>
           </div>
           <div className="totals">
             <p>
@@ -254,7 +265,7 @@ export function Reports({
           </div>
           {!report.holdings.length && (
             <p className="empty">
-              No investment holdings in this date and filter selection.
+              No investment holdings in this date and filter selection. Choose another date or account, then update reports.
             </p>
           )}
           {report.cash.length > 0 && (
@@ -300,7 +311,7 @@ export function Reports({
                 data={chart}
                 margin={{ top: 12, right: 24, left: 16, bottom: 8 }}
               >
-                <CartesianGrid vertical={false} stroke="#dfe4e7" />
+                <CartesianGrid vertical={false} stroke="var(--border)" />
                 <XAxis
                   dataKey="date"
                   tickFormatter={displayDate}
@@ -330,7 +341,7 @@ export function Reports({
                   type="stepAfter"
                   dataKey="chartValue"
                   name="Financial assets (EUR)"
-                  stroke="#235e63"
+                  stroke="var(--accent)"
                   strokeWidth={2}
                   dot={false}
                   connectNulls={false}

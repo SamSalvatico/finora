@@ -410,7 +410,7 @@ export function Paste({
           ))}
         </div>
       )}
-      <p role="status" data-testid="paste-status">
+      <p role="status" className="success" data-testid="paste-status">
         {status}
       </p>
     </section>

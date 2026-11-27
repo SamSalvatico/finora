@@ -1,6 +1,6 @@
 {
   "schemaVersion": 2,
-  "generatedAt": "2026-11-27T08:05:01.246724+00:00",
+  "generatedAt": "2026-11-27T17:10:56.191135+00:00",
   "title": "Design System: Financial Life",
   "extensions": {
     "colorMeta": {
@@ -21,7 +21,7 @@
       },
       "primary-hover": {
         "role": "primary",
-        "displayName": "Primary Hover",
+        "displayName": "Primary hover",
         "canonical": "#17484d",
         "tonalRamp": [
           "color-mix(in oklch, #17484d 30%, black)",
@@ -82,16 +82,31 @@
       "surface": {
         "role": "neutral",
         "displayName": "Surface",
-        "canonical": "#ffffff",
+        "canonical": "#fff",
         "tonalRamp": [
-          "color-mix(in oklch, #ffffff 30%, black)",
-          "color-mix(in oklch, #ffffff 50%, black)",
-          "color-mix(in oklch, #ffffff 70%, black)",
-          "color-mix(in oklch, #ffffff 90%, black)",
-          "color-mix(in oklch, #ffffff 90%, white)",
-          "color-mix(in oklch, #ffffff 70%, white)",
-          "color-mix(in oklch, #ffffff 45%, white)",
-          "color-mix(in oklch, #ffffff 20%, white)"
+          "color-mix(in oklch, #fff 30%, black)",
+          "color-mix(in oklch, #fff 50%, black)",
+          "color-mix(in oklch, #fff 70%, black)",
+          "color-mix(in oklch, #fff 90%, black)",
+          "color-mix(in oklch, #fff 90%, white)",
+          "color-mix(in oklch, #fff 70%, white)",
+          "color-mix(in oklch, #fff 45%, white)",
+          "color-mix(in oklch, #fff 20%, white)"
+        ]
+      },
+      "surface-subtle": {
+        "role": "neutral",
+        "displayName": "Surface subtle",
+        "canonical": "#edf1ef",
+        "tonalRamp": [
+          "color-mix(in oklch, #edf1ef 30%, black)",
+          "color-mix(in oklch, #edf1ef 50%, black)",
+          "color-mix(in oklch, #edf1ef 70%, black)",
+          "color-mix(in oklch, #edf1ef 90%, black)",
+          "color-mix(in oklch, #edf1ef 90%, white)",
+          "color-mix(in oklch, #edf1ef 70%, white)",
+          "color-mix(in oklch, #edf1ef 45%, white)",
+          "color-mix(in oklch, #edf1ef 20%, white)"
         ]
       },
       "border": {
@@ -109,24 +124,69 @@
           "color-mix(in oklch, #d5ddde 20%, white)"
         ]
       },
-      "navigation": {
+      "control-border": {
         "role": "neutral",
-        "displayName": "Navigation",
-        "canonical": "#edf1ef",
+        "displayName": "Control border",
+        "canonical": "#9fb0b3",
         "tonalRamp": [
-          "color-mix(in oklch, #edf1ef 30%, black)",
-          "color-mix(in oklch, #edf1ef 50%, black)",
-          "color-mix(in oklch, #edf1ef 70%, black)",
-          "color-mix(in oklch, #edf1ef 90%, black)",
-          "color-mix(in oklch, #edf1ef 90%, white)",
-          "color-mix(in oklch, #edf1ef 70%, white)",
-          "color-mix(in oklch, #edf1ef 45%, white)",
-          "color-mix(in oklch, #edf1ef 20%, white)"
+          "color-mix(in oklch, #9fb0b3 30%, black)",
+          "color-mix(in oklch, #9fb0b3 50%, black)",
+          "color-mix(in oklch, #9fb0b3 70%, black)",
+          "color-mix(in oklch, #9fb0b3 90%, black)",
+          "color-mix(in oklch, #9fb0b3 90%, white)",
+          "color-mix(in oklch, #9fb0b3 70%, white)",
+          "color-mix(in oklch, #9fb0b3 45%, white)",
+          "color-mix(in oklch, #9fb0b3 20%, white)"
         ]
       },
-      "navigation-selected": {
+      "border-hover": {
         "role": "neutral",
-        "displayName": "Navigation Selected",
+        "displayName": "Border hover",
+        "canonical": "#759599",
+        "tonalRamp": [
+          "color-mix(in oklch, #759599 30%, black)",
+          "color-mix(in oklch, #759599 50%, black)",
+          "color-mix(in oklch, #759599 70%, black)",
+          "color-mix(in oklch, #759599 90%, black)",
+          "color-mix(in oklch, #759599 90%, white)",
+          "color-mix(in oklch, #759599 70%, white)",
+          "color-mix(in oklch, #759599 45%, white)",
+          "color-mix(in oklch, #759599 20%, white)"
+        ]
+      },
+      "hover": {
+        "role": "neutral",
+        "displayName": "Hover",
+        "canonical": "#eaf0ef",
+        "tonalRamp": [
+          "color-mix(in oklch, #eaf0ef 30%, black)",
+          "color-mix(in oklch, #eaf0ef 50%, black)",
+          "color-mix(in oklch, #eaf0ef 70%, black)",
+          "color-mix(in oklch, #eaf0ef 90%, black)",
+          "color-mix(in oklch, #eaf0ef 90%, white)",
+          "color-mix(in oklch, #eaf0ef 70%, white)",
+          "color-mix(in oklch, #eaf0ef 45%, white)",
+          "color-mix(in oklch, #eaf0ef 20%, white)"
+        ]
+      },
+      "active": {
+        "role": "neutral",
+        "displayName": "Active",
+        "canonical": "#dce8e6",
+        "tonalRamp": [
+          "color-mix(in oklch, #dce8e6 30%, black)",
+          "color-mix(in oklch, #dce8e6 50%, black)",
+          "color-mix(in oklch, #dce8e6 70%, black)",
+          "color-mix(in oklch, #dce8e6 90%, black)",
+          "color-mix(in oklch, #dce8e6 90%, white)",
+          "color-mix(in oklch, #dce8e6 70%, white)",
+          "color-mix(in oklch, #dce8e6 45%, white)",
+          "color-mix(in oklch, #dce8e6 20%, white)"
+        ]
+      },
+      "selected": {
+        "role": "neutral",
+        "displayName": "Selected",
         "canonical": "#dbe7e3",
         "tonalRamp": [
           "color-mix(in oklch, #dbe7e3 30%, black)",
@@ -139,79 +199,34 @@
           "color-mix(in oklch, #dbe7e3 20%, white)"
         ]
       },
-      "error": {
+      "selected-ink": {
         "role": "neutral",
-        "displayName": "Error",
-        "canonical": "#9f3026",
+        "displayName": "Selected ink",
+        "canonical": "#164c51",
         "tonalRamp": [
-          "color-mix(in oklch, #9f3026 30%, black)",
-          "color-mix(in oklch, #9f3026 50%, black)",
-          "color-mix(in oklch, #9f3026 70%, black)",
-          "color-mix(in oklch, #9f3026 90%, black)",
-          "color-mix(in oklch, #9f3026 90%, white)",
-          "color-mix(in oklch, #9f3026 70%, white)",
-          "color-mix(in oklch, #9f3026 45%, white)",
-          "color-mix(in oklch, #9f3026 20%, white)"
+          "color-mix(in oklch, #164c51 30%, black)",
+          "color-mix(in oklch, #164c51 50%, black)",
+          "color-mix(in oklch, #164c51 70%, black)",
+          "color-mix(in oklch, #164c51 90%, black)",
+          "color-mix(in oklch, #164c51 90%, white)",
+          "color-mix(in oklch, #164c51 70%, white)",
+          "color-mix(in oklch, #164c51 45%, white)",
+          "color-mix(in oklch, #164c51 20%, white)"
         ]
       },
-      "error-background": {
+      "text-selection": {
         "role": "neutral",
-        "displayName": "Error Background",
-        "canonical": "#fff0ed",
+        "displayName": "Text selection",
+        "canonical": "#c7e2df",
         "tonalRamp": [
-          "color-mix(in oklch, #fff0ed 30%, black)",
-          "color-mix(in oklch, #fff0ed 50%, black)",
-          "color-mix(in oklch, #fff0ed 70%, black)",
-          "color-mix(in oklch, #fff0ed 90%, black)",
-          "color-mix(in oklch, #fff0ed 90%, white)",
-          "color-mix(in oklch, #fff0ed 70%, white)",
-          "color-mix(in oklch, #fff0ed 45%, white)",
-          "color-mix(in oklch, #fff0ed 20%, white)"
-        ]
-      },
-      "warning": {
-        "role": "neutral",
-        "displayName": "Warning",
-        "canonical": "#755313",
-        "tonalRamp": [
-          "color-mix(in oklch, #755313 30%, black)",
-          "color-mix(in oklch, #755313 50%, black)",
-          "color-mix(in oklch, #755313 70%, black)",
-          "color-mix(in oklch, #755313 90%, black)",
-          "color-mix(in oklch, #755313 90%, white)",
-          "color-mix(in oklch, #755313 70%, white)",
-          "color-mix(in oklch, #755313 45%, white)",
-          "color-mix(in oklch, #755313 20%, white)"
-        ]
-      },
-      "warning-background": {
-        "role": "neutral",
-        "displayName": "Warning Background",
-        "canonical": "#f5ecd9",
-        "tonalRamp": [
-          "color-mix(in oklch, #f5ecd9 30%, black)",
-          "color-mix(in oklch, #f5ecd9 50%, black)",
-          "color-mix(in oklch, #f5ecd9 70%, black)",
-          "color-mix(in oklch, #f5ecd9 90%, black)",
-          "color-mix(in oklch, #f5ecd9 90%, white)",
-          "color-mix(in oklch, #f5ecd9 70%, white)",
-          "color-mix(in oklch, #f5ecd9 45%, white)",
-          "color-mix(in oklch, #f5ecd9 20%, white)"
-        ]
-      },
-      "success": {
-        "role": "neutral",
-        "displayName": "Success",
-        "canonical": "#24623e",
-        "tonalRamp": [
-          "color-mix(in oklch, #24623e 30%, black)",
-          "color-mix(in oklch, #24623e 50%, black)",
-          "color-mix(in oklch, #24623e 70%, black)",
-          "color-mix(in oklch, #24623e 90%, black)",
-          "color-mix(in oklch, #24623e 90%, white)",
-          "color-mix(in oklch, #24623e 70%, white)",
-          "color-mix(in oklch, #24623e 45%, white)",
-          "color-mix(in oklch, #24623e 20%, white)"
+          "color-mix(in oklch, #c7e2df 30%, black)",
+          "color-mix(in oklch, #c7e2df 50%, black)",
+          "color-mix(in oklch, #c7e2df 70%, black)",
+          "color-mix(in oklch, #c7e2df 90%, black)",
+          "color-mix(in oklch, #c7e2df 90%, white)",
+          "color-mix(in oklch, #c7e2df 70%, white)",
+          "color-mix(in oklch, #c7e2df 45%, white)",
+          "color-mix(in oklch, #c7e2df 20%, white)"
         ]
       },
       "focus": {
@@ -228,93 +243,220 @@
           "color-mix(in oklch, #317c87 45%, white)",
           "color-mix(in oklch, #317c87 20%, white)"
         ]
+      },
+      "success": {
+        "role": "semantic",
+        "displayName": "Success",
+        "canonical": "#24623e",
+        "tonalRamp": [
+          "color-mix(in oklch, #24623e 30%, black)",
+          "color-mix(in oklch, #24623e 50%, black)",
+          "color-mix(in oklch, #24623e 70%, black)",
+          "color-mix(in oklch, #24623e 90%, black)",
+          "color-mix(in oklch, #24623e 90%, white)",
+          "color-mix(in oklch, #24623e 70%, white)",
+          "color-mix(in oklch, #24623e 45%, white)",
+          "color-mix(in oklch, #24623e 20%, white)"
+        ]
+      },
+      "error": {
+        "role": "semantic",
+        "displayName": "Error",
+        "canonical": "#9f3026",
+        "tonalRamp": [
+          "color-mix(in oklch, #9f3026 30%, black)",
+          "color-mix(in oklch, #9f3026 50%, black)",
+          "color-mix(in oklch, #9f3026 70%, black)",
+          "color-mix(in oklch, #9f3026 90%, black)",
+          "color-mix(in oklch, #9f3026 90%, white)",
+          "color-mix(in oklch, #9f3026 70%, white)",
+          "color-mix(in oklch, #9f3026 45%, white)",
+          "color-mix(in oklch, #9f3026 20%, white)"
+        ]
+      },
+      "error-background": {
+        "role": "semantic",
+        "displayName": "Error background",
+        "canonical": "#fff0ed",
+        "tonalRamp": [
+          "color-mix(in oklch, #fff0ed 30%, black)",
+          "color-mix(in oklch, #fff0ed 50%, black)",
+          "color-mix(in oklch, #fff0ed 70%, black)",
+          "color-mix(in oklch, #fff0ed 90%, black)",
+          "color-mix(in oklch, #fff0ed 90%, white)",
+          "color-mix(in oklch, #fff0ed 70%, white)",
+          "color-mix(in oklch, #fff0ed 45%, white)",
+          "color-mix(in oklch, #fff0ed 20%, white)"
+        ]
+      },
+      "invalid-background": {
+        "role": "neutral",
+        "displayName": "Invalid background",
+        "canonical": "#fff6f4",
+        "tonalRamp": [
+          "color-mix(in oklch, #fff6f4 30%, black)",
+          "color-mix(in oklch, #fff6f4 50%, black)",
+          "color-mix(in oklch, #fff6f4 70%, black)",
+          "color-mix(in oklch, #fff6f4 90%, black)",
+          "color-mix(in oklch, #fff6f4 90%, white)",
+          "color-mix(in oklch, #fff6f4 70%, white)",
+          "color-mix(in oklch, #fff6f4 45%, white)",
+          "color-mix(in oklch, #fff6f4 20%, white)"
+        ]
+      },
+      "warning": {
+        "role": "semantic",
+        "displayName": "Warning",
+        "canonical": "#755313",
+        "tonalRamp": [
+          "color-mix(in oklch, #755313 30%, black)",
+          "color-mix(in oklch, #755313 50%, black)",
+          "color-mix(in oklch, #755313 70%, black)",
+          "color-mix(in oklch, #755313 90%, black)",
+          "color-mix(in oklch, #755313 90%, white)",
+          "color-mix(in oklch, #755313 70%, white)",
+          "color-mix(in oklch, #755313 45%, white)",
+          "color-mix(in oklch, #755313 20%, white)"
+        ]
+      },
+      "warning-background": {
+        "role": "semantic",
+        "displayName": "Warning background",
+        "canonical": "#f5ecd9",
+        "tonalRamp": [
+          "color-mix(in oklch, #f5ecd9 30%, black)",
+          "color-mix(in oklch, #f5ecd9 50%, black)",
+          "color-mix(in oklch, #f5ecd9 70%, black)",
+          "color-mix(in oklch, #f5ecd9 90%, black)",
+          "color-mix(in oklch, #f5ecd9 90%, white)",
+          "color-mix(in oklch, #f5ecd9 70%, white)",
+          "color-mix(in oklch, #f5ecd9 45%, white)",
+          "color-mix(in oklch, #f5ecd9 20%, white)"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "headline": {
+        "displayName": "Headline",
+        "purpose": "Page heading."
+      },
+      "title": {
+        "displayName": "Title",
+        "purpose": "Section heading."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Explanations and ordinary copy."
+      },
+      "label": {
+        "displayName": "Label",
+        "purpose": "Form labels."
+      },
+      "small": {
+        "displayName": "Small",
+        "purpose": "Control values and feedback."
+      },
+      "caption": {
+        "displayName": "Caption",
+        "purpose": "Table headers and secondary notes."
+      },
+      "figure": {
+        "displayName": "Figure",
+        "purpose": "Report totals."
       }
     },
     "shadows": [
       {
         "name": "picker",
         "value": "0 8px 24px #18393c26",
-        "purpose": "Elevate the floating picker list."
+        "purpose": "Floating picker options."
       },
       {
-        "name": "chart-tooltip",
+        "name": "tooltip",
         "value": "0 4px 16px #18393c26",
-        "purpose": "Distinguish chart tooltips."
+        "purpose": "Floating chart detail."
       }
     ],
     "motion": [
       {
-        "name": "button-background",
+        "name": "control",
         "value": "background-color 0.15s ease-out",
-        "purpose": "Applied only when reduced motion is not requested."
+        "purpose": "Apply only when reduced motion is not requested."
       }
     ],
     "breakpoints": [
       {
-        "name": "compact",
+        "name": "stacked-shell",
         "value": "850px"
       }
-    ]
+    ],
+    "focus": {
+      "outline": "3px solid var(--focus)",
+      "offset": "3px"
+    }
   },
   "components": [
     {
-      "name": "Primary button",
+      "name": "Primary action",
       "kind": "button",
       "refersTo": "button-primary",
-      "description": "Main save action.",
-      "html": "<button class=\"ds-primary\">Save changes</button>",
-      "css": ".ds-primary{font:inherit;background:#235e63;color:#fff;border:1px solid #235e63;border-radius:5px;padding:.5rem .8rem;line-height:1.3;cursor:pointer}.ds-primary:hover{background:#17484d}.ds-primary:focus-visible{outline:3px solid #317c87;outline-offset:3px}.ds-primary:disabled{opacity:.55;cursor:default}"
+      "description": "The main action for the current step.",
+      "html": "<button class=\"ds-primary\">Save instrument</button>",
+      "css": ".ds-primary {font-family:var(--font-body);border-radius:var(--radius-control);padding:var(--space-2) 0.8rem;border:1px solid var(--control-border);cursor:pointer;background:var(--accent);color:var(--surface);border-color:var(--accent);} .ds-primary:hover, .ds-primary:active {background:var(--accent-hover);} .ds-primary:focus-visible {outline:var(--focus-ring);outline-offset:var(--focus-offset);}"
     },
     {
-      "name": "Secondary button",
+      "name": "Secondary action",
       "kind": "button",
       "refersTo": "button-secondary",
-      "description": "Neutral action alongside a primary action.",
-      "html": "<button class=\"ds-secondary\">Cancel</button>",
-      "css": ".ds-secondary{font:inherit;background:#fff;color:#26383d;border:1px solid #b8c7c9;border-radius:5px;padding:.5rem .8rem;line-height:1.3;cursor:pointer}.ds-secondary:hover{background:#eaf0ef;border-color:#759599}.ds-secondary:focus-visible{outline:3px solid #317c87;outline-offset:3px}"
+      "description": "Configuration, selection, or cancellation.",
+      "html": "<button class=\"ds-secondary\">Configure instruments</button>",
+      "css": ".ds-secondary {font-family:var(--font-body);border-radius:var(--radius-control);padding:var(--space-2) 0.8rem;border:1px solid var(--control-border);cursor:pointer;background:var(--surface);color:var(--ink);} .ds-secondary:hover {background:var(--hover);border-color:var(--border-hover);} .ds-secondary:active {background:var(--active);} .ds-secondary:focus-visible {outline:var(--focus-ring);outline-offset:var(--focus-offset);}"
     },
     {
-      "name": "Text input",
+      "name": "Text field",
       "kind": "input",
       "refersTo": "input",
-      "description": "Editable data field.",
-      "html": "<label class=\"ds-label\">Account name<input class=\"ds-input\" placeholder=\"Enter a name\"></label>",
-      "css": ".ds-label{display:grid;gap:.35rem;font:600 .83rem -apple-system,BlinkMacSystemFont,\"Segoe UI\",sans-serif;color:#26383d}.ds-input{font:inherit;font-weight:400;background:#fff;color:#26383d;border:1px solid #9fb0b3;border-radius:4px;padding:.55rem .6rem}.ds-input:focus-visible{outline:3px solid #317c87;outline-offset:3px}"
+      "description": "Compact label with a regular-weight value.",
+      "html": "<label class=\"ds-field\">Instrument name<input value=\"Global equity ETF\"></label>",
+      "css": ".ds-field {display:grid;gap:0.35rem;font-family:var(--font-body);font-size:var(--text-label);font-weight:var(--weight-label);color:var(--ink);} .ds-field input {font:400 var(--text-small) / var(--leading-body) var(--font-body);padding:0.55rem 0.6rem;border:1px solid var(--control-border);border-radius:var(--radius-input);background:var(--surface);color:var(--ink);} .ds-field input:hover {border-color:var(--border-hover);} .ds-field input:focus-visible {outline:var(--focus-ring);outline-offset:var(--focus-offset);}"
     },
     {
-      "name": "Navigation item",
+      "name": "Selected navigation",
       "kind": "nav",
-      "description": "Current location in the application.",
-      "html": "<nav class=\"ds-nav\"><button class=\"ds-nav-item\" aria-current=\"page\">Transactions</button></nav>",
-      "css": ".ds-nav{background:#edf1ef;padding:1rem}.ds-nav-item{font:650 1rem -apple-system,BlinkMacSystemFont,\"Segoe UI\",sans-serif;width:100%;text-align:left;background:#dbe7e3;color:#164c51;border:1px solid transparent;border-radius:5px;padding:.65rem .7rem}.ds-nav-item:hover{border-color:#759599}.ds-nav-item:focus-visible{outline:3px solid #317c87;outline-offset:3px}"
+      "refersTo": "navigation-selected",
+      "description": "Current application destination.",
+      "html": "<button class=\"ds-navigation\" aria-current=\"page\">Accounts &amp; instruments</button>",
+      "css": ".ds-navigation {font-family:var(--font-body);border-radius:var(--radius-control);padding:var(--space-2) 0.8rem;border:1px solid var(--control-border);cursor:pointer;background:var(--selected);color:var(--selected-ink);border-color:transparent;font-weight:var(--weight-heading);} .ds-navigation:hover {border-color:var(--border-hover);} .ds-navigation:focus-visible {outline:var(--focus-ring);outline-offset:var(--focus-offset);}"
     },
     {
-      "name": "Entry panel",
-      "kind": "card",
-      "description": "Flat bordered work area for a row of data.",
-      "html": "<section class=\"ds-panel\"><header class=\"ds-toolbar\">New transaction</header><div class=\"ds-content\">Enter historical details</div></section>",
-      "css": ".ds-panel{font:1rem -apple-system,BlinkMacSystemFont,\"Segoe UI\",sans-serif;color:#26383d;background:#fff;border:1px solid #d5ddde}.ds-toolbar{font-weight:650;padding:1rem 1.1rem;border-bottom:1px solid #d5ddde}.ds-content{padding:1rem}"
+      "name": "Provider disclosure",
+      "kind": "custom",
+      "description": "Optional EODHD configuration with a visible summary.",
+      "html": "<details class=\"ds-provider\"><summary>EODHD provider \u00b7 Optional automatic pricing</summary><p>Set the ticker and exchange, then confirm the quotation convention.</p></details>",
+      "css": ".ds-provider {font-family:var(--font-body);color:var(--muted);border-block:1px solid var(--border);font-size:var(--text-small);} .ds-provider summary {padding:0.6rem 0;color:var(--accent);font-weight:var(--weight-label);cursor:pointer;} .ds-provider summary:hover {color:var(--accent-hover);} .ds-provider summary:focus-visible {outline:var(--focus-ring);outline-offset:var(--focus-offset);}"
     }
   ],
   "narrative": {
     "northStar": "The Calm Ledger",
-    "overview": "A calm, precise financial workspace makes detailed history easy to scan and correct. Controls are restrained and functional; typography, spacing, and state cues support the task without competing with financial data.",
+    "overview": "A calm, precise financial workspace makes recorded history easy to scan and correct. Muted teal, flat bordered surfaces, system typography, and compact controls support repeated financial tasks.",
     "keyCharacteristics": [
-      "Muted teal actions against light neutral surfaces.",
-      "Mostly flat, bordered working areas with shadows reserved for floating elements.",
-      "Keyboard-visible focus and clear error, warning, and success states.",
-      "Tables and forms that remain usable at narrow widths."
+      "Muted teal actions and neutral working surfaces.",
+      "Flat panels; shadows only for floating pickers and tooltips.",
+      "Tabular financial figures and visible source dates.",
+      "Named form groups, keyboard disclosures, and clear recovery actions."
     ],
     "rules": [],
     "dos": [
       "Do preserve visible keyboard focus and semantic labels.",
-      "Do keep financial figures and state messages easy to scan.",
-      "Do retain horizontal scrolling for wide tables on narrow screens."
+      "Do show observation dates separately from valuation completeness.",
+      "Do retain CSV IDs in accessible record details.",
+      "Do use shared field, checkbox, action, and feedback patterns."
     ],
     "donts": [
-      "Don't use shadows on ordinary flat working panels.",
-      "Don't remove the distinction between incomplete, warning, error, and success states.",
-      "Don't rely on motion when reduced motion is requested."
+      "Don\u2019t use shadows on ordinary working panels.",
+      "Don\u2019t use success styling to imply that observations are recent.",
+      "Don\u2019t add an arbitrary stale-data threshold.",
+      "Don\u2019t change mobile layouts or breakpoints during desktop refinements."
     ]
   }
 }

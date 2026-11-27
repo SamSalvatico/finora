@@ -111,11 +111,12 @@ export function Metadata({
           {error}
         </p>
       )}
-      <p role="status">{status}</p>
+      <p role="status" className="success">{status}</p>
       <div className="metadata-grid">
         <section>
           <h2>{accountId ? "Edit account" : "New account"}</h2>
           <form
+            aria-busy={busy}
             className="stack-form"
             onSubmit={(e) => {
               e.preventDefault();
@@ -156,6 +157,7 @@ export function Metadata({
             </label>
             <label className="checkbox">
               <input
+                aria-describedby="cash-tracking-help"
                 type="checkbox"
                 checked={account.holdsCash}
                 onChange={(e) =>
@@ -164,11 +166,11 @@ export function Metadata({
               />
               This account holds cash
             </label>
-            <p className="field-help">
+            <p className="field-help" id="cash-tracking-help">
               Turn off for accounts funded directly from another account. Reports
               exclude their cash balance; recorded snapshots are kept.
             </p>
-            <label>
+            <label className="field-date">
               Tracking start
               <input
                 placeholder="DD/MM/YYYY · optional"
@@ -178,7 +180,7 @@ export function Metadata({
                 }
               />
             </label>
-            <label>
+            <label className="field-date">
               Tracking end
               <input
                 placeholder="DD/MM/YYYY · optional"
@@ -207,14 +209,16 @@ export function Metadata({
           </form>
         </section>
         <section>
-          <h2>{instrumentId ? "Edit instrument" : "New instrument"}</h2>
+          <h2 id="instrument-settings" tabIndex={-1}>{instrumentId ? "Edit instrument" : "New instrument"}</h2>
           <form
+            aria-busy={busy}
             className="stack-form"
             onSubmit={(e) => {
               e.preventDefault();
               void save("instruments");
             }}
           >
+            <fieldset className="form-group"><legend>Instrument identity</legend>
             <label>
               Instrument name
               <input
@@ -226,22 +230,6 @@ export function Metadata({
               />
             </label>
             <label>
-              Default broker
-              <select
-                value={instrument.defaultBrokerId}
-                onChange={(e) => setInstrument({ ...instrument, defaultBrokerId: e.target.value })}
-              >
-                <option value="">Not assigned</option>
-                {accounts.filter((a) => a.kind === "broker").map((a) => (
-                  <option value={a.id} key={a.id}>{a.name}</option>
-                ))}
-              </select>
-            </label>
-            <p className="field-help">
-              Selecting this instrument for a new transaction preselects its broker.
-              You can choose another account for each transaction.
-            </p>
-            <label>
               ISIN
               <input
                 value={instrument.isin}
@@ -251,10 +239,28 @@ export function Metadata({
                 }
               />
             </label>
-            {([ ["market", "Market"], ["eodhdTicker", "EODHD ticker"], ["eodhdExchange", "EODHD exchange"] ] as const).map(([field, label]) => (
-              <label key={field}>{label}<input value={instrument[field]} onChange={e => setInstrument({ ...instrument, [field]: e.target.value, ...(field !== "market" ? { eodhdQuotationConfirmed: false } : {}) })} /></label>
-            ))}
-            <label className="checkbox"><input type="checkbox" checked={instrument.eodhdQuotationConfirmed} onChange={e => setInstrument({ ...instrument, eodhdQuotationConfirmed: e.target.checked })} /> I confirm the EODHD listing uses this instrument’s quotation convention</label>
+            <label>Market<input value={instrument.market} placeholder="Optional" onChange={e => setInstrument({ ...instrument, market: e.target.value })} /></label>
+            </fieldset>
+            <fieldset className="form-group"><legend>Broker defaults</legend>
+            <label>
+              Default broker
+              <select
+                aria-describedby="broker-default-help"
+                value={instrument.defaultBrokerId}
+                onChange={(e) => setInstrument({ ...instrument, defaultBrokerId: e.target.value })}
+              >
+                <option value="">Not assigned</option>
+                {accounts.filter((a) => a.kind === "broker").map((a) => (
+                  <option value={a.id} key={a.id}>{a.name}</option>
+                ))}
+              </select>
+            </label>
+            <p className="field-help" id="broker-default-help">
+              Selecting this instrument for a new transaction preselects its broker.
+              You can choose another account for each transaction.
+            </p>
+            </fieldset>
+            <fieldset className="form-group"><legend>Classification</legend>
             <label>
               Asset type
               <select
@@ -281,6 +287,7 @@ export function Metadata({
             <label>
               Exposure
               <select
+                aria-describedby="exposure-help"
                 value={instrument.exposure}
                 onChange={(e) => setInstrument({ ...instrument, exposure: e.target.value as Exposure })}
               >
@@ -289,13 +296,16 @@ export function Metadata({
                 ))}
               </select>
             </label>
-            <p className="field-help">
+            <p className="field-help" id="exposure-help">
               Exposure describes what the instrument invests in. Choices depend
               on its asset type; this does not assign a tax treatment.
             </p>
+            </fieldset>
+            <fieldset className="form-group"><legend>Quotation</legend>
             <label>
               Quotation convention
               <select
+                aria-describedby="quotation-help"
                 value={instrument.quotation}
                 onChange={(e) =>
                   setInstrument({ ...instrument, quotation: e.target.value, eodhdQuotationConfirmed: false })
@@ -305,10 +315,21 @@ export function Metadata({
                 <option value="percentage">Percentage of nominal</option>
               </select>
             </label>
-            <p className="field-help">
+            <p className="field-help" id="quotation-help">
               Quotation convention is fixed once transactions or prices depend
               on it.
             </p>
+            </fieldset>
+            <details className="form-disclosure">
+              <summary>EODHD provider · {instrument.eodhdTicker && instrument.eodhdExchange ? `${instrument.eodhdTicker}.${instrument.eodhdExchange}` : "Optional automatic pricing"}</summary>
+              <div className="form-group">
+                <p className="field-help" id="provider-help">Set the ticker and exchange for automatic closing prices. Confirm the listing uses the quotation convention above.</p>
+                {([ ["eodhdTicker", "EODHD ticker"], ["eodhdExchange", "EODHD exchange"] ] as const).map(([field, label]) => (
+                  <label key={field}>{label}<input aria-describedby="provider-help" value={instrument[field]} onChange={e => setInstrument({ ...instrument, [field]: e.target.value, eodhdQuotationConfirmed: false })} /></label>
+                ))}
+                <label className="checkbox"><input type="checkbox" checked={instrument.eodhdQuotationConfirmed} onChange={e => setInstrument({ ...instrument, eodhdQuotationConfirmed: e.target.checked })} /> I confirm the EODHD listing uses this instrument’s quotation convention</label>
+              </div>
+            </details>
             <div className="form-actions">
               <button className="primary" disabled={busy}>
                 Save instrument
@@ -347,7 +368,7 @@ export function Metadata({
                 <tr key={a.id}>
                   <td>
                     {a.name}
-                    <small>{a.id}</small>
+                    <details className="record-details"><summary>CSV ID</summary><code>{a.id}</code></details>
                   </td>
                   <td>{a.institution}</td>
                   <td>{a.kind}</td>
@@ -409,9 +430,8 @@ export function Metadata({
                 <tr key={i.id}>
                   <td>
                     {i.name}
-                    <small>
-                      {i.isin || "No ISIN"} · {i.id}
-                    </small>
+                    <small>{i.isin || "No ISIN"}</small>
+                    <details className="record-details"><summary>CSV ID</summary><code>{i.id}</code></details>
                   </td>
                   <td>{i.assetType}</td>
                   <td>{exposureLabels[i.exposure]}</td>

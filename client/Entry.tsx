@@ -456,7 +456,7 @@ export function Entry({
             <button type="button" onClick={() => newRow()}>
               New row · Alt+N
             </button>
-            <span role="status">{status}</span>
+            <span role="status" className="success">{status}</span>
           </div>
         </form>
       </div>
@@ -497,12 +497,12 @@ export function Entry({
                 <tr key={keyFor(row)}>
                   <td>{displayDate(row.date)}</td>
                   {"accountId" in row && (
-                    <td>
+                    <td className="record-name">
                       {accounts.find((a) => a.id === row.accountId)?.name}
                     </td>
                   )}
                   {"instrumentId" in row && (
-                    <td>
+                    <td className="record-name">
                       {instruments.find((i) => i.id === row.instrumentId)?.name}
                     </td>
                   )}
