@@ -290,9 +290,9 @@ export function Entry({
           </h1>
           <p>
             {kind === "transactions"
-              ? "Build your investment history, one purchase or disposal at a time."
+              ? "Record purchases and disposals. Each new transaction also fills a missing price for its instrument and date."
               : kind === "prices"
-                ? "Record dated observations. A purchase never creates a market price."
+                ? "Record or edit dated prices. New transactions fill missing prices using their quotes; existing prices are preserved."
                 : "Record bank and broker balances independently of investment transactions."}
           </p>
         </div>

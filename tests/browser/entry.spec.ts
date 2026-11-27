@@ -33,6 +33,8 @@ test("keyboard entry retains IDs and date, searches instruments, and guards pick
     await request.get("/api/transactions?accountId=" + a.id)
   ).json();
   expect(records.map((r: any) => r.instrumentId)).toEqual([i.id, i.id]);
+  const prices = await (await request.get("/api/prices?instrumentId=" + i.id)).json();
+  expect(prices).toEqual([{ instrumentId: i.id, date: "2024-01-01", quote: "5" }]);
 });
 test("validation and server errors preserve draft; repeated Enter saves only once", async ({
   page,

@@ -135,7 +135,7 @@ test("report dates use the range end and all history reveals cash changes", asyn
 test("a broker can opt out of cash while remaining in all-account reports", async ({ page, request }) => {
   const { a, i } = await seed(request, "no-cash-broker");
   await request.post("/api/transactions", { data: { accountId: a.id, instrumentId: i.id, date: "2026-01-01", action: "buy", quantity: "2", quote: "3", fee: "0" } });
-  await request.post("/api/prices", { data: { instrumentId: i.id, date: "2026-01-01", quote: "4" } });
+  expect((await request.patch(`/api/prices/${i.id}/2026-01-01`, { data: { quote: "4" } })).ok()).toBeTruthy();
   await page.goto("/");
   await page.getByRole("button", { name: "Accounts & instruments", exact: true }).click();
   await page.getByRole("row").filter({ has: page.getByRole("cell").filter({ hasText: a.id }) }).getByRole("button", { name: "Edit account", exact: true }).click();

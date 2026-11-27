@@ -59,7 +59,7 @@ test("all five import kinds commit and repeated identified records skip", async 
   { kind: "instruments", csv: "name,asset_type,quotation,isin\nETF,etf,per-unit,IE001" },
   { kind: "transactions", csv: "date,account,instrument,action,quantity,quote,transaction_ref\n2024-01-01,Broker,ETF,buy,1,2,ref" },
   { kind: "cash", csv: "date,account,balance\n2024-01-01,Broker,5" },
-  { kind: "prices", csv: "date,instrument,quote\n2024-01-01,ETF,4" },
+  { kind: "prices", csv: "date,instrument,quote\n2024-01-02,ETF,4" },
  ];
  for (const source of sources) {
   const p = await app.inject({ method: "POST", url: "/api/imports/preview", payload: source, headers: { host: "localhost" } });

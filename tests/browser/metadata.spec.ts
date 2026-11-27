@@ -153,7 +153,7 @@ test("instrument exposure options follow asset type and survive saving and editi
   const stock = instruments.find((i: any) => i.name === "Classified stock");
   const account = await (await request.post("/api/accounts", { data: { name: "Stock broker", institution: "Bank", kind: "broker", holdsCash: false } })).json();
   await request.post("/api/transactions", { data: { accountId: account.id, instrumentId: stock.id, date: "2026-01-01", action: "buy", quantity: "2", quote: "3", fee: "0" } });
-  await request.post("/api/prices", { data: { instrumentId: stock.id, date: "2026-01-01", quote: "4" } });
+  expect((await request.patch(`/api/prices/${stock.id}/2026-01-01`, { data: { quote: "4" } })).ok()).toBeTruthy();
   await page.reload();
   await page.getByRole("button", { name: "Reports", exact: true }).click();
   await page.getByLabel("Report account").selectOption(account.id);

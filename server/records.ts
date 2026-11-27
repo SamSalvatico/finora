@@ -342,6 +342,13 @@ export function saveBatch(
         request.kind === "transactions" ? { ...row, id: randomUUID() } : row,
       );
       for (const row of records) insert(db, request.kind, row);
+      if (request.kind === "transactions") {
+        const savePrice = db.prepare(
+          "INSERT INTO prices(instrument_id,date,quote) VALUES(?,?,?) ON CONFLICT(instrument_id,date) DO NOTHING",
+        );
+        for (const row of records as Transaction[])
+          savePrice.run(row.instrumentId, row.date, row.quote);
+      }
       return { records };
     })
     .immediate();

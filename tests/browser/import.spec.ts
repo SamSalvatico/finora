@@ -131,7 +131,7 @@ test("the 300 row limit is enforced before import", async ({ page }) => {
  await input.setInputFiles({ name: "301.csv", mimeType: "text/csv", buffer: Buffer.from(make(301)) }); await page.getByRole("button", { name: "Preview", exact: true }).click(); await expect(page.getByRole("alert")).toContainText("300"); await expect(page.getByRole("button", { name: "Save import" })).toBeDisabled();
 });
 
-test("initial setup imports each CSV type and reports remain incomplete before observations", async ({ page }) => {
+test("transaction imports supply prices while reports remain incomplete until cash is recorded", async ({ page, request }) => {
  const suffix = Date.now().toString(); const account = `Import broker ${suffix}`, instrument = `Import fund ${suffix}`;
  await page.goto("/"); await page.getByRole("button", { name: "Import", exact: true }).click();
  async function run(kind: string, csv: string) {
@@ -143,10 +143,13 @@ test("initial setup imports each CSV type and reports remain incomplete before o
  await run("accounts", `name,institution,kind\n${account},Bank,broker`);
  await run("instruments", `name,asset_type,quotation\n${instrument},fund,per-unit`);
  await run("transactions", `date,account,instrument,action,quantity,quote\n2024-01-01,${account},${instrument},buy,1,2`);
+ const instruments = await (await request.get("/api/instruments")).json();
+ const instrumentId = instruments.find((i: any) => i.name === instrument).id;
+ expect(await (await request.get("/api/prices?instrumentId=" + instrumentId)).json()).toEqual([{ instrumentId, date: "2024-01-01", quote: "2" }]);
  await page.getByRole("button", { name: "Reports", exact: true }).click(); await expect(page.getByText(/incomplete/i).first()).toBeVisible();
  await page.getByRole("button", { name: "Import", exact: true }).click();
  await run("cash", `date,account,balance\n2024-01-01,${account},5`);
- await run("prices", `date,instrument,quote\n2024-01-01,${instrument},3`);
+ await run("prices", `date,instrument,quote\n2024-01-02,${instrument},3`);
 });
 
 test("clearing a duplicate decision keeps the draft reviewable", async ({ page, request }) => {

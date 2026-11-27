@@ -19,6 +19,8 @@ function setup() {
     },
     false,
   );
+  // Model legacy history whose transactions have no corresponding observations.
+  db.exec("DELETE FROM prices");
   return db;
 }
 test("holdings use eligible price and cash independently with explicit source dates", () => {
@@ -78,6 +80,7 @@ test("missing observations remain incomplete, zero holdings need no price", () =
         },
       ],
     });
+    mutateRecord(db, "prices", ["i", "2024-04-01"]);
     const zero = holdingsAt(db, "2024-04-01", { includeCash: false });
     assert.equal(zero.total, "0");
     assert.equal(zero.holdings[0].value, "0");
@@ -131,13 +134,8 @@ test("nominal quotations, separate account costs and tracking boundaries respect
         },
       ],
     });
-    saveBatch(db, {
-      kind: "prices",
-      rows: [
-        { instrumentId: bond.id, date: "2024-02-01", quote: "98.5" },
-        { instrumentId: "i", date: "2024-02-01", quote: "8" },
-      ],
-    });
+    mutateRecord(db, "prices", [bond.id, "2024-02-01"], { quote: "98.5" });
+    mutateRecord(db, "prices", ["i", "2024-02-01"], { quote: "8" });
     saveBatch(db, {
       kind: "cash",
       rows: [{ accountId: b.id, date: "2024-02-01", balance: "0" }],

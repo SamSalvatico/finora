@@ -89,13 +89,11 @@ test("API CRUD retains exact decimals and protects dependent metadata", async ()
     );
     assert.equal(
       (
-        await s.call("POST", "/api/prices", {
-          instrumentId: s.instrument.id,
-          date: "2024-01-01",
+        await s.call("PATCH", `/api/prices/${s.instrument.id}/2024-01-01`, {
           quote: "8",
         })
       ).statusCode,
-      201,
+      200,
     );
     assert.equal(
       (
@@ -343,7 +341,7 @@ test("batches are atomic, duplicate review is explicit and stale previews are re
     for (const [kind, row] of [
       [
         "prices",
-        { instrumentId: s.instrument.id, date: "2024-01-01", quote: "8" },
+        { instrumentId: s.instrument.id, date: "2024-01-02", quote: "8" },
       ],
       ["cash", { accountId: s.account.id, date: "2024-01-01", balance: "0" }],
     ] as const) {

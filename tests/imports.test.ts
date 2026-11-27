@@ -114,13 +114,14 @@ test("existing metadata optional blanks preserve stored values", t => {
  assert.equal(p.canSave, true); assert.equal(p.skipped, 1);
 });
 
-test("percentage trades and same-day append order use existing holding replay without observations", t => {
+test("percentage trade previews replay holdings without adding observations", t => {
  const db = openDatabase(":memory:"); t.after(() => db.close()); const { account, instrument } = seedImportDatabase(db);
  db.prepare("UPDATE instruments SET quotation='percentage' WHERE id=?").run(instrument.id);
  saveBatch(db, { kind: "transactions", rows: [{ accountId: account.id, instrumentId: instrument.id, date: "2024-01-01", action: "buy", quantity: "10000", quote: "98.5", fee: "7", actualTotal: "9857" }] });
  const p = previewImport(db, { kind: "transactions", csv: "date,account,instrument,action,quantity,quote,actual_total\n2024-01-01,Broker,ETF,sell,5000,99,4950\n2024-01-01,Broker,ETF,redemption,5000,100,5000" });
  assert.equal(p.canSave, true); assert.equal(p.created, 2);
- assert.equal(listRecords(db, "cash").length, 0); assert.equal(listRecords(db, "prices").length, 0);
+ assert.equal(listRecords(db, "cash").length, 0);
+ assert.deepEqual(listRecords(db, "prices"), [{ instrumentId: instrument.id, date: "2024-01-01", quote: "98.5" }]);
 });
 
 test("invalid or obsolete duplicate decisions cannot omit arbitrary rows", t => {

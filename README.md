@@ -32,7 +32,7 @@ In Transactions, Prices or Cash snapshots:
 - Use Edit/Delete for corrections. Deletions require confirmation. Earlier/Later controls reorder transactions within the same account, instrument and date. Changes that make any later disposal oversell are rejected entirely and identify the conflicting transaction.
 - Purchase fees are included in weighted-average cost. For percentage quotations, quantity is nominal amount. Optional **Total paid / Total received** is the actual settlement total, already including the fee; it overrides the calculated total.
 
-Investment transactions never change cash snapshots, and purchases never create price observations.
+Saving a new transaction also records its quote as the instrument price on that date when no price exists. This applies to manual entry, pasted batches, and CSV imports. Existing daily prices are preserved; the first saved transaction supplies a missing same-day price. The quote is used directly, without fees or settlement adjustments. Transaction and price save together or neither saves. Editing or deleting a transaction leaves price observations independent; edit prices separately. Cash snapshots remain independent.
 
 ## Paste spreadsheet rows
 
@@ -76,7 +76,7 @@ Follow-up regression checks cover case-insensitive ISIN conflicts, preservation 
 
 ## CSV imports
 
-The Import screen documents every column and provides a downloadable template for accounts, instruments, cash snapshots, transactions, and prices. Each file may contain at most 300 data rows. Import accounts and instruments first, then transactions, cash snapshots, and prices; valid transactions can be entered before observations exist, so reports may remain incomplete until observations are added. Use ISO dates and dot-decimal numbers, and declare EUR or leave currency blank.
+The Import screen documents every column and provides a downloadable template for accounts, instruments, cash snapshots, transactions, and prices. Each file may contain at most 300 data rows. Import accounts and instruments first, then transactions, cash snapshots, and prices; transaction imports supply missing prices on their dates; reports may remain incomplete until cash snapshots are added. Use ISO dates and dot-decimal numbers, and declare EUR or leave currency blank.
 
 Import previews never overwrite existing records. Identical identified records are skipped; conflicts must be corrected in the app or the source file. Transaction references are optional, case-sensitive, and unique within an account. Stable references make recurring imports predictable; without them, financial matches require an explicit keep-or-skip decision. A skipped duplicate does not acquire a reference. If a save response is lost, use Retry save: it repeats the same import identity, so a committed import is not inserted again. If data changes after preview, preview it again before saving.
 
