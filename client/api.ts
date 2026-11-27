@@ -2,9 +2,11 @@ import type { ApiFailure, RowError } from "../shared/contracts.ts";
 import { Decimal } from "decimal.js";
 export class RequestError extends Error {
   errors: RowError[];
+  code: string;
   constructor(failure: ApiFailure) {
     super(failure.errors.map((e) => e.message).join("; "));
     this.errors = failure.errors;
+    this.code = failure.code;
   }
 }
 export async function request<T>(path: string, init?: RequestInit): Promise<T> {

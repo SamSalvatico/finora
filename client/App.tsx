@@ -7,9 +7,10 @@ const Reports = lazy(() =>
   import("./Reports.tsx").then((module) => ({ default: module.Reports })),
 );
 import { Paste } from "./Paste.tsx";
+import { Import } from "./Import.tsx";
 import "./styles.css";
 export function App() {
-  const [view, setView] = useState<EntryKind | "reports" | "metadata">(
+  const [view, setView] = useState<EntryKind | "reports" | "metadata" | "import">(
       "transactions",
     ),
     [revision, setRevision] = useState(0),
@@ -65,6 +66,7 @@ export function App() {
                 ["cash", "Cash snapshots"],
                 ["reports", "Reports"],
                 ["metadata", "Accounts & instruments"],
+                ["import", "Import"],
               ] as const
             ).map(([key, label]) => (
               <button
@@ -118,7 +120,8 @@ export function App() {
                 onSaved={changed}
               />
             </div>
-            {view === "metadata" ? null : view === "reports" ? (
+            <div hidden={view !== "import"}><Import onSaved={changed} onPendingChange={setPending} /></div>
+            {view === "metadata" || view === "import" ? null : view === "reports" ? (
               <Suspense fallback={<p role="status">Loading reports…</p>}>
                 <Reports accounts={accounts} revision={revision} />
               </Suspense>

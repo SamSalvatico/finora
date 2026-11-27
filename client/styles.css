@@ -640,3 +640,7 @@ summary {
   min-inline-size: 0;
   width: 100%;
 }
+
+/* Long imported notes remain legible while wide guides scroll on narrow screens. */
+table[aria-label="Import preview"] td { overflow-wrap: anywhere; white-space: pre-wrap; }
+table[aria-label="CSV column guide"] { min-width: 54rem; }

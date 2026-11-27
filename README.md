@@ -69,3 +69,9 @@ Automatic imports/pricing, FX, tax calculations, income ledgers, backup/restore 
 The final independent review identified delayed-save draft/duplicate risks, stale pasted-source review, and repeated work in long-range reports. All four findings were fixed with regression checks. The report fixture with eight holdings, 20,000 observations and 366 output dates completed in approximately 21 ms on the verified local runtime.
 
 Follow-up regression checks cover case-insensitive ISIN conflicts, preservation and saving of metadata edits across navigation, and consistent application of cash report filters.
+
+## CSV imports
+
+The Import screen documents every column and provides a downloadable template for accounts, instruments, cash snapshots, transactions, and prices. Each file may contain at most 300 data rows. Import accounts and instruments first, then transactions, cash snapshots, and prices; valid transactions can be entered before observations exist, so reports may remain incomplete until observations are added. Use ISO dates and dot-decimal numbers, and declare EUR or leave currency blank.
+
+Import previews never overwrite existing records. Identical identified records are skipped; conflicts must be corrected in the app or the source file. Transaction references are optional, case-sensitive, and unique within an account. Stable references make recurring imports predictable; without them, financial matches require an explicit keep-or-skip decision. A skipped duplicate does not acquire a reference. If a save response is lost, use Retry save: it repeats the same import identity, so a committed import is not inserted again. If data changes after preview, preview it again before saving.
