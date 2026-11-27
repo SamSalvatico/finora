@@ -1,6 +1,38 @@
 import { test, expect } from "@playwright/test";
 import { seed, pick } from "./helpers.ts";
 
+test("ended accounts and fully sold instruments keep their observation dates without stale badges", async ({ page, request }) => {
+  await page.clock.setFixedTime(new Date("2026-11-27T12:00:00Z"));
+  const endedAccounts = [];
+  for (const [label, trackingEnd, stale] of [["yesterday", "2026-11-26", false], ["today", "2026-11-27", false], ["tomorrow", "2026-11-28", true], ["open", null, true]] as const) {
+    const { a } = await seed(request, "tracking-" + label);
+    expect((await request.patch(`/api/accounts/${a.id}`, { data: { trackingEnd } })).ok()).toBeTruthy();
+    expect((await request.post("/api/cash", { data: { accountId: a.id, date: "2026-10-01", balance: "0" } })).ok()).toBeTruthy();
+    endedAccounts.push({ a, stale });
+  }
+  const closed = await seed(request, "sold-position");
+  const elsewhere = await seed(request, "held-elsewhere");
+  for (const { a, i } of [closed, elsewhere]) {
+    for (const action of ["buy", "sell"]) {
+      expect((await request.post("/api/transactions", { data: { accountId: a.id, instrumentId: i.id, date: "2026-10-01", action, quantity: "1", quote: "10", fee: "0" } })).ok()).toBeTruthy();
+    }
+  }
+  expect((await request.post("/api/transactions", { data: { accountId: closed.a.id, instrumentId: elsewhere.i.id, date: "2026-10-01", action: "buy", quantity: "0.25", quote: "10", fee: "0" } })).ok()).toBeTruthy();
+  await page.goto("/");
+  await page.getByRole("button", { name: "Accounts & instruments", exact: true }).click();
+  for (const { a, stale } of endedAccounts) {
+    const row = page.getByRole("row").filter({ hasText: a.name });
+    await expect(row.locator("time")).toHaveAttribute("datetime", "2026-10-01");
+    await expect(row.getByText("Stale", { exact: true })).toHaveCount(stale ? 1 : 0);
+  }
+  const soldRow = page.getByRole("row").filter({ hasText: closed.i.name });
+  await expect(soldRow.locator("time")).toHaveAttribute("datetime", "2026-10-01");
+  await expect(soldRow.getByText("Stale", { exact: true })).toHaveCount(0);
+  const heldRow = page.getByRole("row").filter({ hasText: elsewhere.i.name });
+  await expect(heldRow.getByText("Stale", { exact: true })).toHaveCount(1);
+  await page.screenshot({ path: test.info().outputPath("inactive-badges.png"), fullPage: true });
+});
+
 test("both metadata tables show stale latest observations using the configured cutoff", async ({ page, request }) => {
   await page.clock.setFixedTime(new Date("2026-11-27T12:00:00Z"));
   const records = [];
@@ -35,6 +67,7 @@ test("both metadata tables show stale latest observations using the configured c
 
   const old = records[0];
   await page.getByRole("button", { name: "Cash snapshots", exact: true }).click();
+  await page.getByRole("button", { name: "Add cash snapshot", exact: true }).click();
   await page.getByLabel("Date", { exact: true }).fill("27/11/2026");
   await pick(page, "Account", old.a.name);
   await page.getByLabel("Balance", { exact: true }).fill("0");
@@ -59,6 +92,7 @@ test("instrument default brokers are editable and preselect new transactions whi
   const bank = await (await request.post("/api/accounts", { data: { name: "Default test bank", institution: "Bank", kind: "bank" } })).json();
   await page.goto("/");
   await page.getByRole("button", { name: "Accounts & instruments", exact: true }).click();
+  await page.getByRole("button", { name: "Add instrument", exact: true }).click();
   const broker = page.getByRole("combobox", { name: "Default broker", exact: true });
   await expect(broker.locator(`option[value="${bank.id}"]`)).toHaveCount(0);
   await page.getByLabel("Instrument name").fill("Broker assigned fund");
@@ -74,6 +108,7 @@ test("instrument default brokers are editable and preselect new transactions whi
   await page.getByRole("button", { name: "Save instrument", exact: true }).click();
   await expect(row).toContainText(alternative.name);
   await page.getByRole("button", { name: "Transactions", exact: true }).click();
+  await page.getByRole("button", { name: "Add transaction", exact: true }).click();
   await page.getByLabel("Account", { exact: true }).fill(bank.name);
   await pick(page, "Instrument", "Broker assigned fund");
   await expect(page.getByLabel("Account", { exact: true })).toHaveValue(alternative.name);
@@ -103,6 +138,8 @@ test("unsaved account and instrument forms survive navigation", async ({
 }) => {
   await page.goto("/");
   await page.getByRole("button", { name: "Accounts & instruments" }).click();
+  await page.getByRole("button", { name: "Add account", exact: true }).click();
+  await page.getByRole("button", { name: "Add instrument", exact: true }).click();
   await page.getByLabel("Account name").fill("Draft bank");
   await page.getByLabel("Institution").fill("Draft institution");
   await page.getByLabel("Instrument name").fill("Draft bond");
@@ -175,6 +212,7 @@ test("metadata edits retain their record IDs across navigation", async ({
 test("instrument exposure options follow asset type and survive saving and editing", async ({ page, request }) => {
   await page.goto("/");
   await page.getByRole("button", { name: "Accounts & instruments", exact: true }).click();
+  await page.getByRole("button", { name: "Add instrument", exact: true }).click();
   const type = page.getByRole("combobox", { name: "Asset type", exact: true }), exposure = page.getByRole("combobox", { name: "Exposure", exact: true });
   await exposure.selectOption("money-market");
   await type.selectOption("stock");

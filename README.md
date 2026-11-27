@@ -26,6 +26,8 @@ Optionally choose a **Default broker** for each instrument in **Accounts & instr
 
 Both tables show the latest cash snapshot or price date. A **Stale** badge marks dates older than the shared cutoff in calendar days, using the browser's local date. Dates exactly at the cutoff are not stale. Missing observations show **No snapshot** or **No price**; accounts that do not hold cash show **Not applicable**.
 
+The badge is hidden when an account's tracking end date is today or earlier, or an instrument has been fully sold or redeemed across all accounts. Remaining quantities use transactions dated today or earlier. Partial sales and repurchased holdings still show stale badges when their prices are old. Observation dates remain visible.
+
 Copy the root `.env.sample` to `.env` and set `VITE_STALE_AFTER_DAYS` (default 7). Use a whole number of days, including zero. Missing, blank or invalid values use 7. Restart development mode after a change; for production, rebuild the UI with `npm run build`. This setting belongs in the root `.env`, separate from `server/.env`. The active cutoff appears above the tables.
 
 In Transactions, Prices or Cash snapshots:

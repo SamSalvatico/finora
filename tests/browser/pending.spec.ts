@@ -67,13 +67,15 @@ test("pending row save protects fields, row actions and the new-row shortcut", a
     pending.release();
   }
   await expect(page.getByRole("status")).toContainText("Saved");
-  await expect(page.getByLabel("Date", { exact: true })).toBeFocused();
+  await expect(page.getByRole("button", { name: "Add transaction", exact: true })).toBeFocused();
 });
 test("pending metadata save protects both forms and navigation", async ({
   page,
 }) => {
   await page.goto("/");
   await page.getByRole("button", { name: "Accounts & instruments" }).click();
+  await page.getByRole("button", { name: "Add account", exact: true }).click();
+  await page.getByRole("button", { name: "Add instrument", exact: true }).click();
   await page.getByLabel("Account name").fill("Pending metadata");
   await page.getByLabel("Institution").fill("Bank");
   const pending = await delay(page, "/api/accounts");

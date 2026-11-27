@@ -144,7 +144,9 @@ Financial figures use tabular numerals. Align numeric table cells to the right. 
 
 The existing desktop shell uses a 210px navigation rail and a flexible main area, capped at 1800px.
 Use the seven spacing steps for repeated gaps and section separation; keep control padding compact.
-Metadata forms remain in two columns with named groups. The form width is capped at 500px. Short date fields use an 11.25rem maximum width.
+Each record table has an Add action and a collapsible editor. Editors start closed for existing records and open for empty lists. Metadata forms retain named groups and a 500px width cap. Short date fields use an 11.25rem maximum width.
+
+Collapsing an editor preserves its draft. Save and Cancel return focus and scroll position to the table action. Save and add another keeps the editor open.
 
 The existing 850px breakpoint and its layout rules remain unchanged. Wide ledger tables retain horizontal scrolling.
 Phone entry, table affordances, and a separate phone design pass are deferred.

@@ -30,7 +30,7 @@ test("keyboard entry retains IDs and date, searches instruments, and guards pick
   const { a, i } = await seed(request, "keyboard");
   await page.goto("/");
   await fillTransaction(page, a.name, i.name);
-  await page.getByLabel("Note", { exact: true }).press("Enter");
+  await page.getByRole("button", { name: "Save and add another", exact: true }).press("Enter");
   await expect(page.getByRole("status")).toContainText("Saved");
   await expect(page.getByLabel("Date", { exact: true })).toBeFocused();
   await expect(page.getByLabel("Account", { exact: true })).toHaveValue(a.name);
@@ -89,6 +89,9 @@ test("validation and server errors preserve draft; repeated Enter saves only onc
   );
   await page.getByLabel("Note", { exact: true }).press("Enter");
   await expect(page.getByRole("alert")).toContainText("Temporary failure");
+  await page.getByRole("button", { name: "Hide transaction form", exact: true }).click();
+  await expect(page.getByRole("alert")).toContainText("Temporary failure");
+  await page.getByRole("button", { name: "Add transaction", exact: true }).click();
   await expect(page.getByLabel("Quantity or nominal amount")).toHaveValue("10");
   await page.unroute("**/api/transactions");
   await page.route("**/api/transactions", async (route) => {
@@ -112,12 +115,14 @@ test("metadata and corrections work with keyboard, Escape, reorder and delete co
   await page
     .getByRole("button", { name: "Accounts & instruments" })
     .press("Enter");
+  await page.getByRole("button", { name: "Add account", exact: true }).press("Enter");
   await page.getByLabel("Account name").fill("Keyboard metadata");
   await page.getByLabel("Institution").fill("Bank");
   await page
     .getByRole("button", { name: "Save account", exact: true })
     .press("Enter");
   await expect(page.getByRole("status")).toContainText("Saved account");
+  await page.getByRole("button", { name: "Add instrument", exact: true }).press("Enter");
   await page.getByLabel("Instrument name").fill("Keyboard fund");
   await page
     .getByRole("button", { name: "Save instrument", exact: true })
@@ -134,8 +139,8 @@ test("metadata and corrections work with keyboard, Escape, reorder and delete co
   await page.getByLabel("Quote", { exact: true }).fill("9");
   await page.keyboard.press("Escape");
   await expect(
-    page.getByRole("button", { name: "Save transaction", exact: true }),
-  ).toBeVisible();
+    row.getByRole("button", { name: "Edit", exact: true }),
+  ).toBeFocused();
   await row.getByRole("button", { name: "Edit", exact: true }).press("Enter");
   await page.getByLabel("Quote", { exact: true }).fill("6");
   await page.getByLabel("Note", { exact: true }).press("Enter");
@@ -258,7 +263,7 @@ test("transaction reference is editable and clears after saving", async ({ page,
   await page.goto("/");
   await fillTransaction(page, a.name, i.name);
   await page.getByLabel("Transaction reference", { exact: true }).fill("000123");
-  await page.getByLabel("Note", { exact: true }).press("Enter");
+  await page.getByRole("button", { name: "Save and add another", exact: true }).click();
   await expect(page.getByRole("status")).toContainText("Saved");
   await expect(page.getByLabel("Transaction reference", { exact: true })).toHaveValue("");
   const row = page.getByRole("table", { name: "Saved transactions" }).getByRole("row").filter({ hasText: "000123" });

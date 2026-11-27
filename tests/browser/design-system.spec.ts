@@ -35,7 +35,7 @@ test("empty automatic pricing leads to instrument configuration without irreleva
   await page.getByRole("button", { name: "Automatic pricing", exact: true }).click();
   await expect(page.getByRole("button", { name: "Select all", exact: true })).toBeHidden();
   await page.getByRole("button", { name: "Configure instruments", exact: true }).click();
-  await expect(page.getByRole("heading", { name: "New instrument", exact: true })).toBeFocused();
+  await expect(page.getByRole("heading", { name: "Instruments", exact: true })).toBeFocused();
   await expect(page.locator("summary").filter({ hasText: "EODHD provider" })).toBeVisible();
 });
 

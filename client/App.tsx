@@ -17,6 +17,7 @@ export function App() {
     [revision, setRevision] = useState(0),
     [accounts, setAccounts] = useState<Account[]>([]),
     [instruments, setInstruments] = useState<Instrument[]>([]),
+    [metadataLoaded, setMetadataLoaded] = useState(false),
     [error, setError] = useState("");
   useEffect(() => {
     let live = true;
@@ -28,6 +29,7 @@ export function App() {
         if (live) {
           setAccounts(a);
           setInstruments(i);
+          setMetadataLoaded(true);
           setError("");
         }
       })
@@ -118,6 +120,7 @@ export function App() {
               <Metadata
                 revision={revision}
                 active={view === "metadata"}
+                loaded={metadataLoaded}
                 onPendingChange={setPending}
                 accounts={accounts}
                 instruments={instruments}

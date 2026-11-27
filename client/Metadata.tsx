@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from "react";
 import { assetTypes, exposureLabels, exposuresByAssetType } from "../shared/contracts.ts";
-import type { Account, Instrument, AssetType, Exposure, Price, CashSnapshot } from "../shared/contracts.ts";
+import type { Account, Instrument, AssetType, Exposure, Price, CashSnapshot, Transaction } from "../shared/contracts.ts";
 import { displayDate, parseDate } from "../shared/input.ts";
-import { isStale, latestDates, staleAfterDays } from "../shared/freshness.ts";
+import { fullySoldInstruments, isStale, latestDates, staleAfterDays } from "../shared/freshness.ts";
 import { request, write } from "./api.ts";
+import { useRecordEditor } from "./useRecordEditor.ts";
 const staleDays = staleAfterDays(import.meta.env.VITE_STALE_AFTER_DAYS);
 export function Metadata({
   accounts,
@@ -12,6 +13,7 @@ export function Metadata({
   onPendingChange,
   revision,
   active,
+  loaded,
 }: {
   accounts: Account[];
   instruments: Instrument[];
@@ -19,10 +21,13 @@ export function Metadata({
   onPendingChange?: (pending: boolean) => void;
   revision: number;
   active: boolean;
+  loaded: boolean;
 }) {
+  const today = new Date().toLocaleDateString("en-CA");
   const [observations, setObservations] = useState<{
     snapshots: Record<string, string>;
     prices: Record<string, string>;
+    fullySold: Set<string>;
   } | null>(null);
   const [observationError, setObservationError] = useState(false);
   useEffect(() => {
@@ -33,23 +38,25 @@ export function Metadata({
     Promise.all([
       request<CashSnapshot[]>("/api/cash"),
       request<Price[]>("/api/prices"),
-    ]).then(([snapshots, prices]) => {
+      request<Transaction[]>("/api/transactions?to=" + today),
+    ]).then(([snapshots, prices, transactions]) => {
       if (live) setObservations({
         snapshots: latestDates(snapshots, row => row.accountId),
         prices: latestDates(prices, row => row.instrumentId),
+        fullySold: fullySoldInstruments(transactions, today),
       });
     }).catch(() => {
       if (live) setObservationError(true);
     });
     return () => { live = false; };
-  }, [active, revision]);
-  function observationDate(date: string | undefined, missing: string) {
+  }, [active, revision, today]);
+  function observationDate(date: string | undefined, missing: string, showStale = true) {
     if (observationError) return "Unavailable";
     if (!observations) return "Loading…";
     if (!date) return missing;
     return <div className="observation-date">
       <time dateTime={date}>{displayDate(date)}</time>
-      {isStale(date, staleDays) && <span className="stale-badge">Stale</span>}
+      {showStale && isStale(date, staleDays) && <span className="stale-badge">Stale</span>}
     </div>;
   }
   const accountBlank = {
@@ -77,7 +84,22 @@ export function Metadata({
     [status, setStatus] = useState(""),
     [busy, setBusy] = useState(false);
   const saving = useRef(false);
-  async function save(kind: "accounts" | "instruments") {
+  const accountEditor = useRecordEditor({ ready: active && loaded, empty: !accounts.length });
+  const instrumentEditor = useRecordEditor({ ready: active && loaded, empty: !instruments.length });
+  function cancel(kind: "accounts" | "instruments") {
+    if (saving.current) return;
+    if (kind === "accounts") {
+      setAccount(accountBlank);
+      setAccountId("");
+      accountEditor.close();
+    } else {
+      setInstrument(instrumentBlank);
+      setInstrumentId("");
+      instrumentEditor.close();
+    }
+    setError("");
+  }
+  async function save(kind: "accounts" | "instruments", addAnother = false) {
     if (saving.current) return;
     saving.current = true;
     setBusy(true);
@@ -111,6 +133,9 @@ export function Metadata({
         setInstrumentId("");
       }
       setStatus("Saved " + (kind === "accounts" ? "account" : "instrument"));
+      const editor = kind === "accounts" ? accountEditor : instrumentEditor;
+      if (addAnother) editor.show();
+      else editor.close();
       onSaved();
     } catch (e) {
       setError((e as Error).message);
@@ -150,15 +175,26 @@ export function Metadata({
         </p>
       )}
       <p role="status" className="success">{status}</p>
-      <div className="metadata-grid">
-        <section>
-          <h2>{accountId ? "Edit account" : "New account"}</h2>
+      <p className="field-help">Observations are stale when older than {staleDays} calendar days.</p>
+      {observationError && <p role="alert" className="error-list">Could not load latest observation dates. Reopen this page to retry.</p>}
+      <section aria-label="Accounts">
+        <div className="record-heading">
+          <h2>Accounts</h2>
+          <button ref={accountEditor.toggleRef} type="button" aria-expanded={accountEditor.isOpen} aria-controls="account-editor"
+            onClick={(e) => accountEditor.isOpen ? accountEditor.close() : accountEditor.show(e.currentTarget)}>
+            {accountEditor.isOpen ? "Hide account form" : "Add account"}
+          </button>
+        </div>
+        <div ref={accountEditor.panelRef} id="account-editor" hidden={!accountEditor.isOpen} className="record-editor">
+          <h3>{accountId ? "Edit account" : "New account"}</h3>
           <form
+            aria-label="Account form"
             aria-busy={busy}
+            onKeyDown={(e) => { if (e.key === "Escape") cancel("accounts"); }}
             className="stack-form"
             onSubmit={(e) => {
               e.preventDefault();
-              void save("accounts");
+              void save("accounts", (e.nativeEvent as SubmitEvent).submitter?.getAttribute("value") === "another");
             }}
           >
             <label>
@@ -232,28 +268,96 @@ export function Metadata({
               <button className="primary" disabled={busy}>
                 Save account
               </button>
-              {accountId && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setAccount(accountBlank);
-                    setAccountId("");
-                  }}
-                >
-                  Cancel account edit
-                </button>
-              )}
+              <button disabled={busy} type="submit" value="another">Save and add another account</button>
+              <button type="button" onClick={() => cancel("accounts")}>
+                {accountId ? "Cancel account edit" : "Cancel account"}
+              </button>
             </div>
           </form>
-        </section>
-        <section>
-          <h2 id="instrument-settings" tabIndex={-1}>{instrumentId ? "Edit instrument" : "New instrument"}</h2>
+        </div>
+      {accounts.length ? (
+        <div className="table-scroll">
+          <table>
+            <thead>
+              <tr>
+                <th>Name</th>
+                <th>Institution</th>
+                <th>Kind</th>
+                <th>Holds cash</th>
+                <th>Tracking dates</th>
+                <th>Latest snapshot</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              {accounts.map((a) => (
+                <tr key={a.id}>
+                  <td>
+                    {a.name}
+                    <details className="record-details"><summary>CSV ID</summary><code>{a.id}</code></details>
+                  </td>
+                  <td>{a.institution}</td>
+                  <td>{a.kind}</td>
+                  <td>{a.holdsCash ? "Yes" : "No"}</td>
+                  <td>
+                    {a.trackingStart
+                      ? displayDate(a.trackingStart)
+                      : "Open start"}{" "}
+                    – {a.trackingEnd ? displayDate(a.trackingEnd) : "Open end"}
+                  </td>
+                  <td>{a.holdsCash ? observationDate(observations?.snapshots[a.id], "No snapshot", !a.trackingEnd || a.trackingEnd > today) : "Not applicable"}</td>
+                  <td>
+                    <div className="row-actions">
+                      <button
+                        onClick={(e) => {
+                          accountEditor.show(e.currentTarget);
+                          const { id, ...fields } = a;
+                          setAccountId(id);
+                          setAccount({
+                            ...fields,
+                            trackingStart: a.trackingStart
+                              ? displayDate(a.trackingStart)
+                              : "",
+                            trackingEnd: a.trackingEnd
+                              ? displayDate(a.trackingEnd)
+                              : "",
+                          });
+                        }}
+                      >
+                        Edit account
+                      </button>
+                      <button onClick={() => void remove("accounts", a.id)}>
+                        Delete account
+                      </button>
+                    </div>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      ) : (
+        <p className="empty">Use Add account to record your first bank or broker account.</p>
+      )}
+      </section>
+      <section aria-label="Instruments">
+        <div className="record-heading">
+          <h2 id="instrument-settings" tabIndex={-1} onFocus={() => instrumentEditor.reveal()}>Instruments</h2>
+          <button ref={instrumentEditor.toggleRef} type="button" aria-expanded={instrumentEditor.isOpen} aria-controls="instrument-editor"
+            onClick={(e) => instrumentEditor.isOpen ? instrumentEditor.close() : instrumentEditor.show(e.currentTarget)}>
+            {instrumentEditor.isOpen ? "Hide instrument form" : "Add instrument"}
+          </button>
+        </div>
+        <div ref={instrumentEditor.panelRef} id="instrument-editor" hidden={!instrumentEditor.isOpen} className="record-editor">
+          <h3>{instrumentId ? "Edit instrument" : "New instrument"}</h3>
           <form
+            aria-label="Instrument form"
             aria-busy={busy}
+            onKeyDown={(e) => { if (e.key === "Escape") cancel("instruments"); }}
             className="stack-form"
             onSubmit={(e) => {
               e.preventDefault();
-              void save("instruments");
+              void save("instruments", (e.nativeEvent as SubmitEvent).submitter?.getAttribute("value") === "another");
             }}
           >
             <fieldset className="form-group"><legend>Instrument identity</legend>
@@ -372,88 +476,13 @@ export function Metadata({
               <button className="primary" disabled={busy}>
                 Save instrument
               </button>
-              {instrumentId && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setInstrument(instrumentBlank);
-                    setInstrumentId("");
-                  }}
-                >
-                  Cancel instrument edit
-                </button>
-              )}
+              <button disabled={busy} type="submit" value="another">Save and add another instrument</button>
+              <button type="button" onClick={() => cancel("instruments")}>
+                {instrumentId ? "Cancel instrument edit" : "Cancel instrument"}
+              </button>
             </div>
           </form>
-        </section>
-      </div>
-      <p className="field-help">Observations are stale when older than {staleDays} calendar days.</p>
-      {observationError && <p role="alert" className="error-list">Could not load latest observation dates. Reopen this page to retry.</p>}
-      <h2>Accounts</h2>
-      {accounts.length ? (
-        <div className="table-scroll">
-          <table>
-            <thead>
-              <tr>
-                <th>Name</th>
-                <th>Institution</th>
-                <th>Kind</th>
-                <th>Holds cash</th>
-                <th>Tracking dates</th>
-                <th>Latest snapshot</th>
-                <th>Actions</th>
-              </tr>
-            </thead>
-            <tbody>
-              {accounts.map((a) => (
-                <tr key={a.id}>
-                  <td>
-                    {a.name}
-                    <details className="record-details"><summary>CSV ID</summary><code>{a.id}</code></details>
-                  </td>
-                  <td>{a.institution}</td>
-                  <td>{a.kind}</td>
-                  <td>{a.holdsCash ? "Yes" : "No"}</td>
-                  <td>
-                    {a.trackingStart
-                      ? displayDate(a.trackingStart)
-                      : "Open start"}{" "}
-                    – {a.trackingEnd ? displayDate(a.trackingEnd) : "Open end"}
-                  </td>
-                  <td>{a.holdsCash ? observationDate(observations?.snapshots[a.id], "No snapshot") : "Not applicable"}</td>
-                  <td>
-                    <div className="row-actions">
-                      <button
-                        onClick={() => {
-                          const { id, ...fields } = a;
-                          setAccountId(id);
-                          setAccount({
-                            ...fields,
-                            trackingStart: a.trackingStart
-                              ? displayDate(a.trackingStart)
-                              : "",
-                            trackingEnd: a.trackingEnd
-                              ? displayDate(a.trackingEnd)
-                              : "",
-                          });
-                        }}
-                      >
-                        Edit account
-                      </button>
-                      <button onClick={() => void remove("accounts", a.id)}>
-                        Delete account
-                      </button>
-                    </div>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
         </div>
-      ) : (
-        <p className="empty">Add your first bank or broker account above.</p>
-      )}
-      <h2>Instruments</h2>
       {instruments.length ? (
         <div className="table-scroll">
           <table>
@@ -484,11 +513,12 @@ export function Metadata({
                   <td>{exposureLabels[i.exposure]}</td>
                   <td>{accounts.find((a) => a.id === i.defaultBrokerId)?.name ?? "Not assigned"}</td>
                   <td>{i.quotation}</td>
-                  <td>{observationDate(observations?.prices[i.id], "No price")}</td>
+                  <td>{observationDate(observations?.prices[i.id], "No price", !observations?.fullySold.has(i.id))}</td>
                   <td>
                     <div className="row-actions">
                       <button
-                        onClick={() => {
+                        onClick={(e) => {
+                          instrumentEditor.show(e.currentTarget);
                           const { id, ...fields } = i;
                           setInstrumentId(id);
                           setInstrument({ ...fields, isin: i.isin ?? "", defaultBrokerId: i.defaultBrokerId ?? "", market: i.market ?? "", eodhdTicker: i.eodhdTicker ?? "", eodhdExchange: i.eodhdExchange ?? "" });
@@ -507,8 +537,9 @@ export function Metadata({
           </table>
         </div>
       ) : (
-        <p className="empty">Add an ETF, bond, stock, certificate or fund above.</p>
+        <p className="empty">Use Add instrument to record an ETF, bond, stock, certificate or fund.</p>
       )}
+      </section>
     </section>
   );
 }

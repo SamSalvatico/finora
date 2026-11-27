@@ -255,6 +255,26 @@ footer {
   border: 1px solid var(--border);
   margin: var(--space-5) 0 var(--space-6);
 }
+.record-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  margin: var(--space-6) 0 var(--space-4);
+}
+.record-heading h2 {
+  margin: 0;
+}
+.record-editor {
+  padding: var(--space-5);
+  border: 1px solid var(--border);
+  background: var(--surface);
+  margin-bottom: var(--space-5);
+}
+.record-editor h3 {
+  margin-top: 0;
+}
 .toolbar {
   display: flex;
   align-items: center;
@@ -415,15 +435,6 @@ td {
 .picker-list p {
   padding: var(--space-4);
   font-size: var(--text-small);
-}
-.metadata-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--space-7);
-  margin: var(--space-4) 0 var(--space-6);
-}
-.metadata-grid h2 {
-  margin-top: 0;
 }
 .stack-form {
   display: grid;
@@ -599,10 +610,6 @@ summary {
   }
   main {
     padding: 1.5rem 1rem 3rem;
-  }
-  .metadata-grid {
-    grid-template-columns: 1fr;
-    gap: 2rem;
   }
   .toolbar {
     align-items: start;

@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Decimal as BaseDecimal } from "decimal.js";
 import type {
   Account,
@@ -12,6 +12,7 @@ import type {
 import { displayDate, draftToRow } from "../shared/input.ts";
 import { Picker } from "./Picker.tsx";
 import { request, write, RequestError, formatNumber } from "./api.ts";
+import { useRecordEditor } from "./useRecordEditor.ts";
 const Decimal = BaseDecimal.clone({ precision: 40 });
 type Saved = Transaction | Price | CashSnapshot;
 export type EntryState = {
@@ -19,6 +20,7 @@ export type EntryState = {
   editing: Saved | null;
   errors: RowError[];
   priorDraft: Record<string, string>;
+  editorOpen?: boolean;
 };
 const today = () => {
   const d = new Date();
@@ -73,12 +75,13 @@ export function Entry({
     [busy, setBusy] = useState(false),
     [reset, setReset] = useState(0),
     [accountReset, setAccountReset] = useState(0);
-  const form = useRef<HTMLFormElement>(null),
-    saving = useRef(false),
+  const [loaded, setLoaded] = useState(false);
+  const editor = useRecordEditor({ ready: loaded, empty: !records.length, initialOpen: initialState?.editorOpen });
+  const saving = useRef(false),
     priorDraft = useRef(initialState?.priorDraft ?? draft);
   useEffect(() => {
-    onStateChange?.({ draft, editing, errors, priorDraft: priorDraft.current });
-  }, [draft, editing, errors]);
+    onStateChange?.({ draft, editing, errors, priorDraft: priorDraft.current, editorOpen: editor.isOpen });
+  }, [draft, editing, errors, editor.isOpen]);
   const singular =
     kind === "transactions"
       ? "transaction"
@@ -119,7 +122,10 @@ export function Entry({
     let live = true;
     request<Saved[]>("/api/" + kind)
       .then((rows) => {
-        if (live) setRecords(rows);
+        if (live) {
+          setRecords(rows);
+          setLoaded(true);
+        }
       })
       .catch((e) => {
         if (live) setErrors(e.errors ?? [{ message: e.message }]);
@@ -128,18 +134,7 @@ export function Entry({
       live = false;
     };
   }, [kind, revision]);
-  const [focusTarget, setFocusTarget] = useState<{ field: string } | null>(
-    null,
-  );
-  const focus = (field = "date") => setFocusTarget({ field });
-  useLayoutEffect(() => {
-    if (!focusTarget) return;
-    const input = form.current?.querySelector<HTMLInputElement>(
-      `[name="${focusTarget.field}"]`,
-    );
-    input?.focus();
-    if (focusTarget.field === "date") input?.select();
-  }, [focusTarget]);
+  const focus = (field = "date") => editor.show(undefined, field);
   const showError = (next: RowError[]) => {
     setErrors(next);
     const first = fields.find((field) => next.some((e) => e.field === field));
@@ -151,7 +146,7 @@ export function Entry({
       : ("instrumentId" in row ? row.instrumentId : row.accountId) +
         "/" +
         row.date;
-  function newRow(force = false) {
+  function newRow(force = false, focusNext = true) {
     if ((saving.current || locked) && !force) return;
     setEditing(null);
     setDraft(
@@ -164,7 +159,7 @@ export function Entry({
     );
     setReset((n) => n + 1);
     setErrors([]);
-    focus();
+    if (focusNext) focus();
   }
   function cancel() {
     if (saving.current || locked) return;
@@ -173,8 +168,10 @@ export function Entry({
       setDraft(priorDraft.current);
       setReset((n) => n + 1);
       setErrors([]);
-      focus();
+    } else {
+      newRow(false, false);
     }
+    editor.close();
   }
   useEffect(() => {
     const handler = (event: KeyboardEvent) => {
@@ -186,7 +183,7 @@ export function Entry({
     window.addEventListener("keydown", handler);
     return () => window.removeEventListener("keydown", handler);
   }, [draft.date, draft.accountId, draft.instrumentId, draft.action, locked]);
-  async function save() {
+  async function save(addAnother = false) {
     if (saving.current || locked) return;
     setStatus("");
     const parsed = draftToRow(kind, draft);
@@ -203,8 +200,9 @@ export function Entry({
         parsed.row,
         editing ? "PATCH" : "POST",
       );
-      setStatus("Saved " + singular + ". Ready for another row.");
-      newRow(true);
+      setStatus("Saved " + singular + (addAnother ? ". Ready for another row." : "."));
+      newRow(true, addAnother);
+      if (!addAnother) editor.close(!!editing && keyFor({ ...editing, ...parsed.row }) !== keyFor(editing));
       onSaved();
     } catch (e) {
       showError(
@@ -218,7 +216,7 @@ export function Entry({
       onPendingChange?.(false);
     }
   }
-  function edit(row: Saved) {
+  function edit(row: Saved, trigger: HTMLElement) {
     if (saving.current || locked) return;
     priorDraft.current = draft;
     setEditing(row);
@@ -235,7 +233,7 @@ export function Entry({
     setReset((n) => n + 1);
     setErrors([]);
     setStatus("");
-    focus();
+    editor.show(trigger, "date");
   }
   async function remove(row: Saved) {
     if (!confirm(`Delete this ${singular}? This cannot be undone.`)) return;
@@ -311,16 +309,39 @@ export function Entry({
           Create an account and instrument in Accounts & instruments to begin.
         </p>
       )}
-      <div className="entry-panel">
+      <div className="record-heading">
+        <h2>Saved {kind === "cash" ? "cash snapshots" : kind}</h2>
+        <button
+          ref={editor.toggleRef}
+          type="button"
+          aria-expanded={editor.isOpen}
+          aria-controls={kind + "-editor"}
+          onClick={(e) => editor.isOpen ? editor.close() : editor.show(e.currentTarget, "date")}
+        >
+          {editor.isOpen ? "Hide " + singular + " form" : "Add " + singular}
+        </button>
+      </div>
+      <p role="status" className="success">{status}</p>
+      {errors.length > 0 && (
+        <div role="alert" className="error-list">
+          {errors.map((e, i) => (
+            <p key={i}>
+              <button type="button" className="text-button" onClick={() => focus(e.field)}>
+                {e.field ? labels[e.field] + ": " : ""}{e.message}
+              </button>
+            </p>
+          ))}
+        </div>
+      )}
+      <div ref={editor.panelRef} id={kind + "-editor"} hidden={!editor.isOpen} className="entry-panel">
         <div className="toolbar">
           <h2>{editing ? "Edit " + singular : "New " + singular}</h2>
           <span>Tab / Shift+Tab to navigate · Enter to save</span>
         </div>
         <form
-          ref={form}
           onSubmit={(e) => {
             e.preventDefault();
-            void save();
+            void save((e.nativeEvent as SubmitEvent).submitter?.getAttribute("value") === "another");
           }}
           onKeyDown={(e) => {
             if (e.key === "Enter" && !(e.target instanceof HTMLButtonElement)) {
@@ -428,39 +449,20 @@ export function Entry({
                 : ""}
             </p>
           )}
-          {errors.length > 0 && (
-            <div role="alert" className="error-list">
-              {errors.map((e, i) => (
-                <p key={i}>
-                  <button
-                    type="button"
-                    className="text-button"
-                    onClick={() => focus(e.field)}
-                  >
-                    {e.field ? labels[e.field] + ": " : ""}
-                    {e.message}
-                  </button>
-                </p>
-              ))}
-            </div>
-          )}
           <div className="form-actions">
             <button className="primary" disabled={busy} type="submit">
               {busy ? "Saving…" : editing ? "Save changes" : "Save " + singular}
             </button>
-            {editing && (
-              <button type="button" onClick={cancel}>
-                Cancel edit · Esc
-              </button>
-            )}
+            <button disabled={busy} type="submit" value="another">Save and add another</button>
+            <button type="button" onClick={cancel}>
+              {editing ? "Cancel edit · Esc" : "Cancel"}
+            </button>
             <button type="button" onClick={() => newRow()}>
               New row · Alt+N
             </button>
-            <span role="status" className="success">{status}</span>
           </div>
         </form>
       </div>
-      <h2>Saved {kind === "cash" ? "cash snapshots" : kind}</h2>
       <p className="field-help">
         {kind === "transactions"
           ? "Same-day records follow their explicit order. Use Move earlier / later to correct it."
@@ -530,7 +532,7 @@ export function Entry({
                   )}
                   <td>
                     <div className="row-actions">
-                      <button onClick={() => edit(row)}>Edit</button>
+                      <button onClick={(e) => edit(row, e.currentTarget)}>Edit</button>
                       <button onClick={() => void remove(row)}>Delete</button>
                       {"action" in row && (
                         <>
