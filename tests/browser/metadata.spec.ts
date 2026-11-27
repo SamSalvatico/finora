@@ -1,5 +1,51 @@
 import { test, expect } from "@playwright/test";
-import { seed } from "./helpers.ts";
+import { seed, pick } from "./helpers.ts";
+
+test("instrument default brokers are editable and preselect new transactions while allowing overrides", async ({ page, request }) => {
+  const { a, i } = await seed(request, "default-broker");
+  const other = (await request.post("/api/accounts", { data: { name: "Alternative broker", institution: "Other", kind: "broker" } }));
+  const alternative = await other.json();
+  const bank = await (await request.post("/api/accounts", { data: { name: "Default test bank", institution: "Bank", kind: "bank" } })).json();
+  await page.goto("/");
+  await page.getByRole("button", { name: "Accounts & instruments", exact: true }).click();
+  const broker = page.getByRole("combobox", { name: "Default broker", exact: true });
+  await expect(broker.locator(`option[value="${bank.id}"]`)).toHaveCount(0);
+  await page.getByLabel("Instrument name").fill("Broker assigned fund");
+  await broker.selectOption(a.id);
+  await page.getByRole("button", { name: "Save instrument", exact: true }).click();
+  const row = page.getByRole("row").filter({ hasText: "Broker assigned fund" });
+  await expect(row).toContainText(a.name);
+  await page.reload();
+  await page.getByRole("button", { name: "Accounts & instruments", exact: true }).click();
+  await row.getByRole("button", { name: "Edit instrument", exact: true }).click();
+  await expect(broker).toHaveValue(a.id);
+  await broker.selectOption(alternative.id);
+  await page.getByRole("button", { name: "Save instrument", exact: true }).click();
+  await expect(row).toContainText(alternative.name);
+  await page.getByRole("button", { name: "Transactions", exact: true }).click();
+  await page.getByLabel("Account", { exact: true }).fill(bank.name);
+  await pick(page, "Instrument", "Broker assigned fund");
+  await expect(page.getByLabel("Account", { exact: true })).toHaveValue(alternative.name);
+  await expect(page.getByLabel("Instrument", { exact: true })).toBeFocused();
+  await pick(page, "Account", a.name);
+  await page.getByLabel("Quantity or nominal amount").fill("2");
+  await page.getByLabel("Quote", { exact: true }).fill("3");
+  await page.getByRole("button", { name: "Save transaction", exact: true }).click();
+  await expect(page.getByRole("status")).toContainText("Saved transaction");
+  const transaction = page.getByRole("table", { name: "Saved transactions" }).getByRole("row").filter({ hasText: "Broker assigned fund" });
+  await transaction.getByRole("button", { name: "Edit", exact: true }).click();
+  await expect(page.getByLabel("Account", { exact: true })).toHaveValue(a.name);
+  await pick(page, "Instrument", i.isin);
+  await pick(page, "Instrument", "Broker assigned fund");
+  await expect(page.getByLabel("Account", { exact: true })).toHaveValue(a.name);
+  const records = await (await request.get("/api/transactions?accountId=" + a.id)).json();
+  expect(records).toHaveLength(1);
+  await page.getByRole("button", { name: "Accounts & instruments", exact: true }).click();
+  await row.getByRole("button", { name: "Edit instrument", exact: true }).click();
+  await broker.selectOption("");
+  await page.getByRole("button", { name: "Save instrument", exact: true }).click();
+  await expect(row).toContainText("Not assigned");
+});
 
 test("unsaved account and instrument forms survive navigation", async ({
   page,

@@ -22,6 +22,8 @@ Start in **Accounts & instruments**. Give accounts distinct names; create each E
 
 Keep **Asset type** (the instrument's form) separate from **Exposure** (what it invests in). Stocks allow Equity only. Bonds allow Government bonds, Corporate bonds, Mixed, Other or Unspecified. ETFs, funds and certificates allow those plus Equity and Money market. Existing instruments start as Unspecified; new stocks default to Equity. Changing asset type clears an incompatible exposure. These classifications do not assign or calculate taxes.
 
+Optionally choose a **Default broker** for each instrument in **Accounts & instruments**. Selecting that instrument for a new transaction preselects its broker; you can override the account. Existing transactions retain their recorded accounts. Existing and CSV-imported instruments start without a default broker.
+
 In Transactions, Prices or Cash snapshots:
 
 - Use **Tab / Shift+Tab** between fields. Search accounts/instruments by name, ISIN or ID; arrows move through matches, **Enter** selects, and **Escape** closes the list.

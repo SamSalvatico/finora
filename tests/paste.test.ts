@@ -20,6 +20,7 @@ const instruments = [
     assetType: "etf" as const,
     exposure: "unspecified" as const,
     quotation: "per-unit" as const,
+    defaultBrokerId: null,
   },
 ];
 const context = {

@@ -69,7 +69,8 @@ export function Entry({
     [errors, setErrors] = useState<RowError[]>(initialState?.errors ?? []),
     [status, setStatus] = useState(""),
     [busy, setBusy] = useState(false),
-    [reset, setReset] = useState(0);
+    [reset, setReset] = useState(0),
+    [accountReset, setAccountReset] = useState(0);
   const form = useRef<HTMLFormElement>(null),
     saving = useRef(false),
     priorDraft = useRef(initialState?.priorDraft ?? draft);
@@ -342,7 +343,7 @@ export function Entry({
                     <td key={field}>
                       {field === "accountId" || field === "instrumentId" ? (
                         <Picker
-                          key={reset + "-" + field}
+                          key={reset + "-" + field + (field === "accountId" ? "-" + accountReset : "")}
                           label={labels[field]}
                           valueId={draft[field]}
                           options={
@@ -357,9 +358,13 @@ export function Entry({
                                 }))
                           }
                           invalid={errors.some((e) => e.field === field)}
-                          onChange={(id) =>
-                            setDraft((d) => ({ ...d, [field]: id }))
-                          }
+                          onChange={(id) => {
+                            const brokerId = kind === "transactions" && field === "instrumentId" && !editing
+                              ? instruments.find((i) => i.id === id)?.defaultBrokerId
+                              : null;
+                            setDraft((d) => ({ ...d, [field]: id, ...(brokerId ? { accountId: brokerId } : {}) }));
+                            if (brokerId) setAccountReset((n) => n + 1);
+                          }}
                         />
                       ) : field === "action" ? (
                         <select

@@ -50,6 +50,7 @@ const columns: Record<Collection, Record<string, string>> = {
     assetType: "asset_type",
     exposure: "exposure",
     quotation: "quotation",
+    defaultBrokerId: "default_broker_id",
   },
   transactions: {
     id: "id",
@@ -458,6 +459,11 @@ export function normalizeMetadata(
   row.name = row.name.trim();
   if (!row.name) failure("name", "Enter a name");
   if (kind === "accounts") {
+    if (
+      row.kind !== "broker" &&
+      db.prepare("SELECT 1 FROM instruments WHERE default_broker_id = ? LIMIT 1").get(row.id)
+    )
+      failure("kind", "Clear this account's default broker assignments before changing its kind", 409);
     if (row.holdsCash === undefined) row.holdsCash = true;
     if (typeof row.holdsCash !== "boolean")
       failure("holdsCash", "Choose whether this account holds cash");
@@ -476,6 +482,13 @@ export function normalizeMetadata(
     )
       failure("trackingEnd", "Tracking end must be on or after tracking start");
   } else {
+    if (row.defaultBrokerId === undefined) row.defaultBrokerId = null;
+    if (
+      row.defaultBrokerId !== null &&
+      (typeof row.defaultBrokerId !== "string" ||
+        !db.prepare("SELECT 1 FROM accounts WHERE id = ? AND kind = 'broker'").get(row.defaultBrokerId))
+    )
+      failure("defaultBrokerId", "Choose an existing broker account");
     const allowed = exposuresByAssetType[row.assetType as AssetType];
     if (!Object.hasOwn(exposuresByAssetType, row.assetType))
       failure("assetType", "Choose a supported asset type");

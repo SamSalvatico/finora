@@ -42,6 +42,7 @@ const fields = {
     assetType: { type: "string", enum: supportedAssetTypes },
     exposure: { type: "string", enum: Object.keys(exposureLabels) },
     quotation: { type: "string", enum: ["per-unit", "percentage"] },
+    defaultBrokerId: { anyOf: [text, { type: "null" }] },
   },
   transactions: {
     date: day,

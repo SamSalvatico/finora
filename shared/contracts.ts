@@ -39,6 +39,7 @@ export type Instrument = {
   assetType: AssetType;
   exposure: Exposure;
   quotation: Quotation;
+  defaultBrokerId: string | null;
 };
 export type TransactionInput = {
   accountId: string;

@@ -28,6 +28,7 @@ export function Metadata({
     assetType: "etf" as AssetType,
     exposure: "unspecified" as Exposure,
     quotation: "per-unit",
+    defaultBrokerId: "",
   };
   const [account, setAccount] = useState(accountBlank),
     [instrument, setInstrument] = useState(instrumentBlank),
@@ -57,7 +58,7 @@ export function Metadata({
                 ? parseDate(account.trackingEnd)
                 : null,
             }
-          : { ...instrument, isin: instrument.isin || null };
+          : { ...instrument, isin: instrument.isin || null, defaultBrokerId: instrument.defaultBrokerId || null };
       await write(
         "/api/" + kind + (id ? "/" + id : ""),
         payload,
@@ -224,6 +225,22 @@ export function Metadata({
               />
             </label>
             <label>
+              Default broker
+              <select
+                value={instrument.defaultBrokerId}
+                onChange={(e) => setInstrument({ ...instrument, defaultBrokerId: e.target.value })}
+              >
+                <option value="">Not assigned</option>
+                {accounts.filter((a) => a.kind === "broker").map((a) => (
+                  <option value={a.id} key={a.id}>{a.name}</option>
+                ))}
+              </select>
+            </label>
+            <p className="field-help">
+              Selecting this instrument for a new transaction preselects its broker.
+              You can choose another account for each transaction.
+            </p>
+            <label>
               ISIN
               <input
                 value={instrument.isin}
@@ -377,6 +394,7 @@ export function Metadata({
                 <th>Name / ISIN</th>
                 <th>Type</th>
                 <th>Exposure</th>
+                <th>Default broker</th>
                 <th>Quotation</th>
                 <th>Actions</th>
               </tr>
@@ -392,6 +410,7 @@ export function Metadata({
                   </td>
                   <td>{i.assetType}</td>
                   <td>{exposureLabels[i.exposure]}</td>
+                  <td>{accounts.find((a) => a.id === i.defaultBrokerId)?.name ?? "Not assigned"}</td>
                   <td>{i.quotation}</td>
                   <td>
                     <div className="row-actions">
@@ -399,7 +418,7 @@ export function Metadata({
                         onClick={() => {
                           const { id, ...fields } = i;
                           setInstrumentId(id);
-                          setInstrument({ ...fields, isin: i.isin ?? "" });
+                          setInstrument({ ...fields, isin: i.isin ?? "", defaultBrokerId: i.defaultBrokerId ?? "" });
                         }}
                       >
                         Edit instrument

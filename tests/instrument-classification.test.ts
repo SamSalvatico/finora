@@ -62,6 +62,7 @@ test("instrument migration preserves linked history, identifiers and constraints
       INSERT INTO transactions(id,account_id,instrument_id,date,within_day_order,action,quantity,quote,fee,transaction_ref) VALUES('t','a','i','2026-01-01',1,'buy','10.00','5.7000','0','ref');
       INSERT INTO prices VALUES('i','2026-01-01','8.000');`);
     migrate(db); migrate(db);
+    assert.equal(listRecords(db, "instruments")[0].defaultBrokerId, null);
     assert.deepEqual(db.prepare("SELECT id, name, isin, asset_type, quotation, exposure FROM instruments").get(), { id: "i", name: "ETF", isin: "IE001", asset_type: "etf", quotation: "per-unit", exposure: "unspecified" });
     assert.deepEqual(db.prepare("SELECT instrument_id, quantity, quote, transaction_ref FROM transactions").get(), { instrument_id: "i", quantity: "10.00", quote: "5.7000", transaction_ref: "ref" });
     assert.deepEqual(db.prepare("SELECT * FROM prices").get(), { instrument_id: "i", date: "2026-01-01", quote: "8.000" });
