@@ -16,6 +16,8 @@ import {
   validateBatch,
 } from "./records.ts";
 import type { Collection } from "./records.ts";
+import { previewImport, commitImport } from "./imports.ts";
+import type { ImportReviewRequest, ImportCommitRequest } from "../shared/imports.ts";
 import { holdingsAt, wealthSeries, comparePeriod } from "./reports.ts";
 const text = { type: "string", minLength: 1, maxLength: 1000 };
 const decimal = {
@@ -92,7 +94,19 @@ const batchSchema = {
     then: { properties: { rows: { type: "array", items: rowSchema(kind) } } },
   })),
 };
+const importProperties = {
+  kind: { type: "string", enum: ["accounts", "instruments", "cash", "transactions", "prices"] },
+  csv: { type: "string" },
+  choices: { type: "object", maxProperties: 300, additionalProperties: { type: "string", enum: ["keep", "skip"] } },
+};
+const importSchema = (commit: boolean) => ({
+  type: "object", properties: { ...importProperties, ...(commit ? { importId: text, reviewToken: text } : {}) },
+  required: commit ? ["kind", "csv", "importId", "reviewToken"] : ["kind", "csv"], additionalProperties: false,
+});
 export function registerRoutes(app: FastifyInstance, db: Database.Database) {
+  app.post("/api/imports/preview", { schema: { body: importSchema(false) } }, async request => previewImport(db, request.body as ImportReviewRequest));
+  app.post("/api/imports", { schema: { body: importSchema(true) } }, async (request, reply) => reply.code(201).send(commitImport(db, request.body as ImportCommitRequest)));
+
   for (const kind of ["holdings", "wealth", "comparison"] as const)
     app.get("/api/reports/" + kind, async (request) => {
       const params = new URLSearchParams(request.url.split("?")[1] || "");

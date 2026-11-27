@@ -180,7 +180,7 @@ For remaining transaction candidates, compute stable per-row duplicate keys from
 
 **Interfaces:** Consumes `prepareImport`, `previewImport`, `saveBatch(db, request, false)`, `createMetadata`, and the shared import API types. Produces `commitImport(db: Database.Database, request: ImportCommitRequest): ImportResult`, `POST /api/imports/preview` (200 `ImportPreview`), and `POST /api/imports` (201 `ImportResult`, including replay).
 
-- [ ] **Step 1: Write failing commit/API tests.** With the Task 3 fixture and an empty cash collection:
+- [x] **Step 1: Write failing commit/API tests.** With the Task 3 fixture and an empty cash collection:
 
 ```ts
 const source = { kind: "cash" as const, csv: "date,account,balance\n2024-01-01,Broker,1" };
@@ -194,13 +194,13 @@ assert.equal(first.created, 1);
 
 Assert: new metadata/records commit; identical fresh imports produce all-skipped success; referenced conflicts and undecided duplicates save nothing; raw content/choices changed under a committed import ID cause `import_identity_conflict`; relevant changes after preview cause `review_required` with no writes. Include a changed historical purchase quote that leaves the imported row valid but changes the token. Use a temporary on-disk database, close/reopen it, and replay the identical saved request for a reference-free transaction: exactly one transaction and one receipt remain. Inject a SQLite trigger that rejects the second insert of an otherwise valid two-row file and assert rollback of the first row and the receipt. API tests cover both JSON routes, all five kinds, unsafe Host/Origin (403), non-JSON requests (415), invalid request shapes/choices, and request-size errors.
 
-- [ ] **Step 2: Run `node --test tests/import-api.test.ts tests/persistence.test.ts`.** Expect missing commit/routes/receipt assertions to fail.
-- [ ] **Step 3: Implement migration 003, commit, and routes.** Add a STRICT `import_receipts` table with `id TEXT PRIMARY KEY`, `fingerprint TEXT NOT NULL`, and `result TEXT NOT NULL` (serialized `ImportResult`). Register it incrementally. Hash the kind, exact CSV contents, and sorted duplicate choices as the receipt fingerprint; exclude `reviewToken` so a committed retry does not depend on current data. In one `.transaction(...).immediate()` operation: return a matching receipt first; reject a mismatched receipt; prepare/revalidate current data; reject a changed review token (`review_required`, 409); reject invalid/unresolved rows (422); write only selected creations; insert the receipt and return its result. Use existing `createMetadata` or `saveBatch(..., false)` under that outer transaction. Do not infer CSV duplicate acceptance from TSV acknowledgement keys. Return original counts on replay even if other records were subsequently edited.
+- [x] **Step 2: Run `node --test tests/import-api.test.ts tests/persistence.test.ts`.** Expect missing commit/routes/receipt assertions to fail.
+- [x] **Step 3: Implement migration 003, commit, and routes.** Add a STRICT `import_receipts` table with `id TEXT PRIMARY KEY`, `fingerprint TEXT NOT NULL`, and `result TEXT NOT NULL` (serialized `ImportResult`). Register it incrementally. Hash the kind, exact CSV contents, and sorted duplicate choices as the receipt fingerprint; exclude `reviewToken` so a committed retry does not depend on current data. In one `.transaction(...).immediate()` operation: return a matching receipt first; reject a mismatched receipt; prepare/revalidate current data; reject a changed review token (`review_required`, 409); reject invalid/unresolved rows (422); write only selected creations; insert the receipt and return its result. Use existing `createMetadata` or `saveBatch(..., false)` under that outer transaction. Do not infer CSV duplicate acceptance from TSV acknowledgement keys. Return original counts on replay even if other records were subsequently edited.
 
 Register strict JSON schemas for the shared request shapes, including only the five known kinds, string CSV content, at most 300 choice keys with `keep|skip` values, and nonempty commit ID/review token. Preserve current body limits and write protections. Preview returns errors as a non-savable `ImportPreview`; commit returns structured failures through `DomainError`. Stale or incompatible duplicate choices require review and cannot select arbitrary rows for omission.
 
-- [ ] **Step 4: Run `node --test tests/import-api.test.ts tests/imports.test.ts tests/persistence.test.ts tests/api.test.ts` and `npm run typecheck`.** Expect successful rollback, stale-review, and reopen/retry checks as well as existing API cases.
-- [ ] **Step 5: Commit.** Stage only the Task 4 files and commit `feat: commit CSV imports with atomic retry receipts`.
+- [x] **Step 4: Run `node --test tests/import-api.test.ts tests/imports.test.ts tests/persistence.test.ts tests/api.test.ts` and `npm run typecheck`.** Expect successful rollback, stale-review, and reopen/retry checks as well as existing API cases.
+- [x] **Step 5: Commit.** Stage only the Task 4 files and commit `feat: commit CSV imports with atomic retry receipts`.
 
 ### Task 5: Ship the guided Import screen and verify the whole workflow
 

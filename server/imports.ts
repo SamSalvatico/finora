@@ -2,9 +2,9 @@ import type Database from "better-sqlite3";
 import { createHash } from "node:crypto";
 import { DomainError } from "../shared/contracts.ts";
 import type { Account, Instrument, EntryKind, EntryRow, Transaction, TransactionInput, RowError } from "../shared/contracts.ts";
-import type { ImportReviewRequest, ImportPreview, ImportPreviewRow } from "../shared/imports.ts";
+import type { ImportReviewRequest, ImportCommitRequest, ImportResult, ImportPreview, ImportPreviewRow } from "../shared/imports.ts";
 import { parseImportCsv } from "./csv.ts";
-import { listRecords, normalizeEntryRow, normalizeMetadata, transactionSignature, validateBatch } from "./records.ts";
+import { listRecords, normalizeEntryRow, normalizeMetadata, transactionSignature, validateBatch, saveBatch, createMetadata } from "./records.ts";
 import { Decimal } from "./finance.ts";
 const hash = (value: unknown) => createHash("sha256").update(JSON.stringify(value)).digest("hex");
 const ci = (s: string | null | undefined) => (s ?? "").toLocaleLowerCase();
@@ -91,3 +91,22 @@ export function prepareImport(db: Database.Database, request: ImportReviewReques
  return { preview, createRows };
 }
 export function previewImport(db: Database.Database, request: ImportReviewRequest): ImportPreview { return prepareImport(db, request).preview; }
+
+export function commitImport(db: Database.Database, request: ImportCommitRequest): ImportResult {
+ const fingerprint = hash([request.kind, request.csv, Object.entries(request.choices ?? {}).sort(([a], [b]) => a.localeCompare(b))]);
+ return db.transaction(() => {
+  const receipt = db.prepare("SELECT fingerprint, result FROM import_receipts WHERE id=?").get(request.importId) as { fingerprint: string; result: string } | undefined;
+  if (receipt) {
+   if (receipt.fingerprint !== fingerprint) throw new DomainError("Import ID already belongs to different content", 409, undefined, "import_identity_conflict");
+   return JSON.parse(receipt.result) as ImportResult;
+  }
+  const { preview, createRows } = prepareImport(db, request);
+  if (preview.reviewToken !== request.reviewToken) throw new DomainError("Review the updated import before saving", 409, undefined, "review_required");
+  if (!preview.canSave) throw new DomainError("Import requires correction or duplicate decisions", 422, preview.errors.length ? preview.errors : [{ message: "Review duplicate decisions" }]);
+  if (request.kind === "accounts" || request.kind === "instruments") for (const row of createRows) createMetadata(db, request.kind, row);
+  else if (createRows.length) saveBatch(db, { kind: request.kind, rows: createRows as EntryRow[] }, false);
+  const result = { importId: request.importId, created: preview.created, skipped: preview.skipped };
+  db.prepare("INSERT INTO import_receipts(id,fingerprint,result) VALUES(?,?,?)").run(request.importId, fingerprint, JSON.stringify(result));
+  return result;
+ }).immediate();
+}
