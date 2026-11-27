@@ -1,6 +1,6 @@
 # CSV imports
 
-Status: design interview complete; written specification awaiting user review before implementation planning.
+Status: approved by the user on 2026-11-27. The implementation plan awaits review and an execution-method choice.
 
 ## Purpose and success criteria
 
@@ -214,4 +214,4 @@ Use focused automated checks and existing application checks appropriate to thes
 
 ## Review handoff
 
-The interview decisions and implementation approach are settled. The next step is user review of this written specification, followed by an implementation plan. Product implementation has not started in this worktree.
+The user approved this specification. The [implementation plan](../plans/2026-11-27-csv-imports.md) is ready for review and selection of an execution method. Product implementation has not started in this worktree.

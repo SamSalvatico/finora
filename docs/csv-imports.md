@@ -1,6 +1,6 @@
 # CSV imports
 
-The design interview is complete. The [CSV import specification](superpowers/specs/2026-11-27-csv-imports-design.md) consolidates the agreed five templates, 300-data-row limit, per-column UI explanations, identity and duplicate rules, atomic save workflow, and retry guarantees. The written specification awaits user review before implementation planning.
+The design interview is complete. The [CSV import specification](superpowers/specs/2026-11-27-csv-imports-design.md) consolidates the agreed five templates, 300-data-row limit, per-column UI explanations, identity and duplicate rules, atomic save workflow, and retry guarantees. The specification is approved. The [implementation plan](superpowers/plans/2026-11-27-csv-imports.md) awaits review and an execution-method choice.
 
 Related domain documentation:
 
