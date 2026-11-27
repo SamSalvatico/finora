@@ -128,3 +128,30 @@ test("invalid or obsolete duplicate decisions cannot omit arbitrary rows", t => 
  const p = previewImport(db, { kind: "cash", csv: "date,account,balance\n2024-01-01,Broker,1", choices: { obsolete: "skip" } });
  assert.equal(p.canSave, false); assert.equal(p.rows[0].disposition, "create");
 });
+
+test("reference errors identify the account or instrument CSV column", t => {
+ const db = openDatabase(":memory:"); t.after(() => db.close()); const { account, instrument } = seedImportDatabase(db);
+ db.prepare("INSERT INTO accounts(id,name,institution,kind) VALUES(?,?,?,?)").run("other-account", account.id, "Bank", "broker");
+ db.prepare("INSERT INTO instruments(id,name,asset_type,quotation) VALUES(?,?,?,?)").run("other-instrument", instrument.id, "etf", "per-unit");
+ const header = "date,account,instrument,action,quantity,quote\n";
+ for (const [accountRef, instrumentRef, field, message] of [
+  ["missing", "ETF", "account", "Unknown reference"],
+  [account.id, "ETF", "account", "Reference is ambiguous"],
+  ["Broker", "missing", "instrument", "Unknown reference"],
+  ["Broker", instrument.id, "instrument", "Reference is ambiguous"],
+ ]) {
+  const p = previewImport(db, { kind: "transactions", csv: header + `2024-01-01,${accountRef},${instrumentRef},buy,1,2` });
+  assert.equal(p.canSave, false); assert.equal(p.rows[0].disposition, "error");
+  assert.ok(p.errors.some(e => e.row === 1 && e.field === field && e.message.includes(message)));
+ }
+});
+
+test("wrong-width records remain visible in preview and prevent saving", t => {
+ const db = openDatabase(":memory:"); t.after(() => db.close()); seedImportDatabase(db);
+ const p = previewImport(db, { kind: "cash", csv: "date,account,balance\n2024-01-01,Broker\n2024-01-02,Broker,2,extra\n2024-01-03,Broker,3" });
+ assert.equal(p.canSave, false);
+ assert.deepEqual(p.rows.map(r => [r.row, r.disposition]), [[1, "error"], [2, "error"], [3, "create"]]);
+ assert.equal(p.rows[0].values.account, "Broker");
+ assert.ok(Object.values(p.rows[1].values).includes("extra"));
+ assert.deepEqual(p.errors.filter(e => e.message === "Incorrect number of fields").map(e => e.row), [1, 2]);
+});

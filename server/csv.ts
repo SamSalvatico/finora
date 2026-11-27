@@ -19,7 +19,12 @@ export function parseImportCsv(source: ImportSource): ParsedImport {
  if (errors.length) return { rows, errors };
  records.forEach((record, index) => {
   const row = index + 1, values: Record<string, string> = {};
-  if (record.length !== headers.length) { errors.push({ row, message: "Incorrect number of fields" }); return; }
+  if (record.length !== headers.length) {
+   errors.push({ row, message: "Incorrect number of fields" });
+   headers.forEach((header, i) => { values[header] = record[i] ?? ""; });
+   record.slice(headers.length).forEach((value, i) => { values[`Extra field ${i + 1}`] = value; });
+   rows.push({ row, values }); return;
+  }
   for (let i = 0; i < headers.length; i++) {
    const col = columns.find(c => c.header === headers[i])!, raw = record[i];
    let value = col.header === "note" ? raw : raw.trim();

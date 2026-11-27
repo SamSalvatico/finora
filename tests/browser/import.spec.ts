@@ -142,3 +142,14 @@ test("clearing a duplicate decision keeps the draft reviewable", async ({ page, 
  await expect(page.getByLabel("Row 1 decision")).toHaveValue(""); await expect(page.getByRole("button", { name: "Save import" })).toBeDisabled();
  await page.getByLabel("Row 1 decision").selectOption("keep"); await expect(page.getByRole("button", { name: "Save import" })).toBeEnabled();
 });
+
+test("malformed records and reference errors are visible during review", async ({ page, request }) => {
+ const { a } = await seed(request, "csv-review-errors");
+ await page.goto("/"); await page.getByRole("button", { name: "Import", exact: true }).click(); await page.getByLabel("CSV type").selectOption("transactions");
+ await page.getByLabel("CSV file").setInputFiles({ name: "bad.csv", mimeType: "text/csv", buffer: Buffer.from(`date,account,instrument,action,quantity,quote\n2024-01-01,${a.id},missing,buy,1,2\n2024-01-02,${a.id},short\n2024-01-03,${a.id},extra,buy,1,2,unexpected`) });
+ await page.getByRole("button", { name: "Preview", exact: true }).click();
+ await expect(page.getByRole("alert")).toContainText("Row 1: instrument: Unknown reference");
+ const rows = page.getByRole("table", { name: "Import preview" }).locator("tbody tr");
+ await expect(rows).toHaveCount(3); await expect(rows.nth(1)).toContainText("short"); await expect(rows.nth(2)).toContainText("unexpected");
+ await expect(page.getByRole("button", { name: "Save import" })).toBeDisabled();
+});

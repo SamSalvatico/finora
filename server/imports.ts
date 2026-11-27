@@ -17,9 +17,9 @@ export function prepareImport(db: Database.Database, request: ImportReviewReques
  const metadata: any[] = request.kind === "accounts" ? [...accounts] : [...instruments];
  const pendingEntries: { row: number; value: EntryRow; view: ImportPreviewRow }[] = [];
  const choiceKeys = new Set<string>();
- function resolve<T extends Account | Instrument>(value: string, all: T[], isin = false): T {
+ function resolve<T extends Account | Instrument>(value: string, all: T[], field: "account" | "instrument", isin = false): T {
   const matches = all.filter(x => x.id === value || ci(x.name) === ci(value) || (isin && "isin" in x && !!x.isin && ci(x.isin) === ci(value)));
-  if (matches.length !== 1) return fail(matches.length ? "Reference is ambiguous; use an unambiguous ID" : "Unknown reference");
+  if (matches.length !== 1) return fail(matches.length ? "Reference is ambiguous; use an unambiguous ID" : "Unknown reference", field);
   return matches[0];
  }
  for (const item of parsed.rows) {
@@ -44,8 +44,8 @@ export function prepareImport(db: Database.Database, request: ImportReviewReques
     } else { metadata.push(normalized); const { id, ...creation } = normalized; createRows.push(creation); }
    } else {
     const kind = request.kind;
-    const a = kind !== "prices" ? resolve(v.account, accounts) : undefined;
-    const i = kind !== "cash" ? resolve(v.instrument, instruments, true) : undefined;
+    const a = kind !== "prices" ? resolve(v.account, accounts, "account") : undefined;
+    const i = kind !== "cash" ? resolve(v.instrument, instruments, "instrument", true) : undefined;
     view.resolved = { ...(a ? { account: { id: a.id, name: a.name } } : {}), ...(i ? { instrument: { id: i.id, name: i.name } } : {}) };
     const raw: any = kind === "cash" ? { date: v.date, accountId: a!.id, balance: v.balance } : kind === "prices" ? { date: v.date, instrumentId: i!.id, quote: v.quote } : { date: v.date, accountId: a!.id, instrumentId: i!.id, action: v.action, quantity: v.quantity, quote: v.quote, fee: v.fee || "0", actualTotal: v.actual_total || null, note: v.note || "", transactionRef: v.transaction_ref || null };
     const value = normalizeEntryRow(db, kind, raw);
