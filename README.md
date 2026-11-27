@@ -83,3 +83,12 @@ Import previews never overwrite existing records. Identical identified records a
 Instrument CSV files accept an optional `exposure` column: `unspecified`, `equity`, `government-bonds`, `corporate-bonds`, `money-market`, `mixed` or `other`, constrained by `asset_type`. Omit it or leave it blank to preserve an existing instrument's classification; new instruments default to `unspecified` (`equity` for stocks). Conflicting classifications require an explicit edit in Accounts & instruments.
 
 Instrument CSV files also accept an optional `default_broker` column containing an existing broker account's unambiguous name or internal ID. Names match without regard to letter case; bank accounts are rejected. Omit it or leave it blank to preserve an existing assignment or leave a new instrument unassigned. The preview shows the resolved broker name. A different broker on an existing instrument is a conflict and requires an explicit edit in Accounts & instruments.
+
+
+## EODHD price imports
+
+Set `EODHD_API_KEY` in the server environment before starting the app. Configure an instrument’s optional Market, EODHD ticker and EODHD exchange, then confirm that its quotation convention matches the provider listing. Market is descriptive and does not select an exchange. The app checks the listing currency is EUR; it does not convert currencies or quote units. Access to listings and history depends on your EODHD subscription. Each uncached lookup can use one listing-metadata call and one historical-price call; multiple instruments sharing a listing reuse the same lookup within a fetch.
+
+On Fetch prices, select a date and instruments, fetch their exact-date daily closing prices, and review results before saving. Weekends, market holidays and closes not yet published return no price. Existing different observations require explicit replacement; failed rows do not prevent saving successful rows.
+
+`EODHD_MIN_PRICE_DATE_GAP_DAYS` sets the minimum calendar-day distance between the requested date and the last successfully fetched price date for an instrument (default 7). For example, after a successful November 20 fetch, November 14–26 are blocked, and November 13 and 27 are allowed. Waiting does not change these dates. The exact retained result can be reviewed again without another request; a failed request can be retried. Enter other prices manually. Changing the ticker, exchange or quotation convention clears the confirmation and retained result.

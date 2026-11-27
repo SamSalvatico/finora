@@ -51,6 +51,10 @@ const columns: Record<Collection, Record<string, string>> = {
     exposure: "exposure",
     quotation: "quotation",
     defaultBrokerId: "default_broker_id",
+    market: "market",
+    eodhdTicker: "eodhd_ticker",
+    eodhdExchange: "eodhd_exchange",
+    eodhdQuotationConfirmed: "eodhd_quotation_confirmed",
   },
   transactions: {
     id: "id",
@@ -85,6 +89,7 @@ export function listRecords<K extends Collection>(
   const rows = db
     .prepare(`SELECT ${selection} FROM ${tables[kind]} ORDER BY ${order}`)
     .all() as RecordMap[K][];
+  if (kind === "instruments") for (const row of rows) (row as Instrument).eodhdQuotationConfirmed = Boolean((row as Instrument).eodhdQuotationConfirmed);
   if (kind === "accounts")
     for (const row of rows)
       (row as Account).holdsCash = Boolean((row as Account).holdsCash);
@@ -383,6 +388,7 @@ export function mutateRecord(
       if (!old) throw new DomainError("Record not found", 404);
       let next = patch ? { ...old, ...patch } : null;
       if (kind === "accounts" || kind === "instruments") {
+        if (next && kind === "instruments" && ((next as Instrument).eodhdTicker !== (old as Instrument).eodhdTicker || (next as Instrument).eodhdExchange !== (old as Instrument).eodhdExchange || (next as Instrument).quotation !== (old as Instrument).quotation)) (next as Instrument).eodhdQuotationConfirmed = patch?.eodhdQuotationConfirmed === true;
         if (next) next = normalizeMetadata(db, kind, next);
         if (
           kind === "instruments" &&
@@ -440,6 +446,7 @@ export function mutateRecord(
           : kind === "cash"
             ? "account_id=? AND date=?"
             : "id=?";
+      if (next && kind === "instruments" && ((old as Instrument).eodhdTicker !== (next as Instrument).eodhdTicker || (old as Instrument).eodhdExchange !== (next as Instrument).eodhdExchange || (old as Instrument).quotation !== (next as Instrument).quotation)) db.prepare("DELETE FROM eodhd_results WHERE instrument_id=?").run((old as Instrument).id);
       if (next) {
         const pairs = Object.entries(columns[kind]);
         db.prepare(
@@ -489,6 +496,13 @@ export function normalizeMetadata(
     )
       failure("trackingEnd", "Tracking end must be on or after tracking start");
   } else {
+    for (const field of ["market", "eodhdTicker", "eodhdExchange"]) row[field] = row[field]?.trim() || null;
+    row.eodhdTicker = row.eodhdTicker?.toUpperCase() || null;
+    row.eodhdExchange = row.eodhdExchange?.toUpperCase() || null;
+    if (row.eodhdQuotationConfirmed === undefined) row.eodhdQuotationConfirmed = false;
+    if (typeof row.eodhdQuotationConfirmed !== "boolean") failure("eodhdQuotationConfirmed", "Confirm the quotation convention");
+    if (!row.eodhdTicker || !row.eodhdExchange) row.eodhdQuotationConfirmed = false;
+    if (Boolean(row.eodhdTicker) !== Boolean(row.eodhdExchange)) failure("eodhdTicker", "Enter both EODHD ticker and exchange, or leave both blank");
     if (row.defaultBrokerId === undefined) row.defaultBrokerId = null;
     if (
       row.defaultBrokerId !== null &&

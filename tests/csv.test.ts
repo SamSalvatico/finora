@@ -8,7 +8,7 @@ test("CSV accepts reordered headers, BOM, blank records and 300 records", () => 
   assert.deepEqual(p.errors, []);
   assert.equal(p.rows[0].values.balance, "1.00");
   assert.equal(p.rows[0].row, 1);
-  assert.equal(csvTemplate("instruments"), "name,asset_type,quotation,id,isin,exposure,default_broker\r\n");
+  assert.equal(csvTemplate("instruments"), "name,asset_type,quotation,id,isin,exposure,default_broker,market,eodhd_ticker,eodhd_exchange\r\n");
   assert.equal(importFormats.transactions.columns.find(c => c.header === "transaction_ref")!.required, false);
   const rows = "date,account,balance\n" + Array(300).fill("2024-01-01,Broker,1").join("\n");
   assert.equal(parseImportCsv({ kind: "cash", csv: rows }).rows.length, 300);
@@ -32,7 +32,7 @@ test("quoted multiline notes preserve text", () => {
 test("all templates document the literal required and optional column contracts", () => {
   const expected = {
     accounts: [["name", "institution", "kind"], ["id", "tracking_start", "tracking_end"]],
-    instruments: [["name", "asset_type", "quotation"], ["id", "isin", "exposure", "default_broker"]],
+    instruments: [["name", "asset_type", "quotation"], ["id", "isin", "exposure", "default_broker", "market", "eodhd_ticker", "eodhd_exchange"]],
     cash: [["date", "account", "balance"], ["currency"]],
     transactions: [["date", "account", "instrument", "action", "quantity", "quote"], ["fee", "actual_total", "note", "transaction_ref", "currency"]],
     prices: [["date", "instrument", "quote"], ["currency"]],

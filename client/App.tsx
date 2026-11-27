@@ -8,9 +8,10 @@ const Reports = lazy(() =>
 );
 import { Paste } from "./Paste.tsx";
 import { Import } from "./Import.tsx";
+import { Eodhd } from "./Eodhd.tsx";
 import "./styles.css";
 export function App() {
-  const [view, setView] = useState<EntryKind | "reports" | "metadata" | "import">(
+  const [view, setView] = useState<EntryKind | "reports" | "metadata" | "import" | "eodhd">(
       "transactions",
     ),
     [revision, setRevision] = useState(0),
@@ -63,6 +64,7 @@ export function App() {
               [
                 ["transactions", "Transactions"],
                 ["prices", "Prices"],
+                ["eodhd", "Automatic pricing"],
                 ["cash", "Cash snapshots"],
                 ["reports", "Reports"],
                 ["metadata", "Accounts & instruments"],
@@ -121,7 +123,8 @@ export function App() {
               />
             </div>
             <div hidden={view !== "import"}><Import onSaved={changed} onPendingChange={setPending} /></div>
-            {view === "metadata" || view === "import" ? null : view === "reports" ? (
+            <div hidden={view !== "eodhd"}><Eodhd instruments={instruments} onSaved={changed} /></div>
+            {view === "metadata" || view === "import" || view === "eodhd" ? null : view === "reports" ? (
               <Suspense fallback={<p role="status">Loading reports…</p>}>
                 <Reports accounts={accounts} revision={revision} />
               </Suspense>

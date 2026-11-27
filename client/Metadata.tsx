@@ -29,6 +29,7 @@ export function Metadata({
     exposure: "unspecified" as Exposure,
     quotation: "per-unit",
     defaultBrokerId: "",
+    market: "", eodhdTicker: "", eodhdExchange: "", eodhdQuotationConfirmed: false,
   };
   const [account, setAccount] = useState(accountBlank),
     [instrument, setInstrument] = useState(instrumentBlank),
@@ -58,7 +59,7 @@ export function Metadata({
                 ? parseDate(account.trackingEnd)
                 : null,
             }
-          : { ...instrument, isin: instrument.isin || null, defaultBrokerId: instrument.defaultBrokerId || null };
+          : { ...instrument, isin: instrument.isin || null, defaultBrokerId: instrument.defaultBrokerId || null, market: instrument.market || null, eodhdTicker: instrument.eodhdTicker || null, eodhdExchange: instrument.eodhdExchange || null };
       await write(
         "/api/" + kind + (id ? "/" + id : ""),
         payload,
@@ -250,6 +251,10 @@ export function Metadata({
                 }
               />
             </label>
+            {([ ["market", "Market"], ["eodhdTicker", "EODHD ticker"], ["eodhdExchange", "EODHD exchange"] ] as const).map(([field, label]) => (
+              <label key={field}>{label}<input value={instrument[field]} onChange={e => setInstrument({ ...instrument, [field]: e.target.value, ...(field !== "market" ? { eodhdQuotationConfirmed: false } : {}) })} /></label>
+            ))}
+            <label className="checkbox"><input type="checkbox" checked={instrument.eodhdQuotationConfirmed} onChange={e => setInstrument({ ...instrument, eodhdQuotationConfirmed: e.target.checked })} /> I confirm the EODHD listing uses this instrument’s quotation convention</label>
             <label>
               Asset type
               <select
@@ -293,7 +298,7 @@ export function Metadata({
               <select
                 value={instrument.quotation}
                 onChange={(e) =>
-                  setInstrument({ ...instrument, quotation: e.target.value })
+                  setInstrument({ ...instrument, quotation: e.target.value, eodhdQuotationConfirmed: false })
                 }
               >
                 <option value="per-unit">EUR per unit</option>
@@ -418,7 +423,7 @@ export function Metadata({
                         onClick={() => {
                           const { id, ...fields } = i;
                           setInstrumentId(id);
-                          setInstrument({ ...fields, isin: i.isin ?? "", defaultBrokerId: i.defaultBrokerId ?? "" });
+                          setInstrument({ ...fields, isin: i.isin ?? "", defaultBrokerId: i.defaultBrokerId ?? "", market: i.market ?? "", eodhdTicker: i.eodhdTicker ?? "", eodhdExchange: i.eodhdExchange ?? "" });
                         }}
                       >
                         Edit instrument

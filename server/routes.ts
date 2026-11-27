@@ -17,6 +17,7 @@ import {
 } from "./records.ts";
 import type { Collection } from "./records.ts";
 import { previewImport, commitImport } from "./imports.ts";
+import { fetchPrices, eodhdProvider, reviewPrices, commitPrices } from "./eodhd.ts";
 import type { ImportReviewRequest, ImportCommitRequest } from "../shared/imports.ts";
 import { holdingsAt, wealthSeries, comparePeriod, historyRange } from "./reports.ts";
 const text = { type: "string", minLength: 1, maxLength: 1000 };
@@ -43,6 +44,10 @@ const fields = {
     exposure: { type: "string", enum: Object.keys(exposureLabels) },
     quotation: { type: "string", enum: ["per-unit", "percentage"] },
     defaultBrokerId: { anyOf: [text, { type: "null" }] },
+    market: { anyOf: [text, { type: "null" }] },
+    eodhdTicker: { anyOf: [text, { type: "null" }] },
+    eodhdExchange: { anyOf: [text, { type: "null" }] },
+    eodhdQuotationConfirmed: { type: "boolean" },
   },
   transactions: {
     date: day,
@@ -107,6 +112,21 @@ const importSchema = (commit: boolean) => ({
   required: commit ? ["kind", "csv", "importId", "reviewToken"] : ["kind", "csv"], additionalProperties: false,
 });
 export function registerRoutes(app: FastifyInstance, db: Database.Database) {
+  app.get("/api/eodhd/status", async () => ({ configured: !!process.env.EODHD_API_KEY }));
+  const selectedBody = { type: "object", properties: { date: day, ids: { type: "array", minItems: 1, maxItems: 300, uniqueItems: true, items: text } }, required: ["date", "ids"], additionalProperties: false };
+  app.post("/api/eodhd/fetch", { schema: { body: selectedBody } }, async request => {
+    const {date,ids} = request.body as {date:string;ids:string[]};
+    const key = process.env.EODHD_API_KEY ?? "";
+    const gap = Number(process.env.EODHD_MIN_PRICE_DATE_GAP_DAYS ?? "7");
+    return fetchPrices(db,ids,date,gap,(ticker,exchange,day) => eodhdProvider(key,ticker,exchange,day));
+  });
+  app.post("/api/eodhd/review", { schema: { body: selectedBody } }, async request => {
+    const {date,ids} = request.body as {date:string;ids:string[]}; return reviewPrices(db,date,ids);
+  });
+  app.post("/api/eodhd/commit", { schema: { body: { ...selectedBody, properties: { ...selectedBody.properties, token:text, saveId:text }, required: ["date","ids","token","saveId"] } } }, async request => {
+    const {date,ids,token,saveId} = request.body as {date:string;ids:string[];token:string;saveId:string}; return commitPrices(db,date,ids,token,saveId);
+  });
+
   app.post("/api/imports/preview", { schema: { body: importSchema(false) } }, async request => previewImport(db, request.body as ImportReviewRequest));
   app.post("/api/imports", { schema: { body: importSchema(true) } }, async (request, reply) => reply.code(201).send(commitImport(db, request.body as ImportCommitRequest)));
 

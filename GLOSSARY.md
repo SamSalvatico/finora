@@ -8,6 +8,14 @@ The financial assets tracked by one person across banks and brokers, including t
 A particular investment, such as an ETF, bond, stock, certificate, or fund, whose identity is independent of the accounts holding it.
 _Avoid_: Holding, asset name
 
+**Market**:
+An optional descriptive label for an instrument's market, independent of the listing used to obtain its prices.
+_Avoid_: Exchange code
+
+**Pricing listing**:
+The listing, identified by its ticker and exchange, used to obtain an instrument's market prices.
+_Avoid_: Market
+
 **Asset type**:
 An instrument's broad form: ETF, bond, stock, certificate or fund.
 _Avoid_: Exposure, tax category
@@ -56,6 +64,13 @@ The way an investment price is expressed: money per unit or a percentage of its 
 
 **Price observation**:
 A recorded market price for an investment on a particular date, separate from the price recorded in an investment transaction. The latest recorded price is not necessarily a current market price.
+
+**Price-date spacing**:
+The minimum calendar-day distance between a requested price date and an instrument's last successfully fetched price date. It is independent of the time elapsed since the fetch.
+_Avoid_: Cooldown, request-rate limit
+
+**Fetched quote**:
+A market quote retrieved for an instrument and a particular price date, whether or not it has been saved as a price observation.
 
 **Unrealized profit/loss**:
 The difference between a remaining holding's value at its latest recorded price and its attributable purchase cost, before sale fees and taxes. Dividends and coupons are excluded from this measure.

@@ -40,6 +40,10 @@ export type Instrument = {
   exposure: Exposure;
   quotation: Quotation;
   defaultBrokerId: string | null;
+  market: string | null;
+  eodhdTicker: string | null;
+  eodhdExchange: string | null;
+  eodhdQuotationConfirmed: boolean;
 };
 export type TransactionInput = {
   accountId: string;

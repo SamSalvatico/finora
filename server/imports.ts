@@ -4,17 +4,18 @@ import { DomainError } from "../shared/contracts.ts";
 import type { Account, Instrument, EntryKind, EntryRow, Transaction, TransactionInput, RowError } from "../shared/contracts.ts";
 import type { ImportReviewRequest, ImportCommitRequest, ImportResult, ImportPreview, ImportPreviewRow } from "../shared/imports.ts";
 import { parseImportCsv } from "./csv.ts";
-import { listRecords, normalizeEntryRow, normalizeMetadata, transactionSignature, validateBatch, saveBatch, createMetadata } from "./records.ts";
+import { listRecords, normalizeEntryRow, normalizeMetadata, transactionSignature, validateBatch, saveBatch, createMetadata, mutateRecord } from "./records.ts";
 import { Decimal } from "./finance.ts";
 const hash = (value: unknown) => createHash("sha256").update(JSON.stringify(value)).digest("hex");
 const ci = (s: string | null | undefined) => (s ?? "").toLocaleLowerCase();
 const equalNumber = (a: string, b: string) => new Decimal(a).eq(new Decimal(b));
 const fail = (message: string, field?: string): never => { throw new DomainError(message, 422, [{ message, field }]); };
 
-export function prepareImport(db: Database.Database, request: ImportReviewRequest): { preview: ImportPreview; createRows: Record<string, unknown>[] } {
+export function prepareImport(db: Database.Database, request: ImportReviewRequest): { preview: ImportPreview; createRows: Record<string, unknown>[]; updateRows: { id: string; patch: Record<string, unknown> }[] } {
  const parsed = parseImportCsv(request), errors: RowError[] = [...parsed.errors], rows: ImportPreviewRow[] = [], createRows: Record<string, unknown>[] = [];
  const accounts = listRecords(db, "accounts"), instruments = listRecords(db, "instruments"), transactions = listRecords(db, "transactions"), cash = listRecords(db, "cash"), prices = listRecords(db, "prices");
  const metadata: any[] = request.kind === "accounts" ? [...accounts] : [...instruments];
+ const updateRows: { id: string; patch: Record<string, unknown> }[] = [];
  const pendingEntries: { row: number; value: EntryRow; view: ImportPreviewRow }[] = [];
  const choiceKeys = new Set<string>();
  function resolve<T extends Account | Instrument>(value: string, all: T[], field: "account" | "instrument" | "default_broker", isin = false): T {
@@ -38,13 +39,16 @@ export function prepareImport(db: Database.Database, request: ImportReviewReques
     const broker = kind === "instruments" ? (v.default_broker ? resolve(v.default_broker, accounts, "default_broker") : accounts.find(a => a.id === match?.defaultBrokerId)) : undefined;
     if (broker && broker.kind !== "broker") fail("Choose an existing broker account", "default_broker");
     if (broker) view.resolved = { account: { id: broker.id, name: broker.name } };
-    const raw: any = kind === "accounts" ? { name: v.name, institution: v.institution, kind: v.kind, trackingStart: v.tracking_start || match?.trackingStart || null, trackingEnd: v.tracking_end || match?.trackingEnd || null } : { name: v.name, assetType: v.asset_type, exposure: v.exposure || match?.exposure, quotation: v.quotation, isin: v.isin || match?.isin || null, defaultBrokerId: broker?.id ?? null };
+    const raw: any = kind === "accounts" ? { name: v.name, institution: v.institution, kind: v.kind, trackingStart: v.tracking_start || match?.trackingStart || null, trackingEnd: v.tracking_end || match?.trackingEnd || null } : { name: v.name, assetType: v.asset_type, exposure: v.exposure || match?.exposure, quotation: v.quotation, isin: v.isin || match?.isin || null, defaultBrokerId: broker?.id ?? null, market: v.market || match?.market || null, eodhdTicker: v.eodhd_ticker || match?.eodhdTicker || null, eodhdExchange: v.eodhd_exchange || match?.eodhdExchange || null };
     const normalized = normalizeMetadata(db, kind, { ...raw, id: match?.id ?? `pending-${item.row}` });
     if (match) {
      if (kind === "instruments" && v.default_broker && normalized.defaultBrokerId !== match.defaultBrokerId) fail("Existing default broker differs; edit it explicitly", "default_broker");
      const fields = kind === "accounts" ? ["name", "institution", "kind", ...(v.tracking_start ? ["trackingStart"] : []), ...(v.tracking_end ? ["trackingEnd"] : [])] : ["name", "assetType", "quotation", ...(v.isin ? ["isin"] : []), ...(v.exposure ? ["exposure"] : [])];
      if (fields.some(k => k === "name" || k === "isin" ? ci(normalized[k]) !== ci(match[k]) : normalized[k] !== match[k])) fail("Existing metadata differs; edit it explicitly");
-     view.disposition = "skip";
+     const patch: Record<string, unknown> = {};
+     if (kind === "instruments") for (const field of ["market", "eodhdTicker", "eodhdExchange"]) if (normalized[field] !== match[field]) patch[field] = normalized[field];
+     if (Object.keys(patch).length && String(match.id).startsWith("pending-")) fail("Conflicting metadata for an instrument in this file");
+     if (Object.keys(patch).length) { updateRows.push({id:match.id,patch}); Object.assign(match,patch); view.disposition = "update"; } else view.disposition = "skip";
     } else { metadata.push(normalized); const { id, ...creation } = normalized; createRows.push(creation); }
    } else {
     const kind = request.kind;
@@ -90,9 +94,10 @@ export function prepareImport(db: Database.Database, request: ImportReviewReques
   }
  }
  const created = rows.filter(r => r.disposition === "create").length, skipped = rows.filter(r => r.disposition === "skip").length;
- const preview: ImportPreview = { kind: request.kind, rows, errors, created, skipped, canSave: !errors.length && !rows.some(r => r.disposition === "duplicate" || r.disposition === "error"), reviewToken: "" };
+ const updated = rows.filter(r => r.disposition === "update").length;
+ const preview: ImportPreview = { ...(updated ? {updated} : {}), kind: request.kind, rows, errors, created, skipped, canSave: !errors.length && !rows.some(r => r.disposition === "duplicate" || r.disposition === "error"), reviewToken: "" };
  preview.reviewToken = hash([request.kind, request.csv, Object.entries(request.choices ?? {}).sort(), rows, errors, accounts, instruments, transactions, cash, prices]);
- return { preview, createRows };
+ return { preview, createRows, updateRows };
 }
 export function previewImport(db: Database.Database, request: ImportReviewRequest): ImportPreview { return prepareImport(db, request).preview; }
 
@@ -104,12 +109,13 @@ export function commitImport(db: Database.Database, request: ImportCommitRequest
    if (receipt.fingerprint !== fingerprint) throw new DomainError("Import ID already belongs to different content", 409, undefined, "import_identity_conflict");
    return JSON.parse(receipt.result) as ImportResult;
   }
-  const { preview, createRows } = prepareImport(db, request);
+  const { preview, createRows, updateRows } = prepareImport(db, request);
   if (preview.reviewToken !== request.reviewToken) throw new DomainError("Review the updated import before saving", 409, undefined, "review_required");
   if (!preview.canSave) throw new DomainError("Import requires correction or duplicate decisions", 422, preview.errors.length ? preview.errors : [{ message: "Review duplicate decisions" }]);
   if (request.kind === "accounts" || request.kind === "instruments") for (const row of createRows) createMetadata(db, request.kind, row);
-  else if (createRows.length) saveBatch(db, { kind: request.kind, rows: createRows as EntryRow[] }, false);
-  const result = { importId: request.importId, created: preview.created, skipped: preview.skipped };
+  if (request.kind === "instruments") for (const row of updateRows) mutateRecord(db,"instruments",[row.id],row.patch);
+  if (request.kind !== "accounts" && request.kind !== "instruments" && createRows.length) saveBatch(db, { kind: request.kind, rows: createRows as EntryRow[] }, false);
+  const result = { importId: request.importId, created: preview.created, skipped: preview.skipped, ...(preview.updated ? {updated:preview.updated} : {}) };
   db.prepare("INSERT INTO import_receipts(id,fingerprint,result) VALUES(?,?,?)").run(request.importId, fingerprint, JSON.stringify(result));
   return result;
  }).immediate();

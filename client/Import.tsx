@@ -37,7 +37,7 @@ export function Import({ onSaved, onPendingChange }: { onSaved: () => void; onPe
   frozen.current = request; saving.current = true; setBusy(true); setError(""); onPendingChange?.(true);
   try {
    const result = await write<ImportResult>("/api/imports", request);
-   reset(); setStatus(`Created ${result.created}, skipped ${result.skipped}.`); onSaved();
+   reset(); setStatus(`Created ${result.created}, ${result.updated ? `updated ${result.updated}, ` : ""}skipped ${result.skipped}.`); onSaved();
   } catch (e) {
    if (e instanceof RequestError && e.code === "review_required") { frozen.current = null; setPreview(null); setError("The data changed. Preview again before saving."); }
    else setError((e as Error).message + " Retry save to safely repeat this request.");
@@ -55,7 +55,7 @@ export function Import({ onSaved, onPendingChange }: { onSaved: () => void; onPe
   <div className="form-actions"><button type="button" onClick={download}>Download template</button><label>CSV file <input ref={fileInput} type="file" accept=".csv,text/csv" onChange={e => void upload(e.target.files?.[0])} /></label><button type="button" disabled={!loaded || busy || !!frozen.current} onClick={() => void review(choices, true)}>Preview</button></div>
   {fileName && <p>Selected: {fileName}</p>}
   {error && <div ref={alertRef} role="alert" className="error-list" tabIndex={-1}>{error}</div>}
-  {preview && <><h2>Review import</h2><p>{preview.created} to create, {preview.skipped} to skip</p>
+  {preview && <><h2>Review import</h2><p>{preview.created} to create, {preview.updated ? `${preview.updated} to update, ` : ""}{preview.skipped} to skip</p>
    {preview.errors.length > 0 && <div ref={alertRef} role="alert" className="error-list" tabIndex={-1}>{preview.errors.map((e, i) => <p key={i}>{e.row ? `Row ${e.row}: ` : ""}{e.field ? `${e.field}: ` : ""}{e.message}</p>)}</div>}
    <div className="table-scroll"><table aria-label="Import preview"><thead><tr><th>Row</th><th>Values</th><th>Result</th><th>Duplicate decision</th></tr></thead><tbody>{preview.rows.map(row => <tr key={row.row}><td>{row.row}</td><td>{Object.entries(row.values).map(([key, value]) => <div key={key}><strong>{key}:</strong> {displayField(key, value) ?? ""}</div>)}</td><td>{row.disposition}{row.resolved?.account && <div>{preview.kind === "instruments" ? "Default broker" : "Account"}: {row.resolved.account.name}</div>}{row.resolved?.instrument && <div>Instrument: {row.resolved.instrument.name}</div>}</td><td>{row.duplicateKey && <label>Row {row.row} decision <select value={choices[row.duplicateKey] ?? ""} disabled={busy || !!frozen.current} onChange={e => { const next = { ...choices }; if (e.target.value) next[row.duplicateKey!] = e.target.value as "keep" | "skip"; else delete next[row.duplicateKey!]; setChoices(next); void review(next); }}><option value="">Choose</option><option value="keep">Keep</option><option value="skip">Skip</option></select></label>}</td></tr>)}</tbody></table></div>
   </>}

@@ -7,3 +7,6 @@ Related domain documentation:
 - [Glossary](../GLOSSARY.md)
 - [Optional transaction references](adr/0004-optional-transaction-references-for-csv-imports.md)
 - [Independent cash snapshots](adr/0001-transactions-and-independent-cash-snapshots.md)
+
+
+Instrument CSVs accept optional `market`, `eodhd_ticker`, and `eodhd_exchange` columns. Ticker and exchange must both be present after resolving existing values. Blank or omitted fields preserve existing values. Confirm the listing’s quotation convention in the instrument form before fetching EODHD prices.
