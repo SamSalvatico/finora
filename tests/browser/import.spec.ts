@@ -131,3 +131,14 @@ test("initial setup imports each CSV type and reports remain incomplete before o
  await run("cash", `date,account,balance\n2024-01-01,${account},5`);
  await run("prices", `date,instrument,quote\n2024-01-01,${instrument},3`);
 });
+
+test("clearing a duplicate decision keeps the draft reviewable", async ({ page, request }) => {
+ const { a, i } = await seed(request, "csv-clear-choice");
+ await request.post("/api/transactions", { data: { date: "2024-01-01", accountId: a.id, instrumentId: i.id, action: "buy", quantity: "1", quote: "2", fee: "0", actualTotal: null } });
+ await page.goto("/"); await page.getByRole("button", { name: "Import", exact: true }).click(); await page.getByLabel("CSV type").selectOption("transactions");
+ await page.getByLabel("CSV file").setInputFiles({ name: "dup.csv", mimeType: "text/csv", buffer: Buffer.from(`date,account,instrument,action,quantity,quote\n2024-01-01,${a.id},${i.id},buy,1,2`) });
+ await page.getByRole("button", { name: "Preview", exact: true }).click(); await page.getByLabel("Row 1 decision").selectOption("skip");
+ await expect(page.getByText("0 to create, 1 to skip")).toBeVisible(); await page.getByLabel("Row 1 decision").selectOption("");
+ await expect(page.getByLabel("Row 1 decision")).toHaveValue(""); await expect(page.getByRole("button", { name: "Save import" })).toBeDisabled();
+ await page.getByLabel("Row 1 decision").selectOption("keep"); await expect(page.getByRole("button", { name: "Save import" })).toBeEnabled();
+});

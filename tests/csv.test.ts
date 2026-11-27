@@ -63,3 +63,8 @@ test("blank records do not count and ordinary values are normalized", () => {
   assert.deepEqual(p.errors, []);
   assert.deepEqual(p.rows, [{ row: 1, values: { name: "Example", asset_type: "bond", quotation: "percentage", isin: "IE00ABC" } }]);
 });
+
+test("whitespace-only notes still respect the note length limit", () => {
+ const csv = `date,account,instrument,action,quantity,quote,note\n2024-01-01,A,I,buy,1,2,"${" ".repeat(10001)}"`;
+ assert.ok(parseImportCsv({ kind: "transactions", csv }).errors.some(e => e.field === "note"));
+});

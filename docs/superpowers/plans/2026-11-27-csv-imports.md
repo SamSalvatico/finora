@@ -234,8 +234,8 @@ Update README with the five formats, 300-row limit, column-help location, import
 
 ## Completion and review
 
-- [ ] Review the complete branch against the approved spec, with particular attention to the five Review Focus cases and preservation of TSV/manual semantics. Apply the execution method selected by the user; for Native execution, obtain the final independent branch review after implementation.
-- [ ] Confirm a clean worktree, report the actual checks and their results, and link the implementation and documentation. Keep merging or publishing separate from implementation completion.
+- [x] Review the complete branch against the approved spec, with particular attention to the five Review Focus cases and preservation of TSV/manual semantics. Apply the execution method selected by the user; for Native execution, obtain the final independent branch review after implementation.
+- [x] Confirm a clean worktree, report the actual checks and their results, and link the implementation and documentation. Keep merging or publishing separate from implementation completion.
 
 Plan self-review: the five tasks cover every spec section, including column explanations, new/existing metadata, all duplicate modes, full holding histories, editable reference persistence, stale review, and durable retry safety. Task interfaces use the same shared names throughout. No product code or dependencies were changed while writing this plan.
 

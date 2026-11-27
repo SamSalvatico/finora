@@ -26,8 +26,8 @@ export function parseImportCsv(source: ImportSource): ParsedImport {
    if (col.header === "isin" || col.type === "currency") value = value.toUpperCase();
    values[col.header] = value;
    try {
-    if (!value.trim()) { if (col.required) throw new Error("Required value is blank"); continue; }
     if (value.length > (col.maxLength ?? 1000)) throw new Error("Value is too long");
+    if (!value.trim()) { if (col.required) throw new Error("Required value is blank"); continue; }
     if (col.type === "date") { if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) throw new Error("Use YYYY-MM-DD"); parseDate(value, true); }
     if (col.type === "decimal") { if (!/^-?\d+(?:\.\d+)?$/.test(value)) throw new Error("Use dot decimals without grouping"); parseDecimal(value); }
     if (col.type === "enum" && !col.values?.includes(value)) throw new Error(`Use ${col.values?.join(", ")}`);
