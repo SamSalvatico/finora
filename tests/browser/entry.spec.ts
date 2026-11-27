@@ -226,3 +226,17 @@ test("keyboard same-day reordering refreshes cost and rejects an overselling ord
     ).map((r: any) => r.id),
   ).toEqual(ids);
 });
+
+
+test("transaction reference is editable and clears after saving", async ({ page, request }) => {
+  const { a, i } = await seed(request, "reference");
+  await page.goto("/");
+  await fillTransaction(page, a.name, i.name);
+  await page.getByLabel("Transaction reference", { exact: true }).fill("000123");
+  await page.getByLabel("Note", { exact: true }).press("Enter");
+  await expect(page.getByRole("status")).toContainText("Saved");
+  await expect(page.getByLabel("Transaction reference", { exact: true })).toHaveValue("");
+  const row = page.getByRole("table", { name: "Saved transactions" }).getByRole("row").filter({ hasText: "000123" });
+  await row.getByRole("button", { name: "Edit", exact: true }).click();
+  await expect(page.getByLabel("Transaction reference", { exact: true })).toHaveValue("000123");
+});

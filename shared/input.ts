@@ -46,6 +46,7 @@ export function draftToRow(
           "quote",
           "fee",
           "actualTotal",
+          "transactionRef",
           "note",
         ]
       : kind === "prices"
@@ -62,6 +63,9 @@ export function draftToRow(
           field === "actualTotal" && !text.trim()
             ? null
             : parseDecimal(field === "fee" && !text.trim() ? "0" : text);
+      else if (field === "transactionRef") {
+        if (field in draft) row[field] = text.trim() || null;
+      }
       else {
         if ((field === "accountId" || field === "instrumentId") && !text)
           throw new DomainError(

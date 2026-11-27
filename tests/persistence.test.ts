@@ -3,6 +3,8 @@ import assert from "node:assert/strict";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import Database from "better-sqlite3";
+import { readFileSync } from "node:fs";
 import { openDatabase, migrate } from "../server/db.ts";
 
 test("reopen preserves all five record types and decimal precision", () => {
@@ -86,7 +88,7 @@ test("migrations repeat safely and a failed incremental migration rolls back", (
     assert.throws(() =>
       migrate(db, [
         {
-          version: 2,
+          version: Number(version) + 1,
           sql: "CREATE TABLE temporary_failure(x); INSERT INTO absent VALUES(1);",
         },
       ]),
@@ -122,4 +124,18 @@ test("local app serves health and rejects unknown API routes", async () => {
     await app.close();
     db.close();
   }
+});
+
+
+test("version one transactions upgrade without changing their data", () => {
+  const db = new Database(":memory:");
+  try {
+    db.exec(readFileSync(new URL("../server/migrations/001-initial.sql", import.meta.url), "utf8"));
+    db.pragma("user_version = 1");
+    db.exec(`INSERT INTO accounts(id,name,institution,kind) VALUES('a','Broker','Bank','broker');
+      INSERT INTO instruments(id,name,asset_type,quotation) VALUES('i','ETF','etf','per-unit');
+      INSERT INTO transactions(id,account_id,instrument_id,date,within_day_order,action,quantity,quote,fee) VALUES('t','a','i','2024-01-01',7,'buy','10.00','5.7000','0');`);
+    migrate(db);
+    assert.deepEqual(db.prepare("SELECT id, quantity, quote, within_day_order, transaction_ref FROM transactions").get(), { id: "t", quantity: "10.00", quote: "5.7000", within_day_order: 7, transaction_ref: null });
+  } finally { db.close(); }
 });

@@ -29,6 +29,7 @@ export type TransactionInput = {
   fee: DecimalString;
   actualTotal: DecimalString | null;
   note?: string;
+  transactionRef?: string | null;
 };
 export type Transaction = TransactionInput & {
   id: string;

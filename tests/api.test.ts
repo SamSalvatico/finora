@@ -464,3 +464,36 @@ test("existing mixed-case ISIN records remain intact while new collisions are re
     await s.close();
   }
 });
+
+
+test("transaction references are optional and survive ordinary edits", async () => {
+  const s = await setup();
+  try {
+    const posted = await s.call("POST", "/api/transactions", s.row({ transactionRef: " 000123 " }));
+    assert.equal(posted.statusCode, 201);
+    const saved = posted.json();
+    assert.equal(saved.transactionRef, "000123");
+    const edited = await s.call("PATCH", "/api/transactions/" + saved.id, { note: "corrected" });
+    assert.equal(edited.json().transactionRef, "000123");
+    assert.equal((await s.call("POST", "/api/transactions", s.row({ transactionRef: "000123" }))).statusCode, 409);
+    assert.equal((await s.call("POST", "/api/transactions", s.row({ transactionRef: "123" }))).statusCode, 201);
+    assert.equal((await s.call("POST", "/api/transactions", s.row({ transactionRef: " " }))).json().transactionRef, null);
+  } finally { await s.close(); }
+});
+
+
+test("transaction reference uniqueness is scoped to account and enforced on edits and batches", async () => {
+  const s = await setup();
+  try {
+    const other = (await s.call("POST", "/api/accounts", { name: "Other", institution: "Bank", kind: "broker" })).json();
+    const one = (await s.call("POST", "/api/transactions", s.row({ transactionRef: "Ref" }))).json();
+    const two = await s.call("POST", "/api/transactions", s.row({ accountId: other.id, transactionRef: "Ref" }));
+    assert.equal(two.statusCode, 201);
+    assert.equal((await s.call("POST", "/api/transactions", s.row({ transactionRef: "ref" }))).statusCode, 201);
+    assert.equal((await s.call("PATCH", "/api/transactions/" + two.json().id, { accountId: s.account.id })).statusCode, 409);
+    assert.equal((await s.call("PATCH", "/api/transactions/" + one.id, { transactionRef: "ref" })).statusCode, 409);
+    const batch = { kind: "transactions", rows: [s.row({ transactionRef: "batch" }), s.row({ transactionRef: "batch" })] };
+    const preview = (await s.call("POST", "/api/batches/preview", batch)).json();
+    assert.equal((await s.call("POST", "/api/batches", { ...batch, acknowledgedDuplicateKeys: preview.duplicates.map((d: any) => d.key) })).statusCode, 409);
+  } finally { await s.close(); }
+});

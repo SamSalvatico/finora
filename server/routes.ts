@@ -49,6 +49,7 @@ const fields = {
     fee: decimal,
     actualTotal: { anyOf: [decimal, { type: "null" }] },
     note: { type: "string", maxLength: 10000 },
+    transactionRef: { anyOf: [{ type: "string", maxLength: 1000 }, { type: "null" }] },
   },
   prices: { date: day, instrumentId: text, quote: decimal },
   cash: { date: day, accountId: text, balance: decimal },

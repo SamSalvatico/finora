@@ -60,6 +60,7 @@ const columns: Record<Collection, Record<string, string>> = {
     fee: "fee",
     actualTotal: "actual_total",
     note: "note",
+    transactionRef: "transaction_ref",
   },
   prices: { instrumentId: "instrument_id", date: "date", quote: "quote" },
   cash: { accountId: "account_id", date: "date", balance: "balance" },
@@ -146,6 +147,7 @@ function normalize(
     t.actualTotal =
       t.actualTotal == null ? null : decimal(t.actualTotal, "actualTotal");
     t.note = t.note ?? "";
+    t.transactionRef = t.transactionRef?.trim() || null;
   } else if (kind === "prices")
     (r as Price).quote = decimal((r as Price).quote, "quote");
   else
@@ -206,6 +208,8 @@ export function validateBatch(
       rows.push(row);
       if (request.kind === "transactions") {
         const t = row as TransactionInput;
+        if (t.transactionRef && candidates.some((e) => e.accountId === t.accountId && e.transactionRef === t.transactionRef))
+          failure("transactionRef", "A transaction with this reference already exists in this account", 409);
         const previous = candidates.filter(
           (e) =>
             e.accountId === t.accountId &&
@@ -382,6 +386,8 @@ export function mutateRecord(
         if (kind === "transactions") {
           const t = next as Transaction,
             o = old as Transaction;
+          if (t.transactionRef && listRecords(db, "transactions").some((e) => e.id !== o.id && e.accountId === t.accountId && e.transactionRef === t.transactionRef))
+            failure("transactionRef", "A transaction with this reference already exists in this account", 409);
           if (
             t.date !== o.date ||
             t.accountId !== o.accountId ||

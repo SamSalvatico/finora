@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { parseDate, parseDecimal } from "../shared/input.ts";
+import { parseDate, parseDecimal, draftToRow } from "../shared/input.ts";
 test("calendar dates are real, timezone-free, and ISO is paste-only", () => {
   assert.equal(parseDate("29/02/2024", false), "2024-02-29");
   assert.equal(parseDate("2024-03-31", true), "2024-03-31");
@@ -37,4 +37,11 @@ test("decimal normalization preserves precision and rejects grouping or nondecim
     "--1",
   ])
     assert.throws(() => parseDecimal(input), input);
+});
+
+
+test("transaction drafts retain a trimmed reference and represent blank as absent", () => {
+  const draft = { date: "01/01/2024", accountId: "a", instrumentId: "i", action: "buy", quantity: "1", quote: "2", fee: "0", actualTotal: "", transactionRef: " 000123 ", note: "" };
+  assert.equal((draftToRow("transactions", draft).row as any).transactionRef, "000123");
+  assert.equal((draftToRow("transactions", { ...draft, transactionRef: " " }).row as any).transactionRef, null);
 });

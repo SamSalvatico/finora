@@ -31,6 +31,7 @@ const blank = (context: Record<string, string> = {}) => ({
   quote: "",
   fee: "0",
   actualTotal: "",
+  transactionRef: "",
   note: "",
   balance: "",
   ...context,
@@ -92,6 +93,7 @@ export function Entry({
           "quote",
           "fee",
           "actualTotal",
+          "transactionRef",
           "note",
         ]
       : kind === "prices"
@@ -106,6 +108,7 @@ export function Entry({
     quote: "Quote",
     fee: "Fee",
     actualTotal: draft.action === "buy" ? "Total paid" : "Total received",
+    transactionRef: "Transaction reference",
     note: "Note",
     balance: "Balance",
   };
@@ -476,6 +479,7 @@ export function Entry({
                   <>
                     <th>Fee</th>
                     <th>Actual settlement</th>
+                    <th>Transaction reference</th>
                   </>
                 )}
                 <th>Actions</th>
@@ -509,6 +513,7 @@ export function Entry({
                     <>
                       <td>{row.fee}</td>
                       <td>{row.actualTotal ?? "Calculated"}</td>
+                      <td>{row.transactionRef ?? ""}</td>
                     </>
                   )}
                   <td>

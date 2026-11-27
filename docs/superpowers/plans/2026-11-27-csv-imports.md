@@ -38,8 +38,8 @@
 
 Use the existing worktree `/Users/samuelesalvatico/.paseo/worktrees/2x9zgocz/csv-imports`, branch `feat/csv-imports`, based on documentation commit `1a8d58d`. Do not create another worktree. Source matches local main; no product code has been changed. Node 26.13.0 and npm 11.20.0 are available; this worktree does not yet have `node_modules`.
 
-- [ ] Run `npm ci` in this worktree when execution begins.
-- [ ] Run `npm test`, `npm run typecheck`, and `npm run build` separately and record the baseline before edits. These checks have not been run for this plan.
+- [x] Run `npm ci` in this worktree when execution begins.
+- [x] Run `npm test`, `npm run typecheck`, and `npm run build` separately and record the baseline before edits. These checks have not been run for this plan.
 
 ## File responsibilities and shared interfaces
 
@@ -87,7 +87,7 @@ type ImportPreview = {
 
 **Interfaces:** Consumes existing `openDatabase`, `validateBatch`, `saveBatch`, `mutateRecord`, `draftToRow`, and `Entry`. Produces `TransactionInput.transactionRef?: string | null`, normalized to `null` when absent, plus an optional editable form field. SQL column is `transaction_ref`.
 
-- [ ] **Step 1: Write failing reference and migration tests.** Reuse the private API `setup()` helper:
+- [x] **Step 1: Write failing reference and migration tests.** Reuse the private API `setup()` helper:
 
 ```ts
 test("transaction references are optional and survive ordinary edits", async () => {
@@ -106,10 +106,10 @@ test("transaction references are optional and survive ordinary edits", async () 
 
 Also assert: blank/omitted references become null; `000123`, `123`, and differently cased references remain distinct; the same reference works in two accounts; changing account or reference into an occupied pair returns 409; a batch cannot insert an occupied pair twice even when financial duplicates are acknowledged. A version-1 database upgrades without changing transaction IDs, decimal strings, or within-day orders and gains null references. Fix the existing failed-migration test to use `Number(version) + 1` rather than hard-coded version 2, so it still exercises rollback after each new migration. Add input/editor checks that editing preserves the reference and a new row clears it.
 
-- [ ] **Step 2: Run the new tests and confirm failure.** Run `node --test tests/api.test.ts tests/persistence.test.ts tests/input.test.ts` and `npx playwright test tests/browser/entry.spec.ts`; expect unsupported reference/schema/field assertions to fail before implementation.
-- [ ] **Step 3: Implement the reference path.** Register migration 002; add nullable `transaction_ref`, a unique `(account_id, transaction_ref)` index for non-null values, and `CHECK(transaction_ref IS NULL OR length(transaction_ref) > 0)`. Add the column mapping, API schema allowing string/null (max 1000 characters), and trim-to-null normalization. Enforce uniqueness in write validation (`validateBatch` and `mutateRecord`), with the database index as the final constraint; pure row normalization must remain usable for import identity comparison before deciding skip/conflict. Preserve references on patches that omit them. Add `transactionRef` to `draftToRow`, form fields/labels, and the saved transaction display, placing it before Note in the form and clearing it for the next new row.
-- [ ] **Step 4: Verify.** Repeat the Node and browser commands above, then `npm run typecheck`; expect all targeted tests and existing cases in those files to pass.
-- [ ] **Step 5: Commit.** Stage only the Task 1 files and commit `feat: persist and edit optional transaction references`.
+- [x] **Step 2: Run the new tests and confirm failure.** Run `node --test tests/api.test.ts tests/persistence.test.ts tests/input.test.ts` and `npx playwright test tests/browser/entry.spec.ts`; expect unsupported reference/schema/field assertions to fail before implementation.
+- [x] **Step 3: Implement the reference path.** Register migration 002; add nullable `transaction_ref`, a unique `(account_id, transaction_ref)` index for non-null values, and `CHECK(transaction_ref IS NULL OR length(transaction_ref) > 0)`. Add the column mapping, API schema allowing string/null (max 1000 characters), and trim-to-null normalization. Enforce uniqueness in write validation (`validateBatch` and `mutateRecord`), with the database index as the final constraint; pure row normalization must remain usable for import identity comparison before deciding skip/conflict. Preserve references on patches that omit them. Add `transactionRef` to `draftToRow`, form fields/labels, and the saved transaction display, placing it before Note in the form and clearing it for the next new row.
+- [x] **Step 4: Verify.** Repeat the Node and browser commands above, then `npm run typecheck`; expect all targeted tests and existing cases in those files to pass.
+- [x] **Step 5: Commit.** Stage only the Task 1 files and commit `feat: persist and edit optional transaction references`.
 
 ### Task 2: Define the five formats and parse strict CSV
 

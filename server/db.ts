@@ -11,6 +11,7 @@ const initial: Migration[] = [
       "utf8",
     ),
   },
+  { version: 2, sql: readFileSync(new URL("./migrations/002-transaction-references.sql", import.meta.url), "utf8") },
 ];
 export function migrate(db: Database.Database, migrations = initial) {
   for (const migration of migrations) {
