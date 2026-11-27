@@ -11,6 +11,7 @@ export type Account = {
   kind: "bank" | "broker";
   trackingStart: ISODate | null;
   trackingEnd: ISODate | null;
+  holdsCash: boolean;
 };
 export type Instrument = {
   id: string;

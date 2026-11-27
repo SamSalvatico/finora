@@ -25,8 +25,7 @@ export function Reports({
 }) {
   const now = new Date(),
     current = `${String(now.getDate()).padStart(2, "0")}/${String(now.getMonth() + 1).padStart(2, "0")}/${now.getFullYear()}`;
-  const [date, setDate] = useState(current),
-    [from, setFrom] = useState(
+  const [from, setFrom] = useState(
       `01/${String(now.getMonth() + 1).padStart(2, "0")}/${now.getFullYear()}`,
     ),
     [to, setTo] = useState(current),
@@ -39,7 +38,7 @@ export function Reports({
     [error, setError] = useState(""),
     [loading, setLoading] = useState(false);
   const serial = useRef(0);
-  async function load() {
+  async function load(allHistory = false) {
     const sequence = ++serial.current;
     setLoading(true);
     setError("");
@@ -47,11 +46,28 @@ export function Reports({
       const filter = new URLSearchParams({ includeCash: String(cash) });
       if (account) filter.set("accountIds", account);
       if (asset) filter.set("assetTypes", asset);
+      let start: string, end: string;
+      if (allHistory) {
+        const history = await request<{ from: string | null; to: string | null }>(
+          "/api/reports/history?" + filter,
+        );
+        if (sequence !== serial.current) return;
+        if (!history.from || !history.to)
+          throw new Error("No recorded history matches these filters.");
+        start = history.from;
+        const today = parseDate(current);
+        end = history.to > today ? history.to : today;
+        setFrom(displayDate(start));
+        setTo(displayDate(end));
+      } else {
+        start = parseDate(from);
+        end = parseDate(to);
+      }
       const range = new URLSearchParams(filter);
-      range.set("from", parseDate(from));
-      range.set("to", parseDate(to));
+      range.set("from", start);
+      range.set("to", end);
       const held = new URLSearchParams(filter);
-      held.set("date", parseDate(date));
+      held.set("date", end);
       const [r, s, c] = await Promise.all([
         request<HoldingsReport>("/api/reports/holdings?" + held),
         request<WealthPoint[]>("/api/reports/wealth?" + range),
@@ -82,8 +98,8 @@ export function Reports({
     <section>
       <h1>Reports</h1>
       <p>
-        Holdings and recorded financial assets at the dates you choose. Prices
-        and cash carry forward with their source dates.
+        Holdings are valued at the To date. The chart shows recorded financial
+        assets across the selected range.
       </p>
       <form
         className="report-filters"
@@ -92,14 +108,6 @@ export function Reports({
           void load();
         }}
       >
-        <label>
-          Holdings date
-          <input
-            value={date}
-            placeholder="DD/MM/YYYY"
-            onChange={(e) => setDate(e.target.value)}
-          />
-        </label>
         <label>
           From date
           <input value={from} onChange={(e) => setFrom(e.target.value)} />
@@ -138,6 +146,9 @@ export function Reports({
           />
           Include cash
         </label>
+        <button type="button" disabled={loading} onClick={() => void load(true)}>
+          All recorded history
+        </button>
         <button className="primary" disabled={loading}>
           Update reports
         </button>
@@ -277,6 +288,7 @@ export function Reports({
             End-of-day step values. Gaps mean an included value is unknown; old
             observations remain visible below.
           </p>
+          <p>Balances carry forward from the latest recorded snapshot.</p>
           <div
             className="chart"
             role="img"

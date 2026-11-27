@@ -9,6 +9,7 @@ const accounts = [
     kind: "broker" as const,
     trackingStart: null,
     trackingEnd: null,
+    holdsCash: true,
   },
 ];
 const instruments = [

@@ -40,6 +40,7 @@ const columns: Record<Collection, Record<string, string>> = {
     kind: "kind",
     trackingStart: "tracking_start",
     trackingEnd: "tracking_end",
+    holdsCash: "holds_cash",
   },
   instruments: {
     id: "id",
@@ -78,16 +79,23 @@ export function listRecords<K extends Collection>(
       : kind === "prices" || kind === "cash"
         ? "date"
         : "name,id";
-  return db
+  const rows = db
     .prepare(`SELECT ${selection} FROM ${tables[kind]} ORDER BY ${order}`)
     .all() as RecordMap[K][];
+  if (kind === "accounts")
+    for (const row of rows)
+      (row as Account).holdsCash = Boolean((row as Account).holdsCash);
+  return rows;
 }
 function insert(db: Database.Database, kind: Collection, row: object) {
   const pairs = Object.entries(columns[kind]).filter(([key]) => key in row);
   db.prepare(
     `INSERT INTO ${tables[kind]} (${pairs.map(([, v]) => v).join(",")}) VALUES (${pairs.map(() => "?").join(",")})`,
   ).run(
-    ...pairs.map(([k]) => (row as Record<string, string | number | null>)[k]),
+    ...pairs.map(([k]) => {
+      const value = (row as Record<string, unknown>)[k];
+      return typeof value === "boolean" ? Number(value) : value;
+    }),
   );
 }
 function failure(field: string, message: string, status = 422): never {
@@ -426,7 +434,13 @@ export function mutateRecord(
         const pairs = Object.entries(columns[kind]);
         db.prepare(
           `UPDATE ${tables[kind]} SET ${pairs.map(([, column]) => column + "=?").join(",")} WHERE ${where}`,
-        ).run(...pairs.map(([k]) => (next as any)[k] ?? null), ...key);
+        ).run(
+          ...pairs.map(([k]) => {
+            const value = (next as any)[k] ?? null;
+            return typeof value === "boolean" ? Number(value) : value;
+          }),
+          ...key,
+        );
       } else
         db.prepare(`DELETE FROM ${tables[kind]} WHERE ${where}`).run(...key);
       return next as RecordMap[Collection] | null;
@@ -442,6 +456,9 @@ export function normalizeMetadata(
   row.name = row.name.trim();
   if (!row.name) failure("name", "Enter a name");
   if (kind === "accounts") {
+    if (row.holdsCash === undefined) row.holdsCash = true;
+    if (typeof row.holdsCash !== "boolean")
+      failure("holdsCash", "Choose whether this account holds cash");
     row.institution = row.institution.trim();
     if (!row.institution) failure("institution", "Enter an institution");
     row.trackingStart = row.trackingStart

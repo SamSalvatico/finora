@@ -266,3 +266,47 @@ test("daily timeline reads source collections once and preserves boundary-day va
     db.close();
   }
 });
+
+
+test("history range respects account, asset and cash filters and includes relevant observations", async t => {
+  const db = openDatabase(":memory:"), app = buildApp({ db });
+  t.after(async () => { await app.close(); db.close(); });
+  db.exec(`INSERT INTO accounts(id,name,institution,kind) VALUES('a','A','Bank','broker'),('b','B','Bank','broker');
+    INSERT INTO instruments(id,name,asset_type,quotation) VALUES('i','ETF','etf','per-unit'),('j','Bond','bond','per-unit'),('unused','Unused ETF','etf','per-unit');
+    INSERT INTO transactions(id,account_id,instrument_id,date,within_day_order,action,quantity,quote,fee) VALUES('buy','a','i','2026-08-04',1,'buy','1','1','0'),('bond','b','j','2020-01-01',1,'buy','1','1','0');
+    INSERT INTO prices VALUES('i','2026-07-01','2'),('i','2027-01-01','3'),('unused','2000-01-01','1');
+    INSERT INTO cash_snapshots VALUES('a','2026-05-28','10'),('b','2010-01-01','1');`);
+  const get = async (query: string) => {
+    const response = await app.inject("/api/reports/history?" + query);
+    assert.equal(response.statusCode, 200); return response.json();
+  };
+  assert.deepEqual(await get("accountIds=a"), { from: "2026-05-28", to: "2027-01-01" });
+  assert.deepEqual(await get("accountIds=a&includeCash=false"), { from: "2026-07-01", to: "2027-01-01" });
+  assert.deepEqual(await get("accountIds=a&assetTypes=bond&includeCash=false"), { from: null, to: null });
+  assert.deepEqual(await get("accountIds=a&assetTypes=bond"), { from: "2026-05-28", to: "2026-05-28" });
+  assert.deepEqual(await get("accountIds=missing"), { from: null, to: null });
+});
+
+test("cash-less accounts keep investments in complete reports without hiding genuine missing cash", async t => {
+  const db = setup(), app = buildApp({ db });
+  t.after(async () => { await app.close(); db.close(); });
+  saveBatch(db, { kind: "prices", rows: [{ instrumentId: "i", date: "2024-03-01", quote: "8" }] });
+  assert.equal(holdingsAt(db, "2024-03-01", all).complete, false);
+  const update = await app.inject({ method: "PATCH", url: "/api/accounts/a", headers: { host: "localhost" }, payload: { holdsCash: false } });
+  assert.equal(update.statusCode, 200);
+  assert.equal(update.json().holdsCash, false);
+  assert.equal((await app.inject("/api/accounts")).json()[0].holdsCash, false);
+  const report = holdingsAt(db, "2024-03-01", all);
+  assert.equal(report.complete, true); assert.equal(report.total, "120");
+  assert.deepEqual(report.cash, []); assert.deepEqual(report.missing, []);
+  assert.equal(wealthSeries(db, "2024-03-01", "2024-03-02", all)[1].total, "120");
+  saveBatch(db, { kind: "cash", rows: [{ accountId: "a", date: "2000-01-01", balance: "99" }] });
+  assert.equal(holdingsAt(db, "2024-03-01", all).total, "120");
+  assert.equal((await app.inject("/api/reports/history")).json().from, "2024-01-01");
+  const other = createMetadata(db, "accounts", { name: "Missing cash", institution: "Bank", kind: "bank" });
+  assert.equal(other.holdsCash, true);
+  assert.ok(holdingsAt(db, "2024-03-01", all).missing.includes("Missing cash snapshot: Missing cash"));
+  assert.equal(holdingsAt(db, "2024-03-01", { ...all, accountIds: ["a"] }).complete, true);
+  await app.inject({ method: "PATCH", url: "/api/accounts/a", headers: { host: "localhost" }, payload: { holdsCash: true } });
+  assert.equal(holdingsAt(db, "2024-03-01", { ...all, accountIds: ["a"] }).total, "219");
+});

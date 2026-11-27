@@ -19,6 +19,7 @@ export function Metadata({
     kind: "broker",
     trackingStart: "",
     trackingEnd: "",
+    holdsCash: true,
   };
   const instrumentBlank = {
     name: "",
@@ -149,6 +150,20 @@ export function Metadata({
                 <option value="bank">Bank</option>
               </select>
             </label>
+            <label className="checkbox">
+              <input
+                type="checkbox"
+                checked={account.holdsCash}
+                onChange={(e) =>
+                  setAccount({ ...account, holdsCash: e.target.checked })
+                }
+              />
+              This account holds cash
+            </label>
+            <p className="field-help">
+              Turn off for accounts funded directly from another account. Reports
+              exclude their cash balance; recorded snapshots are kept.
+            </p>
             <label>
               Tracking start
               <input
@@ -277,6 +292,7 @@ export function Metadata({
                 <th>Name</th>
                 <th>Institution</th>
                 <th>Kind</th>
+                <th>Holds cash</th>
                 <th>Tracking dates</th>
                 <th>Actions</th>
               </tr>
@@ -290,6 +306,7 @@ export function Metadata({
                   </td>
                   <td>{a.institution}</td>
                   <td>{a.kind}</td>
+                  <td>{a.holdsCash ? "Yes" : "No"}</td>
                   <td>
                     {a.trackingStart
                       ? displayDate(a.trackingStart)

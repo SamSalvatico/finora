@@ -139,3 +139,18 @@ test("version one transactions upgrade without changing their data", () => {
     assert.deepEqual(db.prepare("SELECT id, quantity, quote, within_day_order, transaction_ref FROM transactions").get(), { id: "t", quantity: "10.00", quote: "5.7000", within_day_order: 7, transaction_ref: null });
   } finally { db.close(); }
 });
+
+test("existing accounts upgrade to holding cash by default and retain an explicit opt out", () => {
+  const db = new Database(":memory:");
+  try {
+    db.exec(readFileSync(new URL("../server/migrations/001-initial.sql", import.meta.url), "utf8"));
+    db.pragma("user_version = 1");
+    db.exec("INSERT INTO accounts(id,name,institution,kind) VALUES('a','Old account','Bank','broker')");
+    migrate(db);
+    assert.equal((db.prepare("SELECT holds_cash FROM accounts").get() as any).holds_cash, 1);
+    db.exec("UPDATE accounts SET holds_cash=0");
+    migrate(db);
+    assert.equal((db.prepare("SELECT holds_cash FROM accounts").get() as any).holds_cash, 0);
+    assert.throws(() => db.exec("UPDATE accounts SET holds_cash=2"));
+  } finally { db.close(); }
+});

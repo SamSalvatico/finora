@@ -1,0 +1,1 @@
+ALTER TABLE accounts ADD COLUMN holds_cash INTEGER NOT NULL DEFAULT 1 CHECK(holds_cash IN (0,1));

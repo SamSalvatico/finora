@@ -27,8 +27,7 @@ function range(from: string, to: string) {
   if (from > to)
     throw new DomainError("The end date must be on or after the start date");
 }
-// A request owns its timeline; source records are read once and never cached across requests.
-function timeline(db: Database.Database, filter: ReportFilter) {
+function reportSources(db: Database.Database, filter: ReportFilter) {
   const accounts = listRecords(db, "accounts").filter(
     (a) => !filter.accountIds?.length || filter.accountIds.includes(a.id),
   );
@@ -44,9 +43,28 @@ function timeline(db: Database.Database, filter: ReportFilter) {
   const prices = listRecords(db, "prices").filter((p) =>
     instrumentById.has(p.instrumentId),
   );
+  const cashAccountIds = new Set(accounts.filter((a) => a.holdsCash).map((a) => a.id));
   const snapshots = listRecords(db, "cash").filter((p) =>
-    accountIds.has(p.accountId),
+    cashAccountIds.has(p.accountId),
   );
+  return { accounts, instruments, instrumentById, transactions, prices, snapshots };
+}
+
+export function historyRange(db: Database.Database, filter: ReportFilter) {
+  const { transactions, prices, snapshots } = reportSources(db, filter);
+  const usedInstruments = new Set(transactions.map((t) => t.instrumentId));
+  const dates = [
+    ...transactions,
+    ...prices.filter((p) => usedInstruments.has(p.instrumentId)),
+    ...(filter.includeCash ? snapshots : []),
+  ].map((row) => row.date).sort();
+  return { from: dates[0] ?? null, to: dates.at(-1) ?? null };
+}
+
+// A request owns its timeline; source records are read once and never cached across requests.
+function timeline(db: Database.Database, filter: ReportFilter) {
+  const { accounts, instruments, instrumentById, transactions, prices, snapshots } =
+    reportSources(db, filter);
   const states = new Map<string, HoldingState>();
   const observedPrices = new Map<string, (typeof prices)[number]>();
   const observedCash = new Map<string, (typeof snapshots)[number]>();
@@ -134,7 +152,7 @@ function timeline(db: Database.Database, filter: ReportFilter) {
             date: price?.date ?? null,
           });
       }
-      if (filter.includeCash) {
+      if (filter.includeCash && account.holdsCash) {
         const snapshot = observedCash.get(account.id);
         cash.push({
           accountId: account.id,

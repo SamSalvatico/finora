@@ -18,7 +18,7 @@ import {
 import type { Collection } from "./records.ts";
 import { previewImport, commitImport } from "./imports.ts";
 import type { ImportReviewRequest, ImportCommitRequest } from "../shared/imports.ts";
-import { holdingsAt, wealthSeries, comparePeriod } from "./reports.ts";
+import { holdingsAt, wealthSeries, comparePeriod, historyRange } from "./reports.ts";
 const text = { type: "string", minLength: 1, maxLength: 1000 };
 const decimal = {
   type: "string",
@@ -34,6 +34,7 @@ const fields = {
     kind: { enum: ["bank", "broker"], type: "string" },
     trackingStart: nullableDay,
     trackingEnd: nullableDay,
+    holdsCash: { type: "boolean" },
   },
   instruments: {
     name: text,
@@ -107,7 +108,7 @@ export function registerRoutes(app: FastifyInstance, db: Database.Database) {
   app.post("/api/imports/preview", { schema: { body: importSchema(false) } }, async request => previewImport(db, request.body as ImportReviewRequest));
   app.post("/api/imports", { schema: { body: importSchema(true) } }, async (request, reply) => reply.code(201).send(commitImport(db, request.body as ImportCommitRequest)));
 
-  for (const kind of ["holdings", "wealth", "comparison"] as const)
+  for (const kind of ["holdings", "wealth", "comparison", "history"] as const)
     app.get("/api/reports/" + kind, async (request) => {
       const params = new URLSearchParams(request.url.split("?")[1] || "");
       const array = (key: string) =>
@@ -132,6 +133,7 @@ export function registerRoutes(app: FastifyInstance, db: Database.Database) {
         assetTypes: assetTypes as AssetType[],
         includeCash: params.get("includeCash") !== "false",
       };
+      if (kind === "history") return historyRange(db, filter);
       return kind === "holdings"
         ? holdingsAt(db, params.get("date") || "", filter)
         : kind === "wealth"
