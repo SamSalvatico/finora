@@ -4,6 +4,7 @@ import type { Account, Instrument, EntryKind } from "../shared/contracts.ts";
 import { request } from "./api.ts";
 import { Entry, type EntryState } from "./Entry.tsx";
 import { Metadata } from "./Metadata.tsx";
+import { Planning } from "./Planning.tsx";
 const Reports = lazy(() =>
   import("./Reports.tsx").then((module) => ({ default: module.Reports })),
 );
@@ -13,7 +14,7 @@ import { Eodhd } from "./Eodhd.tsx";
 import { TableStateProvider } from "./TableControls.tsx";
 import "./styles.css";
 export function App() {
-  const [view, setView] = useState<EntryKind | "income" | "reports" | "metadata" | "import" | "eodhd">(
+  const [view, setView] = useState<EntryKind | "income" | "reports" | "metadata" | "import" | "eodhd" | "planning">(
       "transactions",
     ),
     [revision, setRevision] = useState(0),
@@ -72,6 +73,7 @@ export function App() {
                 ["eodhd", "Automatic pricing"],
                 ["cash", "Cash snapshots"],
                 ["reports", "Reports"],
+                ["planning", "Planning"],
                 ["metadata", "Accounts & instruments"],
                 ["import", "Import"],
               ] as const
@@ -139,6 +141,8 @@ export function App() {
               <Suspense fallback={<p role="status" className="loading">Loading reports…</p>}>
                 <Reports accounts={accounts} revision={revision} />
               </Suspense>
+            ) : view === "planning" ? (
+              <Planning accounts={accounts} revision={revision} loaded={metadataLoaded} onPendingChange={setPending} />
             ) : (
               <Entry
                 key={view}

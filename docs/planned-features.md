@@ -11,7 +11,7 @@ The list order does not set implementation priority.
 | F01 | [Realized profit/loss](#f01-realized-profit-and-loss) | Implemented — verification recorded |
 | F02 | [Optional broker cash adjustment](#f02-optional-broker-cash-adjustment) | Implemented — verification recorded |
 | F03 | [Investment return measurement](#f03-investment-return-measurement) | Implemented — verification recorded |
-| F04 | [Allocation targets and contribution planner](#f04-allocation-targets-and-contribution-planner) | Discovery complete — ready for planning |
+| F04 | [Allocation targets and contribution planner](#f04-allocation-targets-and-contribution-planner) | Implemented — verification recorded |
 | F05 | [Bond maturity and coupon calendar](#f05-bond-maturity-and-coupon-calendar) | Discovery complete — ready for planning |
 | F06 | [Monthly review workspace](#f06-monthly-review-workspace) | Discovery complete — ready for planning |
 | F07 | [Backup and restore](#f07-backup-and-restore) | Discovery complete — ready for planning |
@@ -126,7 +126,7 @@ Agreed across four discovery rounds:
 - Persist only targets and account selection. Simulation amounts and dates remain temporary and create no financial records.
 - Recalculate after source or saved-target changes without changing target percentages. New accounts require explicit selection.
 
-All interview questions and the final shared-understanding review are complete. F04 is ready for implementation planning.
+Implemented and verified with F01–F03. See [F04 implementation evidence](implementation/f04.md).
 
 ## F05 Bond maturity and coupon calendar
 

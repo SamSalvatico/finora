@@ -95,6 +95,14 @@ Missing required boundary prices make full return and gain unavailable. Zero hol
 
 Return results depend on recorded trades, income, and prices. Unsupported transfers and missing income can make history incomplete. Recorded income of zero does not establish that no income was earned. The app does not infer or split embedded settlement components. Time-weighted return and new transfer or opening-position entry types remain outside this version. See [F03 implementation](docs/implementation/f03.md) for calculation limits.
 
+## Plan a contribution
+
+Open **Planning**. Select the accounts to include and save target percentages for the seven exposure categories. Targets must total exactly 100%, with up to two decimal places. New accounts stay excluded until you select and save them. Fields and navigation pause while targets are saving.
+
+Enter a valuation date up to today and the net EUR contribution after reserving fees, then select **Update plan**. The planner compares invested holdings with your targets and proposes purchase budgets by category. It excludes cash balances and counts the contribution once. Missing prices block budgets; older prices retain source dates and age warnings. A zero contribution compares the current allocation without purchases.
+
+Targets and account selection persist. Simulation dates and amounts remain temporary. Simulations create no trades, income, or cash changes. Choose instruments and quantities separately, then enter actual trades in Transactions. See [F04 implementation evidence](docs/implementation/f04.md).
+
 ## Verify
 
 ```sh
@@ -109,7 +117,7 @@ Node tests cover decimal financial histories, input normalization, migrations/re
 
 Verified on macOS arm64 with Node 26.13.0 and npm 11.20.0: clean locked install, native SQLite loading/reopening, type checking, production build, 28 Node/API checks and 17 Chromium workflows. Production HTTP was additionally checked across server and browser restarts, including historical rollback, independent cash, corrected totals, local-origin write protection and desktop/mobile rendering.
 
-Allocation targets, bond payment schedules, monthly reviews, and backup/restore remain pending. FX, tax calculations, PDF reports, and time-weighted return remain deferred. The server computes reports from source records on request; no background jobs or persistent derived-data caches are required. A report request loads source records once and advances holdings and observations in date order.
+Bond payment schedules, monthly reviews, and backup/restore remain pending. FX, tax calculations, PDF reports, and time-weighted return remain deferred. The server computes reports from source records on request; no background jobs or persistent derived-data caches are required. A report request loads source records once and advances holdings and observations in date order.
 
 The final independent review identified delayed-save draft/duplicate risks, stale pasted-source review, and repeated work in long-range reports. All four findings were fixed with regression checks. The report fixture with eight holdings, 20,000 observations and 366 output dates completed in approximately 21 ms on the verified local runtime.
 
