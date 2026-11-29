@@ -1,3 +1,4 @@
+import { Review } from './Review.tsx';
 import { Calendar } from "./Calendar.tsx";
 import { Income } from "./Income.tsx";
 import { useEffect, useState, useRef, lazy, Suspense } from "react";
@@ -15,7 +16,7 @@ import { Eodhd } from "./Eodhd.tsx";
 import { TableStateProvider } from "./TableControls.tsx";
 import "./styles.css";
 export function App() {
-  const [view, setView] = useState<EntryKind | "calendar" | "income" | "reports" | "metadata" | "import" | "eodhd" | "planning">(
+  const [view, setView] = useState<EntryKind | "review" | "calendar" | "income" | "reports" | "metadata" | "import" | "eodhd" | "planning">(
       "transactions",
     ),
     [revision, setRevision] = useState(0),
@@ -76,6 +77,7 @@ export function App() {
                 ["cash", "Cash snapshots"],
                 ["reports", "Reports"],
                 ["planning", "Planning"],
+                ["review", "Review"],
                 ["metadata", "Accounts & instruments"],
                 ["import", "Import"],
               ] as const
@@ -140,7 +142,8 @@ export function App() {
               requestAnimationFrame(() => document.getElementById("instrument-settings")?.focus());
             }} /></div>
             <div hidden={view !== "calendar"}><Calendar active={view === "calendar"} accounts={accounts} instruments={instruments} revision={revision} onSaved={changed} onPendingChange={setPending}/></div>
-            {view === "calendar" ? null : view === "income" ? <Income accounts={accounts} instruments={instruments} revision={revision} onSaved={changed} onPendingChange={setPending}/> : view === "metadata" || view === "import" || view === "eodhd" ? null : view === "reports" ? (
+            <div hidden={view !== "review"}><Review active={view === "review"} instruments={instruments} revision={revision} onSaved={changed} onPendingChange={setPending} onCorrect={setView}/></div>
+            {view === "review" || view === "calendar" ? null : view === "income" ? <Income accounts={accounts} instruments={instruments} revision={revision} onSaved={changed} onPendingChange={setPending}/> : view === "metadata" || view === "import" || view === "eodhd" ? null : view === "reports" ? (
               <Suspense fallback={<p role="status" className="loading">Loading reports…</p>}>
                 <Reports accounts={accounts} revision={revision} />
               </Suspense>

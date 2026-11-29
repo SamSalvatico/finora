@@ -54,6 +54,16 @@ Use **Review receipt** to select Unconfirmed, Partly received, Received, or Not 
 
 Scheduled gross coupons and principal totals stay separate from actual net receipts. Receipt-status and search filters change visible agenda rows only. Relevant corrections require review. Deleting schedules preserves actual financial records. Schedule CSV import is deferred; income CSV import remains available.
 
+## Monthly review
+
+Open **Review** to inspect one calendar month. The workspace defaults to the previous complete month. Save statement evidence with its balance date, reference, optional issue date, notes, cash, and positions. Incomplete and unidentified positions remain visible. Confirm complete position entry before omissions mean zero, and confirm statement income entry explicitly.
+
+Compare quantities at recorded decimal precision and cash in EUR cents. The workspace shows source dates, missing or outdated prices, cash baselines, monthly income, scheduled bond payments, and older unresolved payments. A separate confirmed action creates or corrects a statement cash snapshot and retains the earlier comparison. Saving evidence alone changes no financial records.
+
+Complete each applicable check, resolving issues or accepting exceptions with reasons. Complete accounts separately, or mark them Not applicable with reasons. Complete the month only after it ends. **Completed with exceptions** stays distinct from **Completed**. Completion records inspection; it does not certify financial accuracy or confirm bond receipts.
+
+Saved progress survives restarts. Completion versions retain checked values, names, dates, source references, and decisions after corrections or source deletion. Relevant changes mark affected checks, accounts, and months **Needs review**. Reconfirm and complete again; earlier versions remain available. Unrelated later activity leaves earlier reviews unchanged. See [F06 implementation](docs/implementation/f06.md).
+
 ## Filter and sort tables
 
 Saved records and report tables share a search field and a **Filters** disclosure. Search names or identifiers. Select several values within a filter to match any of them; different filters combine with AND. Date and number ranges include both bounds. Optional values have **Missing** and **Present** filters. Invalid input keeps that field's last valid criterion and shows an explanation.
@@ -127,7 +137,7 @@ Node tests cover decimal financial histories, input normalization, migrations/re
 
 Verified on macOS arm64 with Node 26.13.0 and npm 11.20.0: clean locked install, native SQLite loading/reopening, type checking, production build, 28 Node/API checks and 17 Chromium workflows. Production HTTP was additionally checked across server and browser restarts, including historical rollback, independent cash, corrected totals, local-origin write protection and desktop/mobile rendering.
 
-Bond payment schedules, monthly reviews, and backup/restore remain pending. FX, tax calculations, PDF reports, and time-weighted return remain deferred. The server computes reports from source records on request; no background jobs or persistent derived-data caches are required. A report request loads source records once and advances holdings and observations in date order.
+Backup/restore remains pending. FX, tax calculations, PDF reports, and time-weighted return remain deferred. The server computes reports from source records on request; no background jobs or persistent derived-data caches are required. A report request loads source records once and advances holdings and observations in date order.
 
 The final independent review identified delayed-save draft/duplicate risks, stale pasted-source review, and repeated work in long-range reports. All four findings were fixed with regression checks. The report fixture with eight holdings, 20,000 observations and 366 output dates completed in approximately 21 ms on the verified local runtime.
 

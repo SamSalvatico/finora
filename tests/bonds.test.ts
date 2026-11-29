@@ -123,7 +123,7 @@ test('version7 upgrades through ordered F02-F05 migrations and retains schedules
  db.exec("PRAGMA user_version=7; INSERT INTO accounts(id,name,institution,kind) VALUES('a','Legacy Broker','Bank','broker'); INSERT INTO instruments(id,name,asset_type,quotation) VALUES('i','Legacy Bond','bond','percentage'); INSERT INTO transactions(id,account_id,instrument_id,date,within_day_order,action,quantity,quote,fee,actual_total) VALUES('legacy','a','i','2026-01-01',1,'buy','10000','97','0','9700.000000000000000001'); INSERT INTO cash_snapshots VALUES('a','2025-12-31','20000');");db.close();
  db=openDatabase(path);
  try{
-  assert.equal(Number(db.pragma('user_version',{simple:true})),11);
+  assert.ok(Number(db.pragma('user_version',{simple:true}))>=11);
   for(const table of ['cash_adjustments','income','allocation_configuration','bond_payments','bond_receipts','bond_actual_links'])assert.ok(db.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name=?").get(table),table);
   assert.equal(listRecords(db,'transactions')[0].actualTotal,'9700.000000000000000001');assert.equal(listRecords(db,'cash')[0].balance,'20000');
   for(const table of ['cash_adjustments','income','bond_payments'])assert.equal((db.prepare('SELECT count(*) AS n FROM '+table).get() as {n:number}).n,0);
@@ -132,7 +132,7 @@ test('version7 upgrades through ordered F02-F05 migrations and retains schedules
   db.prepare('INSERT INTO income(id,date,account_id,instrument_id,payment_type,amount,note) VALUES(?,?,?,?,?,?,?)').run('coupon','2026-12-20','a','i','coupon','90','Actual receipt');
   saveBondReceipt(db,p.id,'a',{status:'received',quantityOverride:'8000',links:[{kind:'income',id:'coupon'}]},'2026-12-20');
   const filter={today:'2026-12-20',from:'2026-12-01',to:'2026-12-31'},before=bondCalendar(db,filter);assert.equal(before.rows[0].gross,'90');assert.equal(before.rows[0].needsReview,false);
-  db.close();db=openDatabase(path);assert.equal(Number(db.pragma('user_version',{simple:true})),11);assert.deepEqual(bondCalendar(db,filter),before);assert.deepEqual(db.prepare('SELECT account_ids,targets FROM allocation_configuration').get(),{account_ids:'["a"]',targets:'{"government-bonds":"100"}'});assert.deepEqual(db.pragma('foreign_key_check'),[]);
+  db.close();db=openDatabase(path);assert.ok(Number(db.pragma('user_version',{simple:true}))>=11);assert.deepEqual(bondCalendar(db,filter),before);assert.deepEqual(db.prepare('SELECT account_ids,targets FROM allocation_configuration').get(),{account_ids:'["a"]',targets:'{"government-bonds":"100"}'});assert.deepEqual(db.pragma('foreign_key_check'),[]);
  }finally{db.close();}
 });
 test('receipt saves use Calendar day and retain its confirmed quantity horizon across corrections',async t=>{

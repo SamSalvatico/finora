@@ -1,0 +1,33 @@
+.monthly-review .review-toolbar, .monthly-review .review-month-status, .monthly-review .review-month-actions, .monthly-review .review-account-actions { display:flex; flex-wrap:wrap; align-items:center; gap:var(--space-4); margin-block:var(--space-4); }
+.monthly-review .review-toolbar { align-items:end; }
+.monthly-review .review-month-status { padding-block:var(--space-4); border-block:1px solid var(--border); font-size:var(--text-small); }
+.monthly-review .review-account-picker { max-width:32rem; margin-block:var(--space-5); }
+.monthly-review .review-account { border-top:1px solid var(--border); padding-top:var(--space-3); }
+.monthly-review .review-account .record-heading h2, .monthly-review .review-account .record-heading h3 { margin-block:var(--space-3); }
+.monthly-review .review-evidence-fields { display:flex; flex-wrap:wrap; gap:var(--space-4); }
+.monthly-review .review-evidence-fields > label { flex:1 1 12rem; max-width:28rem; }
+.monthly-review .review-position { display:flex; flex-wrap:wrap; align-items:end; gap:var(--space-3); padding-bottom:var(--space-4); }
+.monthly-review .review-position > label { flex:1 1 12rem; }
+.monthly-review .checkbox { margin-block:var(--space-4); }
+.monthly-review .review-check { padding:var(--space-4); border:1px solid var(--border); margin-block:var(--space-5); }
+.monthly-review .review-check legend { font-size:var(--text-body); font-weight:var(--weight-heading); padding-inline:var(--space-2); }
+.monthly-review .review-check-inputs { display:flex; flex-wrap:wrap; align-items:end; gap:var(--space-4); }
+.monthly-review .review-check-inputs > label { flex:1 1 16rem; max-width:32rem; }
+.monthly-review .review-check ul { padding-left:var(--space-5); }
+.monthly-review .review-warning { color:var(--warning); font-weight:var(--weight-label); }
+.monthly-review .review-month-actions { border-top:1px solid var(--border); padding-top:var(--space-5); margin-top:var(--space-6); }
+.monthly-review .review-summary, .monthly-review .review-earlier, .monthly-review .review-not-applicable { margin-block:var(--space-4); }
+.monthly-review .review-not-applicable label { max-width:32rem; margin-block:var(--space-4); }
+.monthly-review .review-version { border:1px solid var(--border); padding:var(--space-4); margin-block:var(--space-4); background:var(--surface); }
+.monthly-review .review-version pre { white-space:pre-wrap; overflow-wrap:anywhere; font-size:var(--text-caption); }
+.monthly-review h4 { margin-block:var(--space-5) var(--space-3); font-weight:var(--weight-heading); }
+.monthly-review .review-support { margin-top:var(--space-6); }
+.monthly-review td { overflow-wrap:anywhere; }
+.monthly-review .numeric { font-variant-numeric:tabular-nums; white-space:nowrap; }
+@media (max-width:850px) {
+ .monthly-review .review-position > label, .monthly-review .review-check-inputs > label, .monthly-review .review-evidence-fields > label { flex-basis:100%; max-width:none; }
+ .monthly-review .record-heading { flex-wrap:wrap; }
+ .monthly-review button { white-space:normal; }
+}
+.monthly-review table[aria-label="Cash comparison"] { min-width:32rem; }
+.monthly-review table[aria-label="Quantity comparisons"], .monthly-review table[aria-label="Month-end prices"] { min-width:36rem; }

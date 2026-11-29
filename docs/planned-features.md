@@ -13,7 +13,7 @@ The list order does not set implementation priority.
 | F03 | [Investment return measurement](#f03-investment-return-measurement) | Implemented — verification recorded |
 | F04 | [Allocation targets and contribution planner](#f04-allocation-targets-and-contribution-planner) | Implemented — verification recorded |
 | F05 | [Bond maturity and coupon calendar](#f05-bond-maturity-and-coupon-calendar) | Implemented — verification recorded |
-| F06 | [Monthly review workspace](#f06-monthly-review-workspace) | Discovery complete — ready for planning |
+| F06 | [Monthly review workspace](#f06-monthly-review-workspace) | Implemented — verification recorded |
 | F07 | [Backup and restore](#f07-backup-and-restore) | Discovery complete — ready for planning |
 
 ## F01 Realized profit and loss
@@ -187,7 +187,7 @@ Agreed across four discovery rounds:
 
 The completion-evidence boundary is recorded in [ADR 0009](adr/0009-preserve-monthly-review-completion-evidence.md).
 
-All interview questions and the final shared-understanding review are complete. F06 is ready for implementation planning.
+Implemented in the Review workspace. See [F06 implementation evidence](implementation/f06.md). The approved discovery and deferrals remain unchanged.
 
 ## F07 Backup and restore
 
