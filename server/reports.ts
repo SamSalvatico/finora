@@ -18,6 +18,7 @@ import {
   emptyHolding,
   type HoldingState,
 } from "./finance.ts";
+import { calculatedCash, listCashAdjustments } from "./cash.ts";
 function reportDate(value: string) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(value))
     throw new DomainError("Use an ISO report date");
@@ -49,23 +50,24 @@ function reportSources(db: Database.Database, filter: ReportFilter) {
   const snapshots = listRecords(db, "cash").filter((p) =>
     cashAccountIds.has(p.accountId),
   );
-  return { accounts, instruments, instrumentById, transactions, prices, snapshots };
+  const adjustments = listCashAdjustments(db).filter(a => cashAccountIds.has(a.accountId));
+  return { accounts, instruments, instrumentById, transactions, prices, snapshots, adjustments };
 }
 
 export function historyRange(db: Database.Database, filter: ReportFilter) {
-  const { transactions, prices, snapshots } = reportSources(db, filter);
+  const { transactions, prices, snapshots, adjustments } = reportSources(db, filter);
   const usedInstruments = new Set(transactions.map((t) => t.instrumentId));
   const dates = [
     ...transactions,
     ...prices.filter((p) => usedInstruments.has(p.instrumentId)),
-    ...(filter.includeCash ? snapshots : []),
+    ...(filter.includeCash ? [...snapshots, ...adjustments] : []),
   ].map((row) => row.date).sort();
   return { from: dates[0] ?? null, to: dates.at(-1) ?? null };
 }
 
 // A request owns its timeline; source records are read once and never cached across requests.
 function timeline(db: Database.Database, filter: ReportFilter) {
-  const { accounts, instruments, instrumentById, transactions, prices, snapshots } =
+  const { accounts, instruments, instrumentById, transactions, prices, snapshots, adjustments } =
     reportSources(db, filter);
   const states = new Map<string, HoldingState>();
   const observedPrices = new Map<string, (typeof prices)[number]>();
@@ -157,10 +159,11 @@ function timeline(db: Database.Database, filter: ReportFilter) {
       }
       if (filter.includeCash && account.holdsCash) {
         const snapshot = observedCash.get(account.id);
+        const balance = calculatedCash(snapshot, adjustments, date);
         cash.push({
           accountId: account.id,
           accountName: account.name,
-          value: snapshot?.balance ?? null,
+          ...balance,
           sourceDate: snapshot?.date ?? null,
         });
         sources.push({
@@ -170,7 +173,7 @@ function timeline(db: Database.Database, filter: ReportFilter) {
         if (!snapshot) {
           cashComplete = false;
           missing.push(`Missing cash snapshot: ${account.name}`);
-        } else cashTotal = cashTotal.plus(snapshot.balance);
+        } else cashTotal = cashTotal.plus(balance.value!);
       }
     }
     const complete = investmentComplete && cashComplete,

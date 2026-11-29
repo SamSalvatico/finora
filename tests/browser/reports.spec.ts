@@ -307,7 +307,7 @@ test("report dates use the range end and all history reveals cash changes", asyn
   for (const [date, amount] of [["28/05/2026", "10.00 EUR"], ["04/08/2026", "20.00 EUR"], ["22/10/2026", "15.00 EUR"]]) {
     await expect(observations.getByRole("row").filter({ has: page.getByRole("cell", { name: date, exact: true }) })).toContainText(amount);
   }
-  await expect(page.getByText("Balances carry forward from the latest recorded snapshot.")).toBeVisible();
+  await expect(page.getByText("Cash uses the latest end-of-day snapshot plus selected later transaction adjustments.")).toBeVisible();
   await page.setViewportSize({ width: 390, height: 844 });
   await page.getByLabel("To date").fill("04/08/2026");
   await page.getByRole("button", { name: "Update reports" }).click();

@@ -46,6 +46,7 @@ export type Instrument = {
   eodhdQuotationConfirmed: boolean;
 };
 export type TransactionInput = {
+  cashAdjustment?: boolean;
   accountId: string;
   instrumentId: string;
   date: ISODate;
@@ -133,6 +134,7 @@ export type CashValuation = {
   accountName: string;
   value: string | null;
   sourceDate: string | null;
+  calculated?: boolean;
 };
 export type WealthPoint = {
   date: string;
@@ -159,3 +161,5 @@ export type PeriodComparison = {
   percentageChange: string | null;
   reason: string | null;
 };
+
+export type CashPreview = { effectiveDate: string; change: string; sourceDate: string | null; value: string | null; covered: boolean };

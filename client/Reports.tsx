@@ -295,7 +295,7 @@ export function Reports({
           <ReportSection id="history" title="Asset history" initialOpen context={`${comparison ? displayDate(comparison.from) : ""} – ${displayDate(report.date)} · ${series.filter(point => point.complete).length}/${series.length} complete dates`}>
             <h3>Financial assets over time</h3>
             <p>End-of-day step values. Gaps mean a required observation is missing. Source dates appear in Holdings and source observations.</p>
-            <p>Balances carry forward from the latest recorded snapshot.</p>
+            <p>Cash uses the latest end-of-day snapshot plus selected later transaction adjustments.</p>
             <HistoryChart series={series} />
           </ReportSection>
           <ReportSection id="allocation" title="Allocation and concentration" context={`${displayDate(report.date)} · ${report.complete ? money(report.total) : "Incomplete valuation"}`}>
@@ -363,7 +363,8 @@ export function Reports({
               No investment holdings in this date and filter selection. Choose another date or account, then update reports.
             </p>
           )}
-          <h3>Independent cash snapshots</h3>
+          <h3>Cash balances and source snapshots</h3>
+          <p className="field-help">Calculated balances include selected transaction adjustments after the snapshot date. Other cash movements can be missing. Snapshot dates remain the original observation dates.</p>
           <TableControls definition={cashDefinition} view={cashView} reportOnly />
           {!report.cash.length && <p className="empty">No cash balances in this report selection. Change report settings to include cash.</p>}
           {report.cash.length > 0 && (
@@ -381,7 +382,7 @@ export function Reports({
                     {cashView.rows.map((c) => (
                       <tr key={c.accountId}>
                         <td>{c.accountName}</td>
-                        <td className="numeric">{money(c.value)}</td>
+                        <td className="numeric">{c.value === null ? "Unknown" : money(c.value)}{c.calculated && <small>Calculated</small>}</td>
                         <td>
                           {c.sourceDate ? displayDate(c.sourceDate) : "Missing"}
                         </td>

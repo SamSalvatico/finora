@@ -1,0 +1,112 @@
+import { test, expect } from '@playwright/test';
+import { seed, fillTransaction, pick } from './helpers.ts';
+
+test('manual cash choice previews an estimate, survives uncertain save, and resets for another entry', async ({ page, request }, testInfo) => {
+  const { a, i } = await seed(request, 'cash-desktop');
+  await request.post('/api/cash', { data: { accountId: a.id, date: '2023-12-31', balance: '100' } });
+  await page.goto('/'); await page.getByRole('button', { name: 'Transactions', exact: true }).click();
+  await fillTransaction(page, a.name, i.name);
+  const choice = page.getByRole('checkbox', { name: 'Adjust broker cash' });
+  await expect(choice).not.toBeChecked(); await choice.check();
+  await expect(page.getByRole('status', { name: 'Cash adjustment preview' })).toContainText('43.00 EUR');
+  await expect(page.getByRole('status', { name: 'Cash adjustment preview' })).toContainText('31/12/2023');
+  await page.screenshot({ path: testInfo.outputPath('f02-desktop-preview.png'), fullPage: true });
+  let lost = false;
+  await page.route('**/api/transactions', async route => {
+    if (route.request().method() === 'POST' && !lost) { lost = true; await route.fetch(); await route.abort('failed'); }
+    else await route.continue();
+  });
+  await page.getByRole('button', { name: 'Save transaction', exact: true }).click();
+  await expect(page.getByRole('alert')).toContainText('Could not reach');
+  await expect(choice).toBeChecked();
+  await page.screenshot({ path: testInfo.outputPath('f02-desktop-save-error.png'), fullPage: true });
+  await page.getByRole('button', { name: 'Save and add another', exact: true }).click();
+  await expect(page.getByRole('status').filter({ hasText: 'Saved transaction' })).toBeVisible();
+  await expect(choice).not.toBeChecked();
+  await page.screenshot({ path: testInfo.outputPath('f02-desktop-success.png'), fullPage: true });
+  const rows = (await (await request.get('/api/transactions')).json()).filter((r: any) => r.accountId === a.id);
+  expect(rows).toHaveLength(1); expect(rows[0].cashAdjustment).toBe(true);
+  const row = page.getByRole('table', { name: 'Saved transactions', exact: true }).getByRole('row').filter({ hasText: a.name });
+  await row.getByRole('button', { name: 'Edit', exact: true }).click(); await expect(choice).toBeChecked();
+  await request.patch('/api/accounts/' + a.id, { data: { holdsCash: false } });
+  await page.getByLabel('Quote', { exact: true }).fill('6');
+  await page.getByRole('button', { name: 'Save changes', exact: true }).click();
+  expect((await (await request.get('/api/transactions')).json()).find((r: any) => r.id === rows[0].id).cashAdjustment).toBe(true);
+});
+
+test('mobile shows unknown and negative estimates and snapshot coverage', async ({ page, request }, testInfo) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const { a, i } = await seed(request, 'cash-mobile');
+  await page.goto('/'); await page.getByRole('button', { name: 'Transactions', exact: true }).click();
+  await fillTransaction(page, a.name, i.name);
+  await page.getByRole('checkbox', { name: 'Adjust broker cash' }).check();
+  const preview = page.getByRole('status', { name: 'Cash adjustment preview' });
+  await expect(preview).toContainText('Unknown');
+  await page.screenshot({ path: testInfo.outputPath('f02-mobile-unknown.png'), fullPage: true });
+  await request.post('/api/cash', { data: { accountId: a.id, date: '2023-12-31', balance: '10' } });
+  await page.getByLabel('Quote', { exact: true }).fill('6');
+  await expect(preview).toContainText('-57.00 EUR');
+  await expect(preview).toContainText('Negative');
+  await page.screenshot({ path: testInfo.outputPath('f02-mobile-negative.png'), fullPage: true });
+  await request.post('/api/cash', { data: { accountId: a.id, date: '2024-01-01', balance: '15' } });
+  await page.getByLabel('Quote', { exact: true }).fill('7');
+  await expect(preview).toContainText('already covers');
+  await expect(preview).toContainText('15.00 EUR');
+  await page.screenshot({ path: testInfo.outputPath('f02-mobile-covered.png'), fullPage: true });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+});
+
+test('cash preview has loading, error and ineligible states with keyboard recovery', async ({ page, request }, testInfo) => {
+  const { a, i } = await seed(request, 'cash-states');
+  await page.goto('/'); await page.getByRole('button', { name: 'Transactions', exact: true }).click();
+  await fillTransaction(page, a.name, i.name);
+  let release: (() => void) | undefined;
+  const held = new Promise<void>(resolve => { release = resolve; });
+  await page.route('**/api/transactions/cash-preview', async route => { await held; await route.abort('failed'); });
+  const choice = page.getByRole('checkbox', { name: 'Adjust broker cash' });
+  await choice.focus(); await page.keyboard.press('Space');
+  const preview = page.getByRole('status', { name: 'Cash adjustment preview' });
+  await expect(preview).toContainText('Calculating cash preview');
+  await page.screenshot({ path: testInfo.outputPath('f02-desktop-loading.png'), fullPage: true });
+  release!();
+  await expect(preview).toContainText('Cash preview unavailable');
+  await page.screenshot({ path: testInfo.outputPath('f02-desktop-preview-error.png'), fullPage: true });
+  await choice.uncheck();
+  await page.getByLabel('Quantity or nominal amount').fill('');
+  await choice.check();
+  await expect(preview).toContainText('Complete the transaction fields');
+  await page.screenshot({ path: testInfo.outputPath('f02-desktop-incomplete.png'), fullPage: true });
+  await choice.uncheck();
+  const bank = await (await request.post('/api/accounts', { data: { name: 'Bank cash states', institution: 'Bank', kind: 'bank' } })).json();
+  await request.patch('/api/accounts/' + a.id, { data: { holdsCash: false } });
+  await page.reload(); await page.getByRole('button', { name: 'Transactions', exact: true }).click();
+  await fillTransaction(page, a.name, i.name);
+  await expect(choice).toBeDisabled();
+  await page.screenshot({ path: testInfo.outputPath('f02-desktop-ineligible.png'), fullPage: true });
+  await pick(page, 'Account', bank.name);
+  await expect(choice).toBeDisabled();
+});
+
+test('reports show calculated cash, preserve snapshot source dates, and keep table filters display only', async ({ page, request }, testInfo) => {
+  const { a, i } = await seed(request, 'cash-reports');
+  await request.post('/api/cash', { data: { accountId: a.id, date: '2026-11-01', balance: '1000' } });
+  await request.post('/api/transactions', { data: { accountId: a.id, instrumentId: i.id, date: '2026-11-05', action: 'buy', quantity: '10', quote: '10', fee: '5', cashAdjustment: true } });
+  await page.goto('/'); await page.getByRole('button', { name: 'Reports', exact: true }).click();
+  await page.getByLabel('Report account').selectOption(a.id);
+  await page.getByLabel('From date', { exact: true }).fill('01/11/2026');
+  await page.getByLabel('To date', { exact: true }).fill('05/11/2026');
+  await page.getByRole('button', { name: 'Update reports' }).click();
+  await page.locator('details[data-report="holdings"] > summary').click();
+  const table = page.getByRole('table', { name: 'Cash valuations', exact: true });
+  await expect(table).toContainText('895.00 EUR'); await expect(table).toContainText('Calculated');
+  await expect(table).toContainText('01/11/2026');
+  await expect(page.locator('.totals strong').first()).toHaveText('995.00 EUR');
+  await page.getByLabel('Search cash valuations').fill('no matching account');
+  await expect(table).not.toContainText(a.name);
+  await expect(page.locator('.totals strong').first()).toHaveText('995.00 EUR');
+  await page.getByLabel('Search cash valuations').fill('');
+  await table.scrollIntoViewIfNeeded();
+  await page.screenshot({ path: testInfo.outputPath('f02-desktop-report.png'), fullPage: true });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.screenshot({ path: testInfo.outputPath('f02-mobile-report.png'), fullPage: true });
+});

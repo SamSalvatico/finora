@@ -18,6 +18,7 @@ import type {
 } from "../shared/contracts.ts";
 import { parseDate, parseDecimal } from "../shared/input.ts";
 import { Decimal, replayHolding } from "./finance.ts";
+import { cashChange, calculatedCash, listCashAdjustments, syncCashAdjustment } from "./cash.ts";
 export type RecordMap = {
   accounts: Account;
   instruments: Instrument;
@@ -79,7 +80,7 @@ export function listRecords<K extends Collection>(
 ): RecordMap[K][] {
   const selection = Object.entries(columns[kind])
     .map(([key, column]) => `${column} AS ${key}`)
-    .join(",");
+    .join(",") + (kind === "transactions" ? ",EXISTS(SELECT 1 FROM cash_adjustments WHERE transaction_id=transactions.id) AS cashAdjustment" : "");
   const order =
     kind === "transactions"
       ? "date,within_day_order,id"
@@ -89,6 +90,9 @@ export function listRecords<K extends Collection>(
   const rows = db
     .prepare(`SELECT ${selection} FROM ${tables[kind]} ORDER BY ${order}`)
     .all() as RecordMap[K][];
+  if (kind === "transactions") for (const row of rows as Transaction[]) {
+    if (row.cashAdjustment) row.cashAdjustment = true; else delete row.cashAdjustment;
+  }
   if (kind === "instruments") for (const row of rows) (row as Instrument).eodhdQuotationConfirmed = Boolean((row as Instrument).eodhdQuotationConfirmed);
   if (kind === "accounts")
     for (const row of rows)
@@ -343,9 +347,11 @@ export function saveBatch(
           ),
           "duplicate_review",
         );
-      const records = preview.rows.map((row) =>
-        request.kind === "transactions" ? { ...row, id: randomUUID() } : row,
-      );
+      const records = preview.rows.map((row) => {
+        const record = request.kind === "transactions" ? { ...row, id: randomUUID() } : row;
+        if (request.kind === "transactions") delete (record as Transaction).cashAdjustment;
+        return record;
+      });
       for (const row of records) insert(db, request.kind, row);
       if (request.kind === "transactions") {
         const savePrice = db.prepare(
@@ -460,6 +466,7 @@ export function mutateRecord(
         );
       } else
         db.prepare(`DELETE FROM ${tables[kind]} WHERE ${where}`).run(...key);
+      if (kind === "transactions" && next) syncCashAdjustment(db, next as Transaction, old as Transaction);
       return next as RecordMap[Collection] | null;
     })
     .immediate();
@@ -473,6 +480,8 @@ export function normalizeMetadata(
   row.name = row.name.trim();
   if (!row.name) failure("name", "Enter a name");
   if (kind === "accounts") {
+    if (row.kind !== "broker" && db.prepare("SELECT 1 FROM cash_adjustments WHERE account_id=? LIMIT 1").get(row.id))
+      failure("kind", "Remove this account’s transaction cash adjustments before changing it to a bank", 409);
     if (
       row.kind !== "broker" &&
       db.prepare("SELECT 1 FROM instruments WHERE default_broker_id = ? LIMIT 1").get(row.id)
@@ -591,4 +600,34 @@ export function reorder(
       return listRecords(db, "transactions");
     })
     .immediate();
+}
+
+// The receipt and all financial writes share the same SQLite transaction.
+export function saveManualTransaction(db: Database.Database, input: TransactionInput & { saveId?: string }) {
+  return db.transaction(() => {
+    const { saveId, ...row } = input;
+    const normalized = normalizeEntryRow(db, "transactions", row) as TransactionInput;
+    const fingerprint = duplicateKey([normalized.accountId, normalized.instrumentId, normalized.date, normalized.action, normalized.quantity, normalized.quote, normalized.fee, normalized.actualTotal, normalized.note, normalized.transactionRef, Boolean(normalized.cashAdjustment)]);
+    if (saveId) {
+      const receipt = db.prepare("SELECT fingerprint,result_json AS result FROM manual_save_receipts WHERE save_id=?").get(saveId) as { fingerprint: string; result: string } | undefined;
+      if (receipt) {
+        if (receipt.fingerprint !== fingerprint) throw new DomainError("This save key was already used for another transaction. Start a new save.", 409);
+        return JSON.parse(receipt.result) as Transaction;
+      }
+    }
+    const transaction = saveBatch(db, { kind: "transactions", rows: [normalized] }, false).records[0] as Transaction;
+    if (normalized.cashAdjustment) transaction.cashAdjustment = true;
+    syncCashAdjustment(db, transaction);
+    if (saveId) db.prepare("INSERT INTO manual_save_receipts(save_id,fingerprint,result_json) VALUES(?,?,?)").run(saveId, fingerprint, JSON.stringify(transaction));
+    return transaction;
+  }).immediate();
+}
+export function previewTransactionCash(db: Database.Database, input: TransactionInput & { transactionId?: string }) {
+  const row = normalizeEntryRow(db, "transactions", input) as TransactionInput;
+  const instrument = listRecords(db, "instruments").find(i => i.id === row.instrumentId)!;
+  const snapshot = listRecords(db, "cash").filter(s => s.accountId === row.accountId && s.date <= row.date).at(-1);
+  const change = cashChange(row, instrument.quotation);
+  const adjustments = listCashAdjustments(db).filter(a => a.transactionId !== input.transactionId);
+  adjustments.push({ transactionId: "preview", accountId: row.accountId, date: row.date, amount: change });
+  return { effectiveDate: row.date, change, sourceDate: snapshot?.date ?? null, value: calculatedCash(snapshot, adjustments, row.date).value, covered: Boolean(snapshot && snapshot.date === row.date) };
 }

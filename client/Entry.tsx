@@ -6,11 +6,12 @@ import type {
   Transaction,
   Price,
   CashSnapshot,
+  CashPreview,
   RowError,
 } from "../shared/contracts.ts";
 import { displayDate, draftToRow } from "../shared/input.ts";
 import { Picker } from "./Picker.tsx";
-import { request, write, RequestError, formatNumber } from "./api.ts";
+import { request, write, RequestError, formatNumber, money } from "./api.ts";
 import { useRecordEditor } from "./useRecordEditor.ts";
 import { TableControls, SortHeader, useTableView } from "./TableControls.tsx";
 import { entryTable, effectiveSettlement } from "./entry-table.ts";
@@ -22,6 +23,7 @@ export type EntryState = {
   errors: RowError[];
   priorDraft: Record<string, string>;
   editorOpen?: boolean;
+  saveAttempt?: { signature: string; id: string };
 };
 const today = () => {
   const d = new Date();
@@ -39,6 +41,7 @@ const blank = (context: Record<string, string> = {}) => ({
   transactionRef: "",
   note: "",
   balance: "",
+  cashAdjustment: "false",
   ...context,
 });
 export function Entry({
@@ -76,6 +79,13 @@ export function Entry({
     [busy, setBusy] = useState(false),
     [reset, setReset] = useState(0),
     [accountReset, setAccountReset] = useState(0);
+  const saveAttempt = useRef(initialState?.saveAttempt);
+  const [cashPreview, setCashPreview] = useState<CashPreview | null>(null);
+  const [previewState, setPreviewState] = useState("");
+  const adjustsCash = draft.cashAdjustment === "true";
+  const account = accounts.find(a => a.id === draft.accountId);
+  const eligibleCash = account?.kind === "broker" && account.holdsCash;
+  const retainedAdjustment = editing && "cashAdjustment" in editing && editing.cashAdjustment && "accountId" in editing && editing.accountId === draft.accountId;
   const definition = entryTable(kind, accounts, instruments);
   const tableView = useTableView(definition, records);
   const [loaded, setLoaded] = useState(false);
@@ -83,7 +93,7 @@ export function Entry({
   const saving = useRef(false),
     priorDraft = useRef(initialState?.priorDraft ?? draft);
   useEffect(() => {
-    onStateChange?.({ draft, editing, errors, priorDraft: priorDraft.current, editorOpen: editor.isOpen });
+    onStateChange?.({ draft, editing, errors, priorDraft: priorDraft.current, editorOpen: editor.isOpen, saveAttempt: saveAttempt.current });
   }, [draft, editing, errors, editor.isOpen]);
   const singular =
     kind === "transactions"
@@ -120,6 +130,7 @@ export function Entry({
     transactionRef: "Transaction reference",
     note: "Note",
     balance: "Balance",
+    cashAdjustment: "Cash adjustment",
   };
   useEffect(() => {
     let live = true;
@@ -137,6 +148,20 @@ export function Entry({
       live = false;
     };
   }, [kind, revision]);
+  useEffect(() => {
+    setCashPreview(null);
+    if (kind !== "transactions" || !adjustsCash) { setPreviewState(""); return; }
+    const parsed = draftToRow(kind, draft);
+    if (!parsed.row) { setPreviewState("Complete the transaction fields to preview broker cash."); return; }
+    let live = true;
+    setPreviewState("Calculating cash preview…");
+    const timer = setTimeout(() => {
+      write<CashPreview>("/api/transactions/cash-preview", { ...parsed.row, ...(editing && "id" in editing ? { transactionId: editing.id } : {}) })
+        .then(preview => { if (live) { setCashPreview(preview); setPreviewState(""); } })
+        .catch(error => { if (live) setPreviewState("Cash preview unavailable. " + error.message); });
+    }, 150);
+    return () => { live = false; clearTimeout(timer); };
+  }, [kind, draft, editing, revision]);
   const focus = (field = "date") => editor.show(undefined, field);
   const showError = (next: RowError[]) => {
     setErrors(next);
@@ -152,6 +177,7 @@ export function Entry({
   function newRow(force = false, focusNext = true) {
     if ((saving.current || locked) && !force) return;
     setEditing(null);
+    saveAttempt.current = undefined;
     setDraft(
       blank({
         date: draft.date,
@@ -194,13 +220,19 @@ export function Entry({
       showError(parsed.errors);
       return;
     }
+    const body = { ...parsed.row, ...(kind === "transactions" ? { cashAdjustment: adjustsCash } : {}) };
+    if (kind === "transactions" && !editing) {
+      const signature = JSON.stringify(body);
+      if (saveAttempt.current?.signature !== signature) saveAttempt.current = { signature, id: crypto.randomUUID() };
+      onStateChange?.({ draft, editing, errors, priorDraft: priorDraft.current, editorOpen: editor.isOpen, saveAttempt: saveAttempt.current });
+    }
     saving.current = true;
     setBusy(true);
     onPendingChange?.(true);
     try {
       await write(
         "/api/" + kind + (editing ? "/" + keyFor(editing) : ""),
-        parsed.row,
+        { ...body, ...(kind === "transactions" && !editing ? { saveId: saveAttempt.current!.id } : {}) },
         editing ? "PATCH" : "POST",
       );
       const hidden = !queryRows([{ ...editing, ...parsed.row } as Saved], definition, tableView.state).length;
@@ -454,6 +486,31 @@ export function Entry({
                 : ""}
             </p>
           )}
+          {kind === "transactions" && (
+            <div>
+              <label className="checkbox field-help">
+                <input name="cashAdjustment" type="checkbox" checked={adjustsCash}
+                  disabled={busy || (!eligibleCash && !adjustsCash && !retainedAdjustment)}
+                  onChange={event => setDraft(d => ({ ...d, cashAdjustment: String(event.target.checked) }))} />
+                Adjust broker cash
+              </label>
+              <p className="field-help">{!eligibleCash
+                ? retainedAdjustment ? "Cash tracking is disabled. Keep this saved adjustment for corrections, or remove it. Reports hide this account’s cash until tracking is enabled."
+                  : "Select a broker with cash tracking enabled. Disable the adjustment before moving to an ineligible account."
+                : "Optional for this transaction. Cash snapshots remain unchanged. The estimate can omit deposits, withdrawals, income, and unchecked transactions."}</p>
+              {adjustsCash && <div role="status" aria-label="Cash adjustment preview" aria-live="polite" className={cashPreview?.value?.startsWith("-") ? "notice" : "field-help"}>
+                {previewState && <p>{previewState}</p>}
+                {cashPreview && <>
+                  <p>Cash change on {displayDate(cashPreview.effectiveDate)}: {cashPreview.change.startsWith("-") ? "" : "+"}{money(cashPreview.change)}.</p>
+                  <p>Starting snapshot: {cashPreview.sourceDate ? displayDate(cashPreview.sourceDate) : "Unknown"}. Calculated balance on {displayDate(cashPreview.effectiveDate)}: {cashPreview.value === null ? "Unknown" : money(cashPreview.value)}.</p>
+                  {cashPreview.value === null && <p>No starting snapshot exists on or before this date. Saving retains the adjustment; cash stays unknown.</p>}
+                  {cashPreview.covered && <p>The end-of-day snapshot already covers this adjustment. Its balance is unchanged.</p>}
+                  {cashPreview.value?.startsWith("-") && <p>Negative calculated cash. A deposit may be missing or the snapshot may be outdated. You can still save.</p>}
+                  <p>A later snapshot can keep later reported cash unchanged.</p>
+                </>}
+              </div>}
+            </div>
+          )}
           <div className="form-actions">
             <button className="primary" disabled={busy} type="submit">
               {busy ? "Saving…" : editing ? "Save changes" : "Save " + singular}
@@ -498,6 +555,7 @@ export function Entry({
                     <SortHeader field={definition.fields.find(field => field.id === "transactionRef")!} view={tableView}>Transaction reference</SortHeader>
                   </>
                 )}
+                {kind === "transactions" && <th>Cash adjustment</th>}
                 <th>Actions</th>
               </tr>
             </thead>
@@ -534,6 +592,7 @@ export function Entry({
                       <td>{row.transactionRef ?? ""}</td>
                     </>
                   )}
+                  {"action" in row && <td>{row.cashAdjustment ? "Enabled" : "None"}</td>}
                   <td>
                     <div className="row-actions">
                       <button onClick={(e) => edit(row, e.currentTarget)}>Edit</button>

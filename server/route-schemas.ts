@@ -30,6 +30,8 @@ const fields = {
     eodhdQuotationConfirmed: { type: "boolean" },
   },
   transactions: {
+    cashAdjustment: { type: "boolean" },
+    saveId: { type: "string", minLength: 1, maxLength: 200 },
     date: day,
     accountId: text,
     instrumentId: text,

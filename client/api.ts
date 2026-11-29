@@ -51,7 +51,8 @@ export const write = <T>(path: string, body: unknown, method = "POST") =>
 export function formatNumber(value: string | number | null | undefined) {
   return value == null ? "Unavailable" : new Decimal(value).toFixed(2, Decimal.ROUND_HALF_UP);
 }
-export function displayField(field: string, value: string | null | undefined) {
+export function displayField(field: string, value: string | boolean | null | undefined) {
+  if (typeof value === "boolean") return String(value);
   return value && ["quantity", "quote", "fee", "actualTotal", "actual_total", "balance"].includes(field) && /^-?\d+(?:\.\d+)?$/.test(value)
     ? formatNumber(value)
     : value;

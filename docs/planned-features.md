@@ -9,7 +9,7 @@ The list order does not set implementation priority.
 | ID | Feature | Status |
 | --- | --- | --- |
 | F01 | [Realized profit/loss](#f01-realized-profit-and-loss) | Implemented — verification recorded |
-| F02 | [Optional broker cash adjustment](#f02-optional-broker-cash-adjustment) | Discovery complete — ready for planning |
+| F02 | [Optional broker cash adjustment](#f02-optional-broker-cash-adjustment) | Implemented — verification recorded |
 | F03 | [Investment return measurement](#f03-investment-return-measurement) | Discovery complete — ready for planning |
 | F04 | [Allocation targets and contribution planner](#f04-allocation-targets-and-contribution-planner) | Discovery complete — ready for planning |
 | F05 | [Bond maturity and coupon calendar](#f05-bond-maturity-and-coupon-calendar) | Discovery complete — ready for planning |
@@ -68,7 +68,7 @@ Agreed across four discovery rounds:
 - Require explicit adjustment removal or an eligible account when moving a transaction to an ineligible account. Block converting a broker into a bank while adjustment links remain.
 
 The cash history model is recorded in [ADR 0007](adr/0007-optional-transaction-linked-cash-adjustments.md).
-All interview questions and the final shared-understanding review are complete. F02 is ready for implementation planning.
+Implemented from the approved discovery. See [F02 implementation and acceptance evidence](implementation/f02.md).
 
 ## F03 Investment return measurement
 

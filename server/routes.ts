@@ -2,7 +2,7 @@ import type { FastifyInstance } from "fastify";
 import type Database from "better-sqlite3";
 import { DomainError, assetTypes as supportedAssetTypes } from "../shared/contracts.ts";
 import type { AssetType, ReportFilter } from "../shared/contracts.ts";
-import { createMetadata, listRecords, mutateRecord, saveBatch } from "./records.ts";
+import { createMetadata, listRecords, mutateRecord, saveBatch, saveManualTransaction } from "./records.ts";
 import type { Collection } from "./records.ts";
 import { rowSchema } from "./route-schemas.ts";
 export type RouteOptions = { db: Database.Database };
@@ -40,6 +40,7 @@ export function collectionRoutes(app: FastifyInstance, db: Database.Database, ki
       const record =
         kind === "accounts" || kind === "instruments"
           ? createMetadata(db, kind, body)
+          : kind === "transactions" ? saveManualTransaction(db, body as any)
           : saveBatch(db, { kind, rows: [body as any] }, false).records[0];
       return reply.code(201).send(record);
     },
