@@ -1,0 +1,38 @@
+# Financial Life
+
+<!-- impeccable:product-schema 1 -->
+
+## Platform
+
+web
+
+## Users
+
+A person who manages their own finances. The user finds records, compares values, and maintains accurate financial data.
+
+## Product Purpose
+
+Track investment history and cash balances across bank and broker accounts. Help the user inspect historical holdings and understand changes in tracked financial assets.
+
+## Operating Context
+
+The current product is a local browser application. The user enters, imports, reviews, and corrects financial records.
+
+## Capabilities and Constraints
+
+- Investment transactions reconstruct holdings. Cash balance snapshots remain independent of those transactions.
+- The reporting currency is EUR.
+- Wealth change and investment return have different meanings. Use the definitions in [GLOSSARY.md](GLOSSARY.md).
+- Repeated record entry and accurate financial comparisons are core tasks.
+
+## Product Principles
+
+- Make financial records easy to find and compare.
+- Keep filtering and sorting rules consistent across tables.
+- Keep table-specific columns and record actions where they serve the task.
+
+## Evidence on Hand
+
+The current implementation and [README.md](README.md) document existing capabilities. [DESIGN.md](DESIGN.md) records the current interface patterns.
+
+The audience and table consistency goals were confirmed during the filtering and sorting design interview on 2026-11-29. Other product facts above describe the existing repository.
