@@ -81,3 +81,8 @@ test("selected labels remain available when a new scope removes the choice", () 
   assert.deepEqual(ids(state), []);
   assert.equal(state.filters.account.values?.[0].label, "Former account");
 });
+
+test("choice columns sort by their displayed names rather than record IDs", () => {
+  const named: TableDefinition<Row> = { ...definition, fields: [{ ...definition.fields[0], sortValue: row => row.account === "a" ? "Zulu" : "Alpha" }] };
+  assert.deepEqual(queryRows(rows.slice(0, 2), named, cycleTableSort(emptyTableState(), "account")).map(row => row.id), ["b", "a"]);
+});

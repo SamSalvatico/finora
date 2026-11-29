@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState } from "react";
-import { Decimal as BaseDecimal } from "decimal.js";
 import type {
   Account,
   Instrument,
@@ -13,7 +12,9 @@ import { displayDate, draftToRow } from "../shared/input.ts";
 import { Picker } from "./Picker.tsx";
 import { request, write, RequestError, formatNumber } from "./api.ts";
 import { useRecordEditor } from "./useRecordEditor.ts";
-const Decimal = BaseDecimal.clone({ precision: 40 });
+import { TableControls, SortHeader, useTableView } from "./TableControls.tsx";
+import { entryTable, effectiveSettlement } from "./entry-table.ts";
+import { queryRows } from "./table-query.ts";
 type Saved = Transaction | Price | CashSnapshot;
 export type EntryState = {
   draft: Record<string, string>;
@@ -75,6 +76,8 @@ export function Entry({
     [busy, setBusy] = useState(false),
     [reset, setReset] = useState(0),
     [accountReset, setAccountReset] = useState(0);
+  const definition = entryTable(kind, accounts, instruments);
+  const tableView = useTableView(definition, records);
   const [loaded, setLoaded] = useState(false);
   const editor = useRecordEditor({ ready: loaded, empty: !records.length, initialOpen: initialState?.editorOpen });
   const saving = useRef(false),
@@ -200,9 +203,10 @@ export function Entry({
         parsed.row,
         editing ? "PATCH" : "POST",
       );
-      setStatus("Saved " + singular + (addAnother ? ". Ready for another row." : "."));
+      const hidden = !queryRows([{ ...editing, ...parsed.row } as Saved], definition, tableView.state).length;
+      setStatus(hidden ? "Saved. This record is hidden by the table filters." : "Saved " + singular + (addAnother ? ". Ready for another row." : "."));
       newRow(true, addAnother);
-      if (!addAnother) editor.close(!!editing && keyFor({ ...editing, ...parsed.row }) !== keyFor(editing));
+      if (!addAnother) editor.close(hidden || (!!editing && keyFor({ ...editing, ...parsed.row }) !== keyFor(editing)));
       onSaved();
     } catch (e) {
       showError(
@@ -250,6 +254,7 @@ export function Entry({
     }
   }
   async function move(t: Transaction, offset: number) {
+    if (tableView.active) return;
     const day = (records as Transaction[]).filter(
       (r) =>
         r.accountId === t.accountId &&
@@ -468,34 +473,36 @@ export function Entry({
           ? "Same-day records follow their explicit order. Use Move earlier / later to correct it."
           : "Edit an observation to correct its date or value; existing dates are never overwritten implicitly."}
       </p>
+      {loaded && <TableControls definition={definition} view={tableView} />}
+      {kind === "transactions" && tableView.active && <p className="field-help">Reset filters and restore default order to change transaction sequence.</p>}
       {records.length ? (
         <div className="table-scroll">
           <table aria-label={"Saved " + kind}>
             <thead>
               <tr>
-                <th>Date</th>
-                {kind !== "prices" && <th>Account</th>}
-                {kind !== "cash" && <th>Instrument</th>}
+                <SortHeader field={definition.fields.find(field => field.id === "date")!} view={tableView}>Date</SortHeader>
+                {kind !== "prices" && <SortHeader field={definition.fields.find(field => field.id === "accountId")!} view={tableView}>Account</SortHeader>}
+                {kind !== "cash" && <SortHeader field={definition.fields.find(field => field.id === "instrumentId")!} view={tableView}>Instrument</SortHeader>}
                 {kind === "transactions" && (
                   <>
-                    <th>Order</th>
-                    <th>Action</th>
-                    <th>Quantity / nominal</th>
+                    <SortHeader field={definition.fields.find(field => field.id === "withinDayOrder")!} view={tableView}>Order</SortHeader>
+                    <SortHeader field={definition.fields.find(field => field.id === "action")!} view={tableView}>Action</SortHeader>
+                    <SortHeader field={definition.fields.find(field => field.id === "quantity")!} view={tableView}>Quantity / nominal</SortHeader>
                   </>
                 )}
-                <th>{kind === "cash" ? "Balance" : "Quote"}</th>
+                <SortHeader field={definition.fields.find(field => field.id === (kind === "cash" ? "balance" : "quote"))!} view={tableView}>{kind === "cash" ? "Balance" : "Quote"}</SortHeader>
                 {kind === "transactions" && (
                   <>
-                    <th>Fee</th>
-                    <th>Actual settlement</th>
-                    <th>Transaction reference</th>
+                    <SortHeader field={definition.fields.find(field => field.id === "fee")!} view={tableView}>Fee</SortHeader>
+                    <SortHeader field={definition.fields.find(field => field.id === "actualTotal")!} view={tableView}>Actual settlement</SortHeader>
+                    <SortHeader field={definition.fields.find(field => field.id === "transactionRef")!} view={tableView}>Transaction reference</SortHeader>
                   </>
                 )}
                 <th>Actions</th>
               </tr>
             </thead>
             <tbody>
-              {records.map((row) => (
+              {tableView.rows.map((row) => (
                 <tr key={keyFor(row)}>
                   <td>{displayDate(row.date)}</td>
                   {"accountId" in row && (
@@ -522,10 +529,7 @@ export function Entry({
                     <>
                       <td className="numeric">{formatNumber(row.fee)}</td>
                       <td className="numeric">
-                        {formatNumber(row.actualTotal ?? new Decimal(row.quantity)
-                          .times(row.quote)
-                          .div(instruments.find((i) => i.id === row.instrumentId)?.quotation === "percentage" ? 100 : 1)
-                          .toString())}
+                        {formatNumber(effectiveSettlement(row, instruments))}
                       </td>
                       <td>{row.transactionRef ?? ""}</td>
                     </>
@@ -538,12 +542,14 @@ export function Entry({
                         <>
                           <button
                             onClick={() => void move(row, -1)}
+                            disabled={tableView.active}
                             aria-label="Move earlier"
                           >
                             Earlier
                           </button>
                           <button
                             onClick={() => void move(row, 1)}
+                            disabled={tableView.active}
                             aria-label="Move later"
                           >
                             Later

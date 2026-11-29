@@ -22,6 +22,7 @@ export type TableField<Row> = {
   label: string;
   type: "text" | "decimal" | "date" | "choice";
   value: (row: Row) => TableValue;
+  sortValue?: (row: Row) => TableValue;
   filterable?: boolean;
   sortable?: boolean;
   nullable?: boolean;
@@ -90,7 +91,8 @@ export function queryRows<Row>(source: readonly Row[], definition: TableDefiniti
   const sort = state.sort;
   const field = sort && definition.fields.find(field => field.id === sort.field);
   if (field && sort) rows.sort((a, b) => {
-    const av = field.value(a), bv = field.value(b);
+    const value = field.sortValue ?? field.value;
+    const av = value(a), bv = value(b);
     const absentA = av === UNAVAILABLE || missing(av), absentB = bv === UNAVAILABLE || missing(bv);
     if (absentA || absentB) return Number(absentA) - Number(absentB);
     return compareValue(av as Exclude<TableValue, null | symbol>, bv as Exclude<TableValue, null | symbol>, field.type) * (sort.direction === "asc" ? 1 : -1);

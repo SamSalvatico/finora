@@ -9,6 +9,7 @@ const Reports = lazy(() =>
 import { Paste } from "./Paste.tsx";
 import { Import } from "./Import.tsx";
 import { Eodhd } from "./Eodhd.tsx";
+import { TableStateProvider } from "./TableControls.tsx";
 import "./styles.css";
 export function App() {
   const [view, setView] = useState<EntryKind | "reports" | "metadata" | "import" | "eodhd">(
@@ -47,7 +48,7 @@ export function App() {
   const drafts = useRef<Partial<Record<EntryKind, EntryState>>>({});
   const changed = () => setRevision((n) => n + 1);
   return (
-    <>
+    <TableStateProvider>
       <a className="skip-link" href="#main">
         Skip to content
       </a>
@@ -165,6 +166,6 @@ export function App() {
       <footer>
         All amounts in EUR. Recorded values may be older than the report date.
       </footer>
-    </>
+    </TableStateProvider>
   );
 }
