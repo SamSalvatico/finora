@@ -27,6 +27,37 @@ _Avoid_: Asset type, tax category
 **Account**:
 A bank or broker account in which cash or investment holdings are tracked. Separate accounts at the same institution remain distinct.
 
+**Monthly review**:
+A review of financial records for one calendar month, with separate account progress and an overall month status.
+
+**Statement evidence**:
+Manually recorded comparison values from a bank or broker statement, identified by its balance date and reference, with optional notes.
+_Avoid_: Statement file, corrected financial record
+
+**Statement balance date**:
+The date whose end-of-day cash and investment quantities a statement describes, independent of when the statement was issued.
+_Avoid_: Statement issue date
+
+**Statement comparison**:
+A comparison of statement cash or investment quantities with the corresponding tracked amounts for the same account and date.
+_Avoid_: Market-value reconciliation, receipt confirmation
+
+**Review exception**:
+An inspected issue explicitly accepted with a reason during a monthly review, such as missing evidence or an unresolved difference.
+_Avoid_: Resolved issue, confirmed receipt
+
+**Completion evidence**:
+The retained compared values, source references and dates, check decisions, exception reasons, and completion time of a monthly review.
+_Avoid_: Current report, financial record lock
+
+**Financial backup**:
+A portable copy of one Financial Life instance's retained financial records, review evidence, user settings, and import and price-fetch history.
+_Avoid_: Report export, statement file
+
+**Recovery copy**:
+The retained local financial backup of the dataset before the most recent successful replacement restore.
+_Avoid_: Backup archive, merged dataset
+
 **Nominal amount**:
 The face amount of an investment used as its holding quantity when prices are quoted as a percentage of that amount.
 
@@ -55,6 +86,29 @@ The total amount actually paid for a purchase or received for a disposal, includ
 **Redemption**:
 A disposal that closes all or part of a holding when an investment is repaid, for example at maturity.
 
+**Expected bond payment**:
+A scheduled coupon or principal repayment for a bond, with an estimated gross amount when known.
+It is distinct from a recorded income receipt or redemption.
+_Avoid_: Investment income payment, actual redemption
+
+**Bond payment schedule**:
+A bond's manually defined coupon and final principal repayment dates and gross payment amounts where known, shared across accounts.
+_Avoid_: Income ledger, redemption history
+
+**Quantity reference date**:
+The date used to estimate an account's holding quantity for an expected bond payment.
+It is distinct from the payment date and actual receipt date.
+_Avoid_: Settlement date, receipt date
+
+**Receipt confirmation**:
+The account-specific receipt state of an expected bond payment, with actual-record links for partly or fully received payments.
+_Avoid_: Forecast amount, automatic payment match
+
+**Combined bond settlement**:
+One recorded redemption settlement covering principal and coupon income without an entered breakdown.
+It can confirm multiple expected payment components; its actual total is counted once.
+_Avoid_: Separate coupon receipt, separate principal receipt
+
 **Weighted-average cost**:
 The remaining purchase cost of a holding divided by its remaining quantity, calculated separately for each instrument in each broker account. A partial sale removes purchase cost at this average; a new purchase adds its quantity and total purchase cost.
 _Avoid_: Unit purchase price
@@ -76,12 +130,57 @@ A market quote retrieved for an instrument and a particular price date, whether 
 The difference between a remaining holding's value at its latest recorded price and its attributable purchase cost, before sale fees and taxes. Dividends and coupons are excluded from this measure.
 _Avoid_: Net sale proceeds, total return
 
+**Realized profit/loss**:
+The difference between net disposal proceeds and the purchase cost allocated to the sold or redeemed quantity, using weighted-average cost.
+Separate income payments are excluded, but embedded interest and tax effects remain; this measure is not a tax calculation.
+_Avoid_: Unrealized profit/loss, total return, taxable gain
+
+**Net disposal proceeds**:
+The signed settlement value of a sale or redemption after disposal fees, before deducting the allocated purchase cost.
+_Avoid_: Realized profit/loss, gross proceeds
+
+**Allocated purchase cost**:
+The portion of a holding's remaining purchase cost attributable to the sold or redeemed quantity, using weighted-average cost.
+_Avoid_: Sale value, net disposal proceeds
+
+**Realized profit/loss percentage**:
+Realized profit/loss expressed as a percentage of the purchase cost allocated to the included disposals.
+It is not annualized and is unavailable when allocated purchase cost is zero.
+_Avoid_: Investment return, annualized return
+
+**Money-weighted return**:
+An investment return that accounts for the dates and amounts of money invested and received.
+_Avoid_: Wealth change, realized profit/loss percentage
+
+**Investment income payment**:
+A recorded dividend or coupon receipt attributed to an instrument and the investment account that earned it, dated when received.
+Its amount is the net EUR cash received.
+_Avoid_: Sale proceeds, expected coupon payment
+
+**Period investment gain**:
+The EUR gain or loss from selected investments during a reporting period, after accounting for purchases, disposals, and income payments.
+_Avoid_: Wealth change, annualized return
+
 **Reporting currency**:
 The currency in which combined asset values are expressed; EUR in this tracker.
 
 **Cash balance snapshot**:
-The recorded cash balance of a bank or broker account on a particular date.
+The recorded end-of-day cash balance of a bank or broker account on a particular date, including that day's transactions.
 Investment transactions do not change this recorded balance automatically.
+
+**Observed cash balance**:
+An end-of-day cash amount reported by a bank or broker and recorded as statement evidence or a cash balance snapshot.
+_Avoid_: Calculated cash balance
+
+**Cash adjustment**:
+An optional dated increase or decrease in broker cash linked to one investment transaction.
+It affects calculated cash without changing recorded cash snapshots.
+_Avoid_: Cash balance snapshot, external contribution
+
+**Calculated cash balance**:
+A broker cash estimate based on the latest cash balance snapshot and selected transaction-linked cash adjustments dated after that snapshot.
+It can omit unchecked transactions and other unrecorded cash movements.
+_Avoid_: Observed cash balance, reconciled balance
 
 **Wealth change**:
 The change in the value of tracked financial assets between dates, which may include both new savings and investment gains or losses.
@@ -89,6 +188,24 @@ _Avoid_: Investment return
 
 **Allocation**:
 The distribution of tracked financial assets across instruments, accounts, asset types, or exposures at a particular date.
+
+**Target allocation**:
+The user's desired percentage distribution of selected investment holdings across exposure categories.
+_Avoid_: Current allocation, return forecast
+
+**Contribution amount**:
+The net EUR amount available to add to selected investment holdings after reserving fees, funded by new savings or existing cash.
+It is an input to a contribution simulation.
+_Avoid_: Wealth increase, external contribution
+
+**Target shortfall**:
+The positive difference between an exposure category's target EUR value after a contribution and its current investment value.
+_Avoid_: Suggested purchase amount
+
+**Allocation deviation**:
+The signed difference between a current or projected allocation and its target, expressed in EUR or percentage points.
+Positive values are above target; negative values are below target.
+_Avoid_: Investment return, target shortfall
 
 **Concentration**:
 The extent to which tracked financial assets are held in a single instrument, account, asset type, or exposure.
