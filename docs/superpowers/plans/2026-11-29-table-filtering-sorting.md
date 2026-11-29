@@ -1,6 +1,6 @@
 # Table Filtering and Sorting Implementation Plan
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [x]`) syntax for tracking.
 
 **Goal:** Add consistent filtering and sorting to the ten saved-record and report tables, with independent resets and navigation retention.
 
@@ -9,6 +9,8 @@
 **Tech Stack:** React 19, TypeScript, decimal.js, node:test, Playwright, existing CSS tokens.
 
 **Spec:** [Approved design](../specs/2026-11-29-table-filtering-sorting-design.md)
+
+**Execution:** Complete in the current checkout. Native execution was approved by the user.
 
 ## Global Constraints
 
@@ -41,7 +43,7 @@ The current checkout is a regular checkout on codex/reports-charts. The approved
 
 Baseline on 2026-11-29: Node v26.13.0; npm run typecheck passed; npm test passed (101 tests). Recheck only if source changes before execution.
 
-Review this plan and select the execution method before production code changes.
+The user approved this plan and native execution in the current checkout before production code changes.
 
 ## File responsibilities
 
@@ -68,7 +70,7 @@ Define these in client/table-query.ts. Later tasks consume these names unchanged
 - TableChoice: { value: string | null; label: string }. A null choice means Unassigned and cannot collide with a record ID.
 - TableFilter: { mode: "any" | "values" | "range" | "missing" | "present"; values?: TableChoice[]; min?: string; max?: string }. Applied ranges contain canonical values; draft ranges contain user text.
 - TableState: { search: string; filters: Record<string, TableFilter>; drafts: Record<string, TableFilter>; errors: Record<string, string>; sort: { field: string; direction: "asc" | "desc" } | null }.
-- TableField<Row>: { id: string; label: string; type: "text" | "decimal" | "date" | "choice"; value: (row: Row) => TableValue; filterable?: boolean; sortable?: boolean; nullable?: boolean; options?: readonly TableChoice[]; unit?: string }.
+- TableField<Row>: { id: string; label: string; type: "text" | "decimal" | "date" | "choice"; value: (row: Row) => TableValue; sortValue?: (row: Row) => TableValue; filterable?: boolean; sortable?: boolean; nullable?: boolean; options?: readonly TableChoice[]; unit?: string }.
 - TableDefinition<Row>: { id: string; label: string; fields: readonly TableField<Row>[]; search: (row: Row) => readonly (string | null | undefined)[] }.
 - emptyTableState(): TableState.
 - updateTableFilter<Row>(definition: TableDefinition<Row>, state: TableState, fieldId: string, draft: TableFilter): TableState.
@@ -87,14 +89,14 @@ Store selected labels with values so selected choices remain understandable afte
 
 **Interfaces:** Produces the Shared interfaces above. Consumes parseDate and parseDecimal from shared/input.ts and decimal.js.
 
-- [ ] Write failing node:test cases using a typed fixture. Assert AND/OR composition, substring matching, inclusive one-sided/equal bounds, decimal comma input, zero versus null, and invalid calendar/range rejection.
-- [ ] Add exact assertions: ascending decimal values ["2", "10", "100000000000000000000.01", "100000000000000000000.02", null]; descending keeps null last; equal keys retain source order; the source array remains unchanged.
-- [ ] Assert an invalid new range preserves the prior applied field and records an error, a valid change to another field still applies, and Reset filters clears drafts/errors/search but retains sort.
-- [ ] Assert UNAVAILABLE fails Missing/Present/range criteria and does not pass as zero; selected choice labels survive when available options change.
-- [ ] Run node --test tests/table-query.test.ts. Confirm failure for the missing implementation before writing production code.
-- [ ] Implement the declared interfaces. Compile valid draft values with existing parsers. Use exact decimal comparison, canonical dates, stable default-index ties, and explicit missing placement before direction reversal.
-- [ ] Run node --test tests/table-query.test.ts and npm run typecheck. Confirm both pass.
-- [ ] Commit this task's files only, then run tokensave sync and confirm success.
+- [x] Write failing node:test cases using a typed fixture. Assert AND/OR composition, substring matching, inclusive one-sided/equal bounds, decimal comma input, zero versus null, and invalid calendar/range rejection.
+- [x] Add exact assertions: ascending decimal values ["2", "10", "100000000000000000000.01", "100000000000000000000.02", null]; descending keeps null last; equal keys retain source order; the source array remains unchanged.
+- [x] Assert an invalid new range preserves the prior applied field and records an error, a valid change to another field still applies, and Reset filters clears drafts/errors/search but retains sort.
+- [x] Assert UNAVAILABLE fails Missing/Present/range criteria and does not pass as zero; selected choice labels survive when available options change.
+- [x] Run node --test tests/table-query.test.ts. Confirm failure for the missing implementation before writing production code.
+- [x] Implement the declared interfaces. Compile valid draft values with existing parsers. Use exact decimal comparison, canonical dates, stable default-index ties, and explicit missing placement before direction reversal.
+- [x] Run node --test tests/table-query.test.ts and npm run typecheck. Confirm both pass.
+- [x] Commit this task's files only, then run tokensave sync and confirm success.
 
 ### Task 2: Shared controls and saved-record tables
 
@@ -107,26 +109,26 @@ Store selected labels with values so selected choices remain understandable afte
 - TableControls<Row>(props: { definition: TableDefinition<Row>; view: TableView<Row>; reportOnly?: boolean }).
 - SortHeader<Row>(props: { field: TableField<Row>; view: TableView<Row>; children: ReactNode; className?: string }) renders a th containing a button, with aria-sort on the th.
 
-- [ ] Write the initial browser scenario against Saved transactions: search controls exist, Filters opens, an invalid range explains its prior criterion, Reset filters preserves custom order, and Restore default order clears it. Use scoped accessible names such as Search saved transactions and Saved transactions Quote minimum.
-- [ ] Run npx playwright test tests/browser/table-filters.spec.ts. Confirm it fails because controls do not exist.
-- [ ] Read the impeccable craft-floor reference immediately before UI edits. Mount the provider above all page components. Implement controls against the shared interfaces; complete Entry integration in this same task before its test gate.
-- [ ] Render matching counts with aria-live="polite" and aria-atomic="true", without adding a second role=status that makes existing save-status assertions ambiguous.
-- [ ] Use native inline details, labelled inputs, and checkbox groups. Selected absent options remain available from stored labels. Filter summaries show applied criteria and individual remove buttons. Keep Reset filters visible, including for invalid drafts.
-- [ ] Add scoped CSS using existing tokens; wrap controls without changing the breakpoint. Keep sort buttons identifiable, keyboard accessible, and correctly aligned for numeric headers.
+- [x] Write the initial browser scenario against Saved transactions: search controls exist, Filters opens, an invalid range explains its prior criterion, Reset filters preserves custom order, and Restore default order clears it. Use scoped accessible names such as Search saved transactions and Saved transactions Quote minimum.
+- [x] Run npx playwright test tests/browser/table-filters.spec.ts. Confirm it fails because controls do not exist.
+- [x] Read the impeccable craft-floor reference immediately before UI edits. Mount the provider above all page components. Implement controls against the shared interfaces; complete Entry integration in this same task before its test gate.
+- [x] Render matching counts with aria-live="polite" and aria-atomic="true", without adding a second role=status that makes existing save-status assertions ambiguous.
+- [x] Use native inline details, labelled inputs, and checkbox groups. Selected absent options remain available from stored labels. Filter summaries show applied criteria and individual remove buttons. Keep Reset filters visible, including for invalid drafts.
+- [x] Add scoped CSS using existing tokens; wrap controls without changing the breakpoint. Keep sort buttons identifiable, keyboard accessible, and correctly aligned for numeric headers.
 #### Saved-record integration
 
 **Interfaces:**
 - entryTable(kind: EntryKind, accounts: readonly Account[], instruments: readonly Instrument[]): TableDefinition<Transaction | Price | CashSnapshot>.
 - effectiveSettlement(row: Transaction, instruments: readonly Instrument[]): string, shared by the table cell and query accessor.
 
-- [ ] Write failing definition tests for transaction settlement fallback, percentage quotations, explicit zero total, reference presence, and name/ID search. Assert the same exact amount is used by the renderer and filter accessor.
-- [ ] Extend the browser scenario to cover independent state for all three entry kinds, navigation retention/reload reset, and an edit that leaves the current result set with the agreed message and stable focus.
-- [ ] Add a browser assertion that filtering disables Earlier/Later, Reset filters with a remaining custom sort keeps them disabled, and Restore default order restores the existing complete-sequence behavior.
-- [ ] Run targeted tests and observe the missing-definition failures before implementation.
-- [ ] Implement the approved field matrix. Keep records as the complete source for editor emptiness, sequence changes, and save validation; use view.rows only for table rendering.
-- [ ] Extract the existing effective settlement expression without changing its financial behavior. Preserve source errors, loading, editor drafts, and saved-row focus recovery.
-- [ ] Run node --test tests/table-query.test.ts tests/table-definitions.test.ts and npx playwright test tests/browser/table-filters.spec.ts tests/browser/entry.spec.ts.
-- [ ] Commit only separable task-owned files and passing browser scenarios. Leave changes overlapping earlier CSS/test work uncommitted. Run tokensave sync after any successful commit.
+- [x] Write failing definition tests for transaction settlement fallback, percentage quotations, explicit zero total, reference presence, and name/ID search. Assert the same exact amount is used by the renderer and filter accessor.
+- [x] Extend the browser scenario to cover independent state for all three entry kinds, navigation retention/reload reset, and an edit that leaves the current result set with the agreed message and stable focus.
+- [x] Add a browser assertion that filtering disables Earlier/Later, Reset filters with a remaining custom sort keeps them disabled, and Restore default order restores the existing complete-sequence behavior.
+- [x] Run targeted tests and observe the missing-definition failures before implementation.
+- [x] Implement the approved field matrix. Keep records as the complete source for editor emptiness, sequence changes, and save validation; use view.rows only for table rendering.
+- [x] Extract the existing effective settlement expression without changing its financial behavior. Preserve source errors, loading, editor drafts, and saved-row focus recovery.
+- [x] Run node --test tests/table-query.test.ts tests/table-definitions.test.ts and npx playwright test tests/browser/table-filters.spec.ts tests/browser/entry.spec.ts.
+- [x] Commit only separable task-owned files and passing browser scenarios. Leave changes overlapping earlier CSS/test work uncommitted. Run tokensave sync after any successful commit.
 
 ### Task 3: Accounts and instruments
 
@@ -137,13 +139,13 @@ Store selected labels with values so selected choices remain understandable afte
 - accountTable(accounts: readonly Account[], observations: ObservationContext): TableDefinition<Account>.
 - instrumentTable(instruments: readonly Instrument[], accounts: readonly Account[], observations: ObservationContext): TableDefinition<Instrument>.
 
-- [ ] Write failing tests: cash-less accounts return UNAVAILABLE for latest snapshot; loading/failure return UNAVAILABLE; a loaded absent observation returns null; zero-like identifiers are not missing.
-- [ ] Write a browser case proving account and instrument resets are independent. Select an optional broker plus Unassigned and assert OR behavior; verify CSV ID disclosures and edit controls remain usable.
-- [ ] Run targeted tests and confirm the new failures before implementation.
-- [ ] Implement metadata definitions and independent hooks. Use source collections for editor-open decisions. On metadata saves, report when the saved record no longer matches its table.
-- [ ] Treat Tracking dates header's primary sort value as tracking start; label that sort action clearly. Name / ISIN sorts by name. Do not treat unavailable observations as Missing.
-- [ ] Run node --test tests/table-definitions.test.ts and npx playwright test tests/browser/table-filters.spec.ts tests/browser/metadata.spec.ts.
-- [ ] Commit only this task's changes, preserving pre-existing report/metadata test edits; run tokensave sync.
+- [x] Write failing tests: cash-less accounts return UNAVAILABLE for latest snapshot; loading/failure return UNAVAILABLE; a loaded absent observation returns null; zero-like identifiers are not missing.
+- [x] Write a browser case proving account and instrument resets are independent. Select an optional broker plus Unassigned and assert OR behavior; verify CSV ID disclosures and edit controls remain usable.
+- [x] Run targeted tests and confirm the new failures before implementation.
+- [x] Implement metadata definitions and independent hooks. Use source collections for editor-open decisions. On metadata saves, report when the saved record no longer matches its table.
+- [x] Treat Tracking dates header's primary sort value as tracking start; label that sort action clearly. Name / ISIN sorts by name. Do not treat unavailable observations as Missing.
+- [x] Run node --test tests/table-definitions.test.ts and npx playwright test tests/browser/table-filters.spec.ts tests/browser/metadata.spec.ts.
+- [x] Commit only this task's changes, preserving pre-existing report/metadata test edits; run tokensave sync.
 
 ### Task 4: Report detail tables
 
@@ -156,14 +158,14 @@ Store selected labels with values so selected choices remain understandable afte
 
 Each definition has a stable ID unrelated to the applied report scope. Holdings' Account / instrument header sorts by its visible primary instrument name.
 
-- [ ] Write failing definition tests for null cost/value/date, zero-quantity Not needed price dates as UNAVAILABLE, and complete/incomplete observations.
-- [ ] Write a browser scenario that searches holdings, filters wealth dates, and filters cash independently while totals, chart source data, and completeness warnings remain unchanged.
-- [ ] Assert a selected instrument outside a changed report account scope remains in the active summary and yields zero matches; Reset filters clears only the selected table.
-- [ ] Run targeted tests and observe failures before implementation.
-- [ ] Add three independent views. Apply queryRows only when rendering the table arrays, after report calculations and HistoryChart inputs. Add the exact report-only explanation from the approved spec.
-- [ ] Preserve existing report section contexts, applied report filters, loading/error behavior, and empty-source guidance. Distinguish No matching records from an empty report.
-- [ ] Run node --test tests/table-definitions.test.ts and npx playwright test tests/browser/table-filters.spec.ts tests/browser/reports.spec.ts.
-- [ ] Review this task's diff against the initial report changes. Leave overlapping source changes uncommitted unless they can be separated safely. Run tokensave sync immediately after any successful commit.
+- [x] Write failing definition tests for null cost/value/date, zero-quantity Not needed price dates as UNAVAILABLE, and complete/incomplete observations.
+- [x] Write a browser scenario that searches holdings, filters wealth dates, and filters cash independently while totals, chart source data, and completeness warnings remain unchanged.
+- [x] Assert a selected instrument outside a changed report account scope remains in the active summary and yields zero matches; Reset filters clears only the selected table.
+- [x] Run targeted tests and observe failures before implementation.
+- [x] Add three independent views. Apply queryRows only when rendering the table arrays, after report calculations and HistoryChart inputs. Add the exact report-only explanation from the approved spec.
+- [x] Preserve existing report section contexts, applied report filters, loading/error behavior, and empty-source guidance. Distinguish No matching records from an empty report.
+- [x] Run node --test tests/table-definitions.test.ts and npx playwright test tests/browser/table-filters.spec.ts tests/browser/reports.spec.ts.
+- [x] Review this task's diff against the initial report changes. Leave overlapping source changes uncommitted unless they can be separated safely. Run tokensave sync immediately after any successful commit.
 
 ### Task 5: Allocation and instrument profit/loss tables
 
@@ -175,12 +177,12 @@ Each definition has a stable ID unrelated to the applied report scope. Holdings'
 
 Consume the existing exported types from client/report-data.ts. Keep one stable allocation table ID across grouping changes; preserve selected labels when a new grouping has no matching choice.
 
-- [ ] Write failing tests for percentage filters in percentage points, missing values distinct from known subtotals, and exact profit/loss sorting.
-- [ ] Write browser assertions that hiding an allocation row does not renormalize remaining percentages or change SignedBars; hiding a profit/loss row does not change its bars or warnings.
-- [ ] Run targeted tests and observe failures before implementation.
-- [ ] Attach local views to the two exact-value tables. Continue to compute groups, percentages, SignedBars, and warnings from complete report data.
-- [ ] Run node --test tests/table-definitions.test.ts tests/report-data.test.ts and npx playwright test tests/browser/table-filters.spec.ts tests/browser/reports.spec.ts.
-- [ ] Preserve the pre-existing untracked ReportCharts.tsx content when reviewing the diff. Leave overlapping changes uncommitted; never commit that earlier work implicitly. Run tokensave sync immediately after any successful commit.
+- [x] Write failing tests for percentage filters in percentage points, missing values distinct from known subtotals, and exact profit/loss sorting.
+- [x] Write browser assertions that hiding an allocation row does not renormalize remaining percentages or change SignedBars; hiding a profit/loss row does not change its bars or warnings.
+- [x] Run targeted tests and observe failures before implementation.
+- [x] Attach local views to the two exact-value tables. Continue to compute groups, percentages, SignedBars, and warnings from complete report data.
+- [x] Run node --test tests/table-definitions.test.ts tests/report-data.test.ts and npx playwright test tests/browser/table-filters.spec.ts tests/browser/reports.spec.ts.
+- [x] Preserve the pre-existing untracked ReportCharts.tsx content when reviewing the diff. Leave overlapping changes uncommitted; never commit that earlier work implicitly. Run tokensave sync immediately after any successful commit.
 
 ### Task 6: Full verification and UI review
 
@@ -188,11 +190,30 @@ Consume the existing exported types from client/report-data.ts. Keep one stable 
 
 **Interfaces:** Consumes all ten integrated views and the approved spec's verification requirements.
 
-- [ ] Add a representative 3,000-row browser scenario. Assert complete matching counts, exact range results, usable search updates, and no dropped records. Use a measured generous interaction budget rather than a brittle per-operation microbenchmark.
-- [ ] Check keyboard sort cycles, error associations, focus after a hidden edit, and controls at 1440px and 390px. Ensure document width does not overflow; table scrolling remains available.
-- [ ] Run npm run typecheck, npm test, npm run build, and npm run test:e2e. Record exit codes and test totals.
-- [ ] Capture and inspect the shipped controls using the impeccable screenshot workflow. Batch fixes for clipping, focus visibility, and unreadable active summaries; preserve existing visual authority.
-- [ ] Run the impeccable detector once on changed UI files. Send screenshots, the approved spec, inherited DESIGN.md, and detector findings to the required fresh finish reviewer. Resolve material findings and verify corrections.
-- [ ] Complete the chosen execution workflow's whole-change code review. For native execution, use one fresh reviewer on the most capable available model. Focus on exact decimals, source-array separation, resets, and transaction sequence protection.
-- [ ] Review the final diff against the approved field matrix and all ten table IDs. Confirm review tables and financial calculations were not changed.
-- [ ] Commit only separable feature-owned changes; keep changes that overlap earlier work uncommitted for review. Run tokensave sync after each successful commit. Report changes, test evidence, and any remaining limitations.
+- [x] Add a representative 3,000-row browser scenario. Assert complete matching counts, exact range results, usable search updates, and no dropped records. Use a measured generous interaction budget rather than a brittle per-operation microbenchmark.
+- [x] Check keyboard sort cycles, error associations, focus after a hidden edit, and controls at 1440px and 390px. Ensure document width does not overflow; table scrolling remains available.
+- [x] Run npm run typecheck, npm test, npm run build, and npm run test:e2e. Record exit codes and test totals.
+- [x] Capture and inspect the shipped controls using the impeccable screenshot workflow. Batch fixes for clipping, focus visibility, and unreadable active summaries; preserve existing visual authority.
+- [x] Run the impeccable detector once on changed UI files. Send screenshots, the approved spec, inherited DESIGN.md, and detector findings to the required fresh finish reviewer. Resolve material findings and verify corrections.
+- [x] Complete the chosen execution workflow's whole-change code review. For native execution, use one fresh reviewer on the most capable available model. Focus on exact decimals, source-array separation, resets, and transaction sequence protection.
+- [x] Review the final diff against the approved field matrix and all ten table IDs. Confirm review tables and financial calculations were not changed.
+- [x] Commit only separable feature-owned changes; keep changes that overlap earlier work uncommitted for review. Run tokensave sync after each successful commit. Report changes, test evidence, and any remaining limitations.
+
+## Execution evidence
+
+- Type checking, production build, and whitespace checks passed.
+- All 113 unit/API tests and 64 browser tests passed after the review fixes.
+- The 3,000-price browser scenario passed, including range results, keyboard sorting, and narrow controls.
+- A fresh code reviewer found four issues. Each was reproduced with a failing test, then corrected: empty-source cash controls, retained choice searches, missing identity search fields, and stale selected labels.
+- The independent Impeccable finish review returned ship across the six supplied desktop, narrow, expanded, invalid-input, metadata, and report captures. No material UI fixes remained.
+- Existing report changes were preserved. Final report integration, review fixes, and overlapping documentation/CSS/tests remain in the working tree for review.
+- Every successful commit was followed by a successful tokensave sync.
+
+## Execution decisions
+
+- Keep changes that overlap earlier report work uncommitted. This preserves that work, at the cost of deferred source commits.
+- Add an optional field.sortValue accessor. Choice filters use record IDs while sorting uses displayed names, at the cost of one optional interface property.
+- Keep native column names on sort buttons and describe the action in a tooltip. This avoids form-label collisions; the longer action description is in the tooltip.
+- Treat identity-search omissions and stale current labels as functional review issues. This required two additional corrections in the single review fix pass.
+
+No deferred code-review findings remain. The detector's font-size advisory and the design sidecar's staleness predate this feature and were left unchanged.

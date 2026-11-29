@@ -1,6 +1,6 @@
 # Reusable table filtering and sorting
 
-Status: approved by the user on 2026-11-29. The implementation structure and field matrix form the agreed design. No application code has been changed for this feature.
+Status: approved by the user on 2026-11-29 and implemented. The implementation structure and field matrix form the agreed design. Verification evidence is recorded in the implementation plan.
 
 ## Purpose and scope
 
@@ -159,4 +159,4 @@ Extend existing browser coverage for Entry, Metadata, and Reports. Keep comparis
 
 All product questions from Q1 through Q15 are answered. The user confirmed the scope, query behavior, reset rules, report boundary, sequence safeguards, volume, error behavior, retention, and responsive approach.
 
-The user confirmed shared understanding with “go” on 2026-11-29. Implementation planning follows this approved design.
+The user confirmed shared understanding with “go” on 2026-11-29, then approved native execution of the implementation plan. Implementation and review are complete.
