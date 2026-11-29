@@ -1,3 +1,5 @@
+import type { ReturnReport } from "../shared/returns.ts";
+import { InvestmentReturnReport } from "./InvestmentReturnReport.tsx";
 import type { RealizedReport as RealizedReportData } from "../shared/realized.ts";
 import { RealizedReport } from "./RealizedReport.tsx";
 import { useEffect, useRef, useState, type ReactNode } from "react";
@@ -41,6 +43,7 @@ export function Reports({
   const [report, setReport] = useState<HoldingsReport | null>(null),
     [series, setSeries] = useState<WealthPoint[]>([]),
     [comparison, setComparison] = useState<PeriodComparison | null>(null),
+    [returns, setReturns] = useState<ReturnReport | null>(null),
     [realized, setRealized] = useState<RealizedReportData | null>(null),
     [error, setError] = useState(""),
     [loading, setLoading] = useState(false);
@@ -82,17 +85,19 @@ export function Reports({
       range.set("to", end);
       const held = new URLSearchParams(filter);
       held.set("date", end);
-      const [r, s, c, realizedResult] = await Promise.all([
+      const [r, s, c, realizedResult, returnResult] = await Promise.all([
         request<HoldingsReport>("/api/reports/holdings?" + held),
         request<WealthPoint[]>("/api/reports/wealth?" + range),
         request<PeriodComparison>("/api/reports/comparison?" + range),
         request<RealizedReportData>("/api/reports/realized?" + range),
+        request<ReturnReport>("/api/reports/returns?" + range),
       ]);
       if (sequence === serial.current) {
         setReport(r);
         setSeries(s);
         setComparison(c);
         setRealized(realizedResult);
+        setReturns(returnResult);
         setAppliedScope(`${account ? accounts.find(a => a.id === account)?.name ?? account : "All accounts"} · ${asset ? asset.toUpperCase() : "All investments"} · ${cash ? "Cash included" : "Cash excluded"}`);
       }
     } catch (e) {
@@ -304,6 +309,7 @@ export function Reports({
           <ReportSection id="profit-loss" title="Unrealized profit/loss" context={`${displayDate(report.date)} · ${money(report.unrealizedProfitLoss)}`}>
             <ProfitLossReport report={report} />
           </ReportSection>
+          {returns && <ReportSection id="investment-return" title="Investment return" context={`${displayDate(returns.from)} – ${displayDate(returns.to)} · ${money(returns.total.gain)}`}><InvestmentReturnReport report={returns}/></ReportSection>}
           {realized && <ReportSection id="realized-profit-loss" title="Realized profit/loss" context={`${displayDate(realized.from)} – ${displayDate(realized.to)} · ${money(realized.total.profitLoss)}`}>
             <RealizedReport report={realized} />
           </ReportSection>}

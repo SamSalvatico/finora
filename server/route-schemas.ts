@@ -85,7 +85,7 @@ export const batchSchema = {
   })),
 };
 const importProperties = {
-  kind: { type: "string", enum: ["accounts", "instruments", "cash", "transactions", "prices"] },
+  kind: { type: "string", enum: ["accounts", "instruments", "cash", "transactions", "prices", "income"] },
   csv: { type: "string" },
   choices: { type: "object", maxProperties: 300, additionalProperties: { type: "string", enum: ["keep", "skip"] } },
 };

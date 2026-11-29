@@ -10,7 +10,7 @@ The list order does not set implementation priority.
 | --- | --- | --- |
 | F01 | [Realized profit/loss](#f01-realized-profit-and-loss) | Implemented — verification recorded |
 | F02 | [Optional broker cash adjustment](#f02-optional-broker-cash-adjustment) | Implemented — verification recorded |
-| F03 | [Investment return measurement](#f03-investment-return-measurement) | Discovery complete — ready for planning |
+| F03 | [Investment return measurement](#f03-investment-return-measurement) | Implemented — verification recorded |
 | F04 | [Allocation targets and contribution planner](#f04-allocation-targets-and-contribution-planner) | Discovery complete — ready for planning |
 | F05 | [Bond maturity and coupon calendar](#f05-bond-maturity-and-coupon-calendar) | Discovery complete — ready for planning |
 | F06 | [Monthly review workspace](#f06-monthly-review-workspace) | Discovery complete — ready for planning |
@@ -97,7 +97,7 @@ Agreed across four discovery rounds:
 - State that returns depend on recorded history. A zero recorded income total does not establish that no income was earned.
 
 The measurement boundary is recorded in [ADR 0008](adr/0008-measure-return-on-invested-holdings.md).
-All interview questions and the final shared-understanding review are complete. F03 is ready for implementation planning.
+Implemented manual and CSV income records, historical return calculations, and Reports views. See [F03 implementation and verification](implementation/f03.md).
 Cash snapshots alone do not identify external cash flows; F03 does not infer contributions or withdrawals from those snapshots.
 
 ## F04 Allocation targets and contribution planner

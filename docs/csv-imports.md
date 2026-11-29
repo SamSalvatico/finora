@@ -10,3 +10,6 @@ Related domain documentation:
 
 
 Instrument CSVs accept optional `market`, `eodhd_ticker`, and `eodhd_exchange` columns. Ticker and exchange must both be present after resolving existing values. Blank or omitted fields preserve existing values. Confirm the listing’s quotation convention in the instrument form before fetching EODHD prices.
+
+
+Investment income CSVs use `date,account,instrument,payment_type,amount,note,currency`. Payment type is `dividend` or `coupon`. The net EUR amount must be nonnegative, including zero. Note and currency are optional. Record only receipts paid separately from trade settlement totals. Matching receipts require an explicit Keep or Skip decision. Keep preserves legitimate identical payments. The existing preview, atomic commit, and safe retry behavior applies. Income imports do not change holdings or broker cash.

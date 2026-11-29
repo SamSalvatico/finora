@@ -53,7 +53,7 @@ export function formatNumber(value: string | number | null | undefined) {
 }
 export function displayField(field: string, value: string | boolean | null | undefined) {
   if (typeof value === "boolean") return String(value);
-  return value && ["quantity", "quote", "fee", "actualTotal", "actual_total", "balance"].includes(field) && /^-?\d+(?:\.\d+)?$/.test(value)
+  return value && ["quantity", "quote", "fee", "actualTotal", "actual_total", "balance", "amount"].includes(field) && /^-?\d+(?:\.\d+)?$/.test(value)
     ? formatNumber(value)
     : value;
 }

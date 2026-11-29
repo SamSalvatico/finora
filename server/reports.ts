@@ -1,3 +1,4 @@
+import { listIncome } from "./income.ts";
 import type { RealizedAmounts, RealizedDisposal, RealizedGroup, RealizedReport } from "../shared/realized.ts";
 import type Database from "better-sqlite3";
 import type {
@@ -55,10 +56,14 @@ function reportSources(db: Database.Database, filter: ReportFilter) {
 }
 
 export function historyRange(db: Database.Database, filter: ReportFilter) {
-  const { transactions, prices, snapshots, adjustments } = reportSources(db, filter);
+  const { accounts, instruments, transactions, prices, snapshots, adjustments } = reportSources(db, filter);
+  const accountIds = new Set(accounts.map(account => account.id));
+  const instrumentIds = new Set(instruments.map(instrument => instrument.id));
+  const payments = listIncome(db).filter(payment => accountIds.has(payment.accountId) && instrumentIds.has(payment.instrumentId));
   const usedInstruments = new Set(transactions.map((t) => t.instrumentId));
   const dates = [
     ...transactions,
+    ...payments,
     ...prices.filter((p) => usedInstruments.has(p.instrumentId)),
     ...(filter.includeCash ? [...snapshots, ...adjustments] : []),
   ].map((row) => row.date).sort();

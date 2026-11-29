@@ -40,6 +40,10 @@ In Transactions, Prices or Cash snapshots:
 
 Saving a new transaction also records its quote as the instrument price on that date when no price exists. This applies to manual entry, pasted batches, and CSV imports. Existing daily prices are preserved; the first saved transaction supplies a missing same-day price. The quote is used directly, without fees or settlement adjustments. Transaction and price save together or neither saves. Editing or deleting a transaction leaves price observations independent; edit prices separately. Cash snapshots remain independent.
 
+For an eligible broker transaction, **Adjust broker cash** optionally creates a linked cash change. The choice starts unchecked. Reports calculate cash from the latest snapshot plus selected changes dated strictly after that snapshot. A snapshot on the transaction date already includes that day's activity. The snapshot itself is never changed. Missing snapshots remain unknown. Pasted and imported transactions do not enable cash adjustments automatically.
+
+In **Investment income**, record separately paid dividends or coupons with their receipt date, account, instrument, net EUR amount, and optional note. Zero amounts and receipts after a sale are allowed. Use **Add income**, **Edit**, or **Delete** to maintain payments. The editor retains its draft when hidden. Saving closes the editor; **Save and add another income** retains payment context. These records do not change holdings or broker cash. Do not record income already included in a trade settlement again.
+
 ## Filter and sort tables
 
 Saved records and report tables share a search field and a **Filters** disclosure. Search names or identifiers. Select several values within a filter to match any of them; different filters combine with AND. Date and number ranges include both bounds. Optional values have **Missing** and **Present** filters. Invalid input keeps that field's last valid criterion and shows an explanation.
@@ -70,18 +74,26 @@ Changing the pasted source clears the previous preview and requires **Preview ro
 
 Reports open on the last 12 months. Select From and To dates and account/asset-type filters, then choose **Update reports** to apply them together. Date shortcuts apply the selected filters immediately: **Last 12 months**, **This month**, **This year**, and **All recorded history**. The last option expands the range from the first matching record through today (or a later recorded date).
 
-The overview and missing-observation warnings stay visible. Four independent sections hold the detailed reports. Asset history starts open; the other sections start closed. Changing filters preserves open sections.
+The overview and missing-observation warnings stay visible. Six independent sections hold the detailed reports. Asset history starts open; the other sections start closed. Changing filters preserves open sections.
 
 - **Asset history:** end-of-day step lines for total financial assets, investments, and cash across the selected range. Missing values leave gaps.
 - **Allocation and concentration:** horizontal bars at the To date, grouped by exposure, asset type, account, or instrument. The same instrument combines across selected accounts. Cash stays separate except in the account view. Mixed and Unspecified exposures remain visible; historical reports use current classifications.
 - **Unrealized profit/loss:** signed amounts and remaining purchase cost for instruments still held at the To date. Purchases before the From date are included; fully sold holdings remain in the detailed records.
-- **Holdings and source observations:** quantities, costs, values, cash snapshots, and daily source dates. Tables provide the exact report values alongside charts.
+- **Investment return:** annualized money-weighted return using XIRR, EUR period gain, opening/closing market values, recorded income, and individual cash flows. Overall, instrument, and account results include relevant closed accounts and sold investments.
+- **Realized profit/loss:** signed disposal proceeds minus weighted-average purchase cost allocated to sales and redemptions during the period. The cost-based percentage is not annualized. Separate income payments are excluded; settlement totals remain authoritative.
+- **Holdings and source observations:** quantities, costs, values, observed or calculated cash, and daily source dates. Tables provide the report values alongside charts.
 
 Allocation percentages require a complete selection, no negative balances, and a positive total. Otherwise reports show signed EUR amounts and identify partial values. Missing cash prevents the combined total but does not prevent profit/loss on fully priced investments.
 
 Reports use transactions and observations on or before each date, carried forward with their source dates. Missing prices or cash make the combined valuation **incomplete**: the known subtotal is separate, chart points have gaps, and full wealth comparisons are unavailable. Explicit zero balances and zero holdings are known values. For a broker that never holds cash, edit it in **Accounts & instruments** and turn off **This account holds cash**. Its investments remain included, while its cash is excluded without a missing-snapshot warning. Existing snapshots are retained and become reportable again if the setting is enabled. Existing and newly imported accounts hold cash by default. Older observations retain their visible dates; completeness does not measure observation age.
 
 Unrealized profit/loss is recorded value minus remaining purchase cost, before sale fees and taxes. Period wealth change includes new savings and is **not investment return**. A zero starting value has no percentage change.
+
+Investment return opens at the end of the day before From and closes at the end of To. Trades and separately recorded income include both period dates. Purchases are negative investment flows; sales, redemptions, and income supply signed receipts. Aggregate XIRR uses combined cash flows, rather than averaging rates. Cash balances and the cash adjustment choice do not affect investment return.
+
+Missing required boundary prices make full return and gain unavailable. Zero holdings need no price. Older prices can carry forward with source dates and age warnings; future prices are excluded. Short cash-flow spans carry an annualization warning. XIRR shows **Not available** when signs, elapsed time, numerical stability, or a unique solution cannot be established. Known monetary amounts remain visible.
+
+Return results depend on recorded trades, income, and prices. Unsupported transfers and missing income can make history incomplete. Recorded income of zero does not establish that no income was earned. The app does not infer or split embedded settlement components. Time-weighted return and new transfer or opening-position entry types remain outside this version. See [F03 implementation](docs/implementation/f03.md) for calculation limits.
 
 ## Verify
 
@@ -97,7 +109,7 @@ Node tests cover decimal financial histories, input normalization, migrations/re
 
 Verified on macOS arm64 with Node 26.13.0 and npm 11.20.0: clean locked install, native SQLite loading/reopening, type checking, production build, 28 Node/API checks and 17 Chromium workflows. Production HTTP was additionally checked across server and browser restarts, including historical rollback, independent cash, corrected totals, local-origin write protection and desktop/mobile rendering.
 
-Automatic imports/pricing, FX, tax calculations, income ledgers, backup/restore actions, PDF reports and return attribution are deferred. The server computes reports from source records on request; no background jobs or persistent derived-data caches are required. A report request loads source records once and advances holdings and observations in date order.
+Allocation targets, bond payment schedules, monthly reviews, and backup/restore remain pending. FX, tax calculations, PDF reports, and time-weighted return remain deferred. The server computes reports from source records on request; no background jobs or persistent derived-data caches are required. A report request loads source records once and advances holdings and observations in date order.
 
 The final independent review identified delayed-save draft/duplicate risks, stale pasted-source review, and repeated work in long-range reports. All four findings were fixed with regression checks. The report fixture with eight holdings, 20,000 observations and 366 output dates completed in approximately 21 ms on the verified local runtime.
 
@@ -105,9 +117,11 @@ Follow-up regression checks cover case-insensitive ISIN conflicts, preservation 
 
 ## CSV imports
 
-The Import screen documents every column and provides a downloadable template for accounts, instruments, cash snapshots, transactions, and prices. Each file may contain at most 300 data rows. Import accounts and instruments first, then transactions, cash snapshots, and prices; transaction imports supply missing prices on their dates; reports may remain incomplete until cash snapshots are added. Use ISO dates and dot-decimal numbers, and declare EUR or leave currency blank.
+The Import screen documents every column and provides a downloadable template for accounts, instruments, cash snapshots, transactions, investment income, and prices. Each file may contain at most 300 data rows. Import accounts and instruments first, then transactions, investment income, cash snapshots, and prices; transaction imports supply missing prices on their dates; reports may remain incomplete until cash snapshots are added. Use ISO dates and dot-decimal numbers, and declare EUR or leave currency blank.
 
 Import previews never overwrite existing records. Identical identified records are skipped; conflicts must be corrected in the app or the source file. Transaction references are optional, case-sensitive, and unique within an account. Stable references make recurring imports predictable; without them, financial matches require an explicit keep-or-skip decision. A skipped duplicate does not acquire a reference. If a save response is lost, use Retry save: it repeats the same import identity, so a committed import is not inserted again. If data changes after preview, preview it again before saving.
+
+Income CSV files use `date,account,instrument,payment_type,amount,note,currency`. Payment type is `dividend` or `coupon`; amount is the nonnegative net EUR receipt, including zero. Note and currency are optional. Matching payments require an explicit Keep or Skip decision. Keep preserves legitimate identical receipts. Income imports use the same atomic save and safe retry workflow and do not change cash.
 
 Instrument CSV files accept an optional `exposure` column: `unspecified`, `equity`, `government-bonds`, `corporate-bonds`, `money-market`, `mixed` or `other`, constrained by `asset_type`. Omit it or leave it blank to preserve an existing instrument's classification; new instruments default to `unspecified` (`equity` for stocks). Conflicting classifications require an explicit edit in Accounts & instruments.
 

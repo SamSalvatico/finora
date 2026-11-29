@@ -1,3 +1,5 @@
+import type { IncomeInput } from "../shared/income.ts";
+import { listIncome, normalizeIncome, saveIncome } from "./income.ts";
 import type Database from "better-sqlite3";
 import { createHash } from "node:crypto";
 import { DomainError } from "../shared/contracts.ts";
@@ -14,9 +16,10 @@ const fail = (message: string, field?: string): never => { throw new DomainError
 export function prepareImport(db: Database.Database, request: ImportReviewRequest): { preview: ImportPreview; createRows: Record<string, unknown>[]; updateRows: { id: string; patch: Record<string, unknown> }[] } {
  const parsed = parseImportCsv(request), errors: RowError[] = [...parsed.errors], rows: ImportPreviewRow[] = [], createRows: Record<string, unknown>[] = [];
  const accounts = listRecords(db, "accounts"), instruments = listRecords(db, "instruments"), transactions = listRecords(db, "transactions"), cash = listRecords(db, "cash"), prices = listRecords(db, "prices");
+ const incomes = request.kind === "income" ? listIncome(db) : [];
  const metadata: any[] = request.kind === "accounts" ? [...accounts] : [...instruments];
  const updateRows: { id: string; patch: Record<string, unknown> }[] = [];
- const pendingEntries: { row: number; value: EntryRow; view: ImportPreviewRow }[] = [];
+ const pendingEntries: { row: number; value: EntryRow | IncomeInput; view: ImportPreviewRow }[] = [];
  const choiceKeys = new Set<string>();
  function resolve<T extends Account | Instrument>(value: string, all: T[], field: "account" | "instrument" | "default_broker", isin = false): T {
   const matches = all.filter(x => x.id === value || ci(x.name) === ci(value) || (isin && "isin" in x && !!x.isin && ci(x.isin) === ci(value)));
@@ -55,6 +58,13 @@ export function prepareImport(db: Database.Database, request: ImportReviewReques
     const a = kind !== "prices" ? resolve(v.account, accounts, "account") : undefined;
     const i = kind !== "cash" ? resolve(v.instrument, instruments, "instrument", true) : undefined;
     view.resolved = { ...(a ? { account: { id: a.id, name: a.name } } : {}), ...(i ? { instrument: { id: i.id, name: i.name } } : {}) };
+    if (kind === "income") {
+     const value = normalizeIncome(db, { date: v.date, accountId: a!.id, instrumentId: i!.id, paymentType: v.payment_type as IncomeInput["paymentType"], amount: v.amount, note: v.note || "" });
+     const signature = (x: IncomeInput) => JSON.stringify([x.date,x.accountId,x.instrumentId,x.paymentType,x.amount]);
+     const matches = [...incomes.map(x=>({id:x.id,value:x})), ...pendingEntries.map(x=>({id:`row-${x.row}`,value:x.value as IncomeInput}))].filter(x=>signature(x.value)===signature(value)).map(x=>x.id).sort();
+     if (matches.length) { const key=hash(["income-duplicate",item.row,signature(value),matches]);view.duplicateKey=key;choiceKeys.add(key);const choice=request.choices?.[key];view.disposition=choice==="keep"?"create":choice==="skip"?"skip":"duplicate"; }
+     pendingEntries.push({row:item.row,value,view});continue;
+    }
     const raw: any = kind === "cash" ? { date: v.date, accountId: a!.id, balance: v.balance } : kind === "prices" ? { date: v.date, instrumentId: i!.id, quote: v.quote } : { date: v.date, accountId: a!.id, instrumentId: i!.id, action: v.action, quantity: v.quantity, quote: v.quote, fee: v.fee || "0", actualTotal: v.actual_total || null, note: v.note || "", transactionRef: v.transaction_ref || null };
     const value = normalizeEntryRow(db, kind, raw);
     if (kind !== "transactions") {
@@ -88,7 +98,7 @@ export function prepareImport(db: Database.Database, request: ImportReviewReques
  if (request.kind !== "accounts" && request.kind !== "instruments") {
   const selected = pendingEntries.filter(x => x.view.disposition === "create");
   if (selected.length) {
-   const validation = validateBatch(db, { kind: request.kind as EntryKind, rows: selected.map(x => x.value) });
+   const validation = request.kind === "income" ? { errors: [] as RowError[] } : validateBatch(db, { kind: request.kind as EntryKind, rows: selected.map(x => x.value as EntryRow) });
    for (const error of validation.errors) { const original = error.row ? selected[error.row - 1] : undefined; errors.push({ ...error, row: original?.row }); if (original) original.view.disposition = "error"; }
    selected.filter(x => x.view.disposition === "create").forEach(x => createRows.push(x.value as unknown as Record<string, unknown>));
   }
@@ -96,7 +106,7 @@ export function prepareImport(db: Database.Database, request: ImportReviewReques
  const created = rows.filter(r => r.disposition === "create").length, skipped = rows.filter(r => r.disposition === "skip").length;
  const updated = rows.filter(r => r.disposition === "update").length;
  const preview: ImportPreview = { ...(updated ? {updated} : {}), kind: request.kind, rows, errors, created, skipped, canSave: !errors.length && !rows.some(r => r.disposition === "duplicate" || r.disposition === "error"), reviewToken: "" };
- preview.reviewToken = hash([request.kind, request.csv, Object.entries(request.choices ?? {}).sort(), rows, errors, accounts, instruments, transactions, cash, prices]);
+ preview.reviewToken = hash([request.kind, request.csv, Object.entries(request.choices ?? {}).sort(), rows, errors, accounts, instruments, transactions, cash, prices, incomes]);
  return { preview, createRows, updateRows };
 }
 export function previewImport(db: Database.Database, request: ImportReviewRequest): ImportPreview { return prepareImport(db, request).preview; }
@@ -114,7 +124,8 @@ export function commitImport(db: Database.Database, request: ImportCommitRequest
   if (!preview.canSave) throw new DomainError("Import requires correction or duplicate decisions", 422, preview.errors.length ? preview.errors : [{ message: "Review duplicate decisions" }]);
   if (request.kind === "accounts" || request.kind === "instruments") for (const row of createRows) createMetadata(db, request.kind, row);
   if (request.kind === "instruments") for (const row of updateRows) mutateRecord(db,"instruments",[row.id],row.patch);
-  if (request.kind !== "accounts" && request.kind !== "instruments" && createRows.length) saveBatch(db, { kind: request.kind, rows: createRows as EntryRow[] }, false);
+  if (request.kind === "income") for (const row of createRows) saveIncome(db,row as IncomeInput);
+  if (request.kind !== "accounts" && request.kind !== "instruments" && request.kind !== "income" && createRows.length) saveBatch(db, { kind: request.kind, rows: createRows as EntryRow[] }, false);
   const result = { importId: request.importId, created: preview.created, skipped: preview.skipped, ...(preview.updated ? {updated:preview.updated} : {}) };
   db.prepare("INSERT INTO import_receipts(id,fingerprint,result) VALUES(?,?,?)").run(request.importId, fingerprint, JSON.stringify(result));
   return result;

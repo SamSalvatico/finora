@@ -23,3 +23,8 @@ test("preview formatting only rounds valid financial values", () => {
   assert.equal(display.displayField("transaction_ref", "000123"), "000123");
   assert.equal(display.displayField("note", "108.8315789473684"), "108.8315789473684");
 });
+
+test('income preview follows the shared EUR decimal display convention', () => {
+  assert.equal(display.displayField('amount', '1.005'), '1.01');
+  assert.equal(display.displayField('amount', '0'), '0.00');
+});

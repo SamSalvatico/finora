@@ -46,7 +46,7 @@ export function Import({ onSaved, onPendingChange }: { onSaved: () => void; onPe
  function download() { const url = URL.createObjectURL(new Blob([csvTemplate(kind)], { type: "text/csv;charset=utf-8" })); const a = document.createElement("a"); a.href = url; a.download = `${kind}-template.csv`; a.click(); URL.revokeObjectURL(url); }
  return <section>
   <h1>Import CSV</h1>
-  <p>Import accounts and instruments first, then transactions, cash snapshots and prices. Each file can contain up to 300 data rows. Existing data is never overwritten.</p>
+  <p>Import accounts and instruments first, then transactions, investment income, cash snapshots and prices. Each file can contain up to 300 data rows. Existing data is never overwritten.</p>
   <label className="field field-short">CSV type <select aria-label="CSV type" value={kind} onChange={e => { reset(); setKind(e.target.value as ImportKind); setBusy(false); }}>{(Object.keys(importFormats) as ImportKind[]).map(k => <option key={k} value={k}>{importFormats[k].label}</option>)}</select></label>
   <h2>{format.label} column guide</h2>
   <p>Use exact headers. Dates use YYYY-MM-DD; numbers use dot decimals without thousands separators. Blank currency means EUR.</p>
