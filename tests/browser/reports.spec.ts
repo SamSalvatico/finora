@@ -123,7 +123,7 @@ test("period comparison identifies missing observations at each date until resol
   await expect(start).toHaveCount(0);
   await expect(page.getByRole("region", { name: /^(Start|End) date ·/ })).toHaveCount(0);
   await expect(page.getByText(/Full wealth change is unavailable/)).toHaveCount(0);
-  await expect(page.locator(".comparison dd").last()).toHaveText("0.00%");
+  await expect(page.locator(".comparison").first().locator("dd").last()).toHaveText("0.00%");
 });
 
 test("period comparison distinguishes a missing end price from a zero starting value", async ({ page, request }) => {

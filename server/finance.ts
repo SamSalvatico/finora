@@ -11,7 +11,7 @@ export const Decimal = BaseDecimal.clone({
   toExpNeg: -100000,
   toExpPos: 100000,
 });
-export function purchaseCost(
+export function settlementTotal(
   transaction: TransactionInput,
   quotation: Quotation,
 ): string {
@@ -20,8 +20,12 @@ export function purchaseCost(
   return new Decimal(transaction.quantity)
     .times(transaction.quote)
     .div(quotation === "percentage" ? 100 : 1)
-    .plus(transaction.fee)
+    .plus(new Decimal(transaction.fee).times(transaction.action === "buy" ? 1 : -1))
     .toString();
+}
+// Actual totals already include fees; zero is authoritative for every action.
+export function purchaseCost(transaction: TransactionInput, quotation: Quotation): string {
+  return settlementTotal({ ...transaction, action: "buy" }, quotation);
 }
 export type HoldingState = {
   quantity: string;

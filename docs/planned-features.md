@@ -8,7 +8,7 @@ The list order does not set implementation priority.
 
 | ID | Feature | Status |
 | --- | --- | --- |
-| F01 | [Realized profit/loss](#f01-realized-profit-and-loss) | Discovery complete — ready for planning |
+| F01 | [Realized profit/loss](#f01-realized-profit-and-loss) | Implemented — verification recorded |
 | F02 | [Optional broker cash adjustment](#f02-optional-broker-cash-adjustment) | Discovery complete — ready for planning |
 | F03 | [Investment return measurement](#f03-investment-return-measurement) | Discovery complete — ready for planning |
 | F04 | [Allocation targets and contribution planner](#f04-allocation-targets-and-contribution-planner) | Discovery complete — ready for planning |
@@ -38,7 +38,7 @@ Agreed across three discovery rounds:
 - Show EUR results and nonannualized percentages based on allocated purchase cost. Zero allocated cost gives an unavailable percentage.
 - Accept zero settlement totals and negative calculated proceeds without limiting losses to purchase cost.
 
-All interview questions and the final shared-understanding review are complete. F01 is ready for implementation planning.
+Implemented from the approved discovery. See [F01 implementation and acceptance evidence](implementation/f01.md).
 
 ## F02 Optional broker cash adjustment
 

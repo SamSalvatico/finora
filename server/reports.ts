@@ -1,3 +1,4 @@
+import type { RealizedAmounts, RealizedDisposal, RealizedGroup, RealizedReport } from "../shared/realized.ts";
 import type Database from "better-sqlite3";
 import type {
   ReportFilter,
@@ -12,6 +13,7 @@ import { parseDate } from "../shared/input.ts";
 import { listRecords } from "./records.ts";
 import {
   Decimal,
+  settlementTotal,
   advanceHolding,
   emptyHolding,
   type HoldingState,
@@ -251,4 +253,53 @@ export function comparePeriod(
         ? "Starting value is zero"
         : null,
   };
+}
+
+
+function realizedAmounts(rows: readonly RealizedAmounts[]): RealizedAmounts {
+  const sum = (field: "netProceeds" | "allocatedCost" | "fees" | "profitLoss") =>
+    rows.reduce((total, row) => total.plus(row[field]), new Decimal(0)).toString();
+  const allocatedCost = sum("allocatedCost"), profitLoss = sum("profitLoss");
+  return {
+    netProceeds: sum("netProceeds"), allocatedCost, fees: sum("fees"), profitLoss,
+    percentage: new Decimal(allocatedCost).isZero() ? null : new Decimal(profitLoss).div(allocatedCost).times(100).toString(),
+  };
+}
+
+export function realizedProfitLoss(db: Database.Database, from: string, to: string, filter: ReportFilter): RealizedReport {
+  range(from, to);
+  const { accounts, instrumentById, transactions } = reportSources(db, filter);
+  const accountById = new Map(accounts.map(account => [account.id, account]));
+  const states = new Map<string, HoldingState>();
+  const disposals: RealizedDisposal[] = [];
+  for (const transaction of transactions) {
+    if (transaction.date > to) break;
+    const key = JSON.stringify([transaction.accountId, transaction.instrumentId]);
+    const before = states.get(key) ?? emptyHolding();
+    const instrument = instrumentById.get(transaction.instrumentId)!;
+    const after = advanceHolding(before, transaction, instrument.quotation);
+    states.set(key, after);
+    if (transaction.action === "buy" || transaction.date < from) continue;
+    const allocatedCost = new Decimal(before.remainingCost).minus(after.remainingCost).toString();
+    const netProceeds = settlementTotal(transaction, instrument.quotation);
+    const profitLoss = new Decimal(netProceeds).minus(allocatedCost).toString();
+    disposals.push({
+      transactionId: transaction.id, date: transaction.date, withinDayOrder: transaction.withinDayOrder,
+      action: transaction.action, accountId: transaction.accountId,
+      accountName: accountById.get(transaction.accountId)!.name,
+      instrumentId: transaction.instrumentId, instrumentName: instrument.name,
+      assetType: instrument.assetType, quantity: transaction.quantity, actualTotal: transaction.actualTotal,
+      ...realizedAmounts([{ netProceeds, allocatedCost, fees: transaction.fee, profitLoss, percentage: null }]),
+    });
+  }
+  const groups = (field: "accountId" | "instrumentId", name: "accountName" | "instrumentName"): RealizedGroup[] => {
+    const rows = new Map<string, RealizedDisposal[]>();
+    for (const disposal of disposals) {
+      const group = rows.get(disposal[field]) ?? [];
+      group.push(disposal); rows.set(disposal[field], group);
+    }
+    return [...rows].map(([id, values]) => ({ id, name: values[0][name], ...realizedAmounts(values) }))
+      .sort((a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id));
+  };
+  return { from, to, total: realizedAmounts(disposals), byInstrument: groups("instrumentId", "instrumentName"), byAccount: groups("accountId", "accountName"), disposals };
 }

@@ -1,0 +1,95 @@
+import { assetTypes as supportedAssetTypes, exposureLabels } from "../shared/contracts.ts";
+import type { Collection } from "./records.ts";
+export const text = { type: "string", minLength: 1, maxLength: 1000 };
+const decimal = {
+  type: "string",
+  pattern: "^-?\\d+(?:\\.\\d+)?$",
+  maxLength: 1000,
+};
+export const day = { type: "string", pattern: "^\\d{4}-\\d{2}-\\d{2}$" };
+const nullableDay = { anyOf: [day, { type: "null" }] };
+const fields = {
+  accounts: {
+    name: text,
+    institution: text,
+    kind: { enum: ["bank", "broker"], type: "string" },
+    trackingStart: nullableDay,
+    trackingEnd: nullableDay,
+    holdsCash: { type: "boolean" },
+  },
+  instruments: {
+    name: text,
+    isin: { anyOf: [text, { type: "null" }] },
+    assetType: { type: "string", enum: supportedAssetTypes },
+    exposure: { type: "string", enum: Object.keys(exposureLabels) },
+    quotation: { type: "string", enum: ["per-unit", "percentage"] },
+    defaultBrokerId: { anyOf: [text, { type: "null" }] },
+    market: { anyOf: [text, { type: "null" }] },
+    eodhdTicker: { anyOf: [text, { type: "null" }] },
+    eodhdExchange: { anyOf: [text, { type: "null" }] },
+    eodhdQuotationConfirmed: { type: "boolean" },
+  },
+  transactions: {
+    date: day,
+    accountId: text,
+    instrumentId: text,
+    action: { type: "string", enum: ["buy", "sell", "redemption"] },
+    quantity: decimal,
+    quote: decimal,
+    fee: decimal,
+    actualTotal: { anyOf: [decimal, { type: "null" }] },
+    note: { type: "string", maxLength: 10000 },
+    transactionRef: { anyOf: [{ type: "string", maxLength: 1000 }, { type: "null" }] },
+  },
+  prices: { date: day, instrumentId: text, quote: decimal },
+  cash: { date: day, accountId: text, balance: decimal },
+};
+const required = {
+  accounts: ["name", "institution", "kind"],
+  instruments: ["name", "assetType", "quotation"],
+  transactions: [
+    "date",
+    "accountId",
+    "instrumentId",
+    "action",
+    "quantity",
+    "quote",
+    "fee",
+  ],
+  prices: ["date", "instrumentId", "quote"],
+  cash: ["date", "accountId", "balance"],
+};
+export function rowSchema(kind: Collection, patch = false) {
+  return {
+    type: "object",
+    properties: fields[kind],
+    required: patch ? [] : required[kind],
+    additionalProperties: false,
+    minProperties: 1,
+  };
+}
+export const batchSchema = {
+  type: "object",
+  properties: {
+    kind: { type: "string", enum: ["transactions", "prices", "cash"] },
+    rows: { type: "array", minItems: 1, items: { type: "object" } },
+    acknowledgedDuplicateKeys: { type: "array", items: text },
+  },
+  required: ["kind", "rows"],
+  additionalProperties: false,
+  allOf: (["transactions", "prices", "cash"] as const).map((kind) => ({
+    if: { properties: { kind: { const: kind } } },
+    then: { properties: { rows: { type: "array", items: rowSchema(kind) } } },
+  })),
+};
+const importProperties = {
+  kind: { type: "string", enum: ["accounts", "instruments", "cash", "transactions", "prices"] },
+  csv: { type: "string" },
+  choices: { type: "object", maxProperties: 300, additionalProperties: { type: "string", enum: ["keep", "skip"] } },
+};
+export const importSchema = (commit: boolean) => ({
+  type: "object", properties: { ...importProperties, ...(commit ? { importId: text, reviewToken: text } : {}) },
+  required: commit ? ["kind", "csv", "importId", "reviewToken"] : ["kind", "csv"], additionalProperties: false,
+});
+
+export const selectedBody = { type: "object", properties: { date: day, ids: { type: "array", minItems: 1, maxItems: 300, uniqueItems: true, items: text } }, required: ["date", "ids"], additionalProperties: false };

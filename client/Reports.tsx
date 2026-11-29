@@ -1,3 +1,5 @@
+import type { RealizedReport as RealizedReportData } from "../shared/realized.ts";
+import { RealizedReport } from "./RealizedReport.tsx";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import type {
   Account,
@@ -39,6 +41,7 @@ export function Reports({
   const [report, setReport] = useState<HoldingsReport | null>(null),
     [series, setSeries] = useState<WealthPoint[]>([]),
     [comparison, setComparison] = useState<PeriodComparison | null>(null),
+    [realized, setRealized] = useState<RealizedReportData | null>(null),
     [error, setError] = useState(""),
     [loading, setLoading] = useState(false);
   const serial = useRef(0);
@@ -79,15 +82,17 @@ export function Reports({
       range.set("to", end);
       const held = new URLSearchParams(filter);
       held.set("date", end);
-      const [r, s, c] = await Promise.all([
+      const [r, s, c, realizedResult] = await Promise.all([
         request<HoldingsReport>("/api/reports/holdings?" + held),
         request<WealthPoint[]>("/api/reports/wealth?" + range),
         request<PeriodComparison>("/api/reports/comparison?" + range),
+        request<RealizedReportData>("/api/reports/realized?" + range),
       ]);
       if (sequence === serial.current) {
         setReport(r);
         setSeries(s);
         setComparison(c);
+        setRealized(realizedResult);
         setAppliedScope(`${account ? accounts.find(a => a.id === account)?.name ?? account : "All accounts"} · ${asset ? asset.toUpperCase() : "All investments"} · ${cash ? "Cash included" : "Cash excluded"}`);
       }
     } catch (e) {
@@ -299,6 +304,9 @@ export function Reports({
           <ReportSection id="profit-loss" title="Unrealized profit/loss" context={`${displayDate(report.date)} · ${money(report.unrealizedProfitLoss)}`}>
             <ProfitLossReport report={report} />
           </ReportSection>
+          {realized && <ReportSection id="realized-profit-loss" title="Realized profit/loss" context={`${displayDate(realized.from)} – ${displayDate(realized.to)} · ${money(realized.total.profitLoss)}`}>
+            <RealizedReport report={realized} />
+          </ReportSection>}
           <ReportSection id="holdings" title="Holdings and source observations" context={`${displayDate(report.date)} · ${report.holdings.length} holdings · ${report.cash.length} cash balances · ${report.complete ? "Complete" : "Incomplete"}`}>
           <TableControls definition={holdingsDefinition} view={holdingsView} reportOnly />
           <div className="table-scroll">
