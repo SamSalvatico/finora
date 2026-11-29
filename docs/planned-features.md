@@ -12,7 +12,7 @@ The list order does not set implementation priority.
 | F02 | [Optional broker cash adjustment](#f02-optional-broker-cash-adjustment) | Implemented — verification recorded |
 | F03 | [Investment return measurement](#f03-investment-return-measurement) | Implemented — verification recorded |
 | F04 | [Allocation targets and contribution planner](#f04-allocation-targets-and-contribution-planner) | Implemented — verification recorded |
-| F05 | [Bond maturity and coupon calendar](#f05-bond-maturity-and-coupon-calendar) | Discovery complete — ready for planning |
+| F05 | [Bond maturity and coupon calendar](#f05-bond-maturity-and-coupon-calendar) | Implemented — verification recorded |
 | F06 | [Monthly review workspace](#f06-monthly-review-workspace) | Discovery complete — ready for planning |
 | F07 | [Backup and restore](#f07-backup-and-restore) | Discovery complete — ready for planning |
 
@@ -154,7 +154,7 @@ Agreed across four discovery rounds:
 - Keep scheduled gross coupon and principal totals separate; show known subtotals and unknown component counts without claiming completeness or an unpaid net balance.
 - Keep incomplete schedules editable, flag missing bond terms, and retain relevant events for closed accounts or zero current holdings.
 
-All interview questions and the final shared-understanding review are complete. F05 is ready for implementation planning.
+F05 implements manual schedules, account forecasts and explicit actual-record links. See [implementation details and verification](implementation/f05.md). Schedule CSV import remains deferred. Integrated verification passed 192 unit/API tests, typecheck, production build and 84 browser tests.
 
 ## F06 Monthly review workspace
 

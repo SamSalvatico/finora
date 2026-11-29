@@ -1,0 +1,12 @@
+import type { Quotation } from './contracts.ts';
+export const receiptLabels = { unconfirmed: 'Unconfirmed', partial: 'Partly received', received: 'Received', 'not-expected': 'Not expected' } as const;
+export type ReceiptStatus = keyof typeof receiptLabels;
+export type BondPaymentInput = { instrumentId: string; date: string; paymentType: 'coupon' | 'principal'; amount: string | null; referenceDate?: string | null; note?: string };
+export type BondPayment = BondPaymentInput & { id: string; basis: Quotation };
+export type ActualLink = { kind: 'income' | 'redemption'; id: string; combined?: boolean };
+export type BondReceiptInput = { status: ReceiptStatus; note?: string; quantityOverride?: string | null; links?: ActualLink[] };
+export type BondActual = { kind: ActualLink['kind']; id: string; instrumentId: string; accountId: string; date: string; amount: string; components: string[] };
+export type BondForecast = { id: string; paymentId: string; instrumentId: string; accountId: string; date: string; paymentType: BondPayment['paymentType']; basis: Quotation; referenceDate: string; effectiveDate: string; quantity: string; derivedQuantity: string; quantityOverride: string | null; overridden: boolean; gross: string | null; status: ReceiptStatus; note: string; needsReview: boolean; links: ActualLink[] };
+export type BondSubtotal = { known: string; unknown: number };
+export type BondCalendar = { today: string; from: string; to: string; payments: BondPayment[]; accountRows: BondForecast[]; rows: BondForecast[]; awaiting: BondForecast[]; totals: {coupon: BondSubtotal; principal: BondSubtotal}; actuals: BondActual[]; actualNet: string; candidates: BondActual[]; quality: {instrumentId:string;reason:string}[]; indicators:{due30:number;dueToday:number;past:number} };
+export type BondCalendarFilter = { today?: string; from?: string; to?: string; accountId?: string; instrumentId?: string; paymentType?: string; status?: string; search?: string };

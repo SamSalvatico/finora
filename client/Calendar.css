@@ -1,0 +1,15 @@
+.bond-calendar .bond-indicators { display:flex; flex-wrap:wrap; gap:var(--space-4); padding-block:var(--space-3); border-bottom:1px solid var(--border); font-size:var(--text-small); }
+.bond-calendar .bond-visible-filters { display:flex; flex-wrap:wrap; gap:var(--space-4); margin-block:var(--space-4); }
+.bond-calendar .bond-visible-filters label { flex:1 1 12rem; max-width:28rem; }
+.bond-calendar .bond-month { margin-block:var(--space-5); }
+.bond-calendar .bond-agenda-table { min-width:48rem; }
+.bond-calendar .incomplete { display:block; font-weight:var(--weight-label); }
+.bond-calendar .bond-receipt-editor { margin-top:var(--space-6); scroll-margin-top:var(--space-4); }
+.bond-calendar .bond-receipt-editor h2 { margin-top:0; }
+.bond-calendar .bond-combined-check { margin-top:var(--space-3); }
+.bond-calendar .report-filters label { min-width:0; }
+.bond-calendar .notice h3 { margin-top:0; }
+.bond-calendar .notice ul { margin-bottom:0; }
+.bond-calendar table[aria-label="Shared bond schedules"] { min-width:58rem; }
+.bond-calendar table[aria-label="Linked actual receipts"] { min-width:44rem; }
+.bond-calendar time { white-space:nowrap; }

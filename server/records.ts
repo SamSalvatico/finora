@@ -519,6 +519,8 @@ export function normalizeMetadata(
         !db.prepare("SELECT 1 FROM accounts WHERE id = ? AND kind = 'broker'").get(row.defaultBrokerId))
     )
       failure("defaultBrokerId", "Choose an existing broker account");
+    if (row.assetType !== "bond" && db.prepare("SELECT 1 FROM bond_payments WHERE instrument_id=? LIMIT 1").get(row.id))
+      failure("assetType", "Delete this bond’s forecast schedule before changing its asset type. Actual records remain preserved.");
     const allowed = exposuresByAssetType[row.assetType as AssetType];
     if (!Object.hasOwn(exposuresByAssetType, row.assetType))
       failure("assetType", "Choose a supported asset type");

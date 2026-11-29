@@ -3,8 +3,8 @@ import { seed } from "./helpers.ts";
 
 async function scope(page: import("@playwright/test").Page, accountId: string) {
   await page.getByLabel("Report account").selectOption(accountId);
-  await page.getByLabel("From date").fill("01/01/2026");
-  await page.getByLabel("To date").fill("31/01/2026");
+  await page.getByLabel("From date",{exact:true}).fill("01/01/2026");
+  await page.getByLabel("To date",{exact:true}).fill("31/01/2026");
   await page.getByRole("button", { name: "Update reports" }).click();
   await expect(page.getByRole("button", { name: "Update reports" })).toBeEnabled();
 }
@@ -74,13 +74,13 @@ test("realized report shows verified settlements, fixed totals and responsive st
   await expect(page.getByRole("status", { name: "", exact: true }).filter({ hasText: "Loading recorded history" })).toBeVisible();
   await page.screenshot({ path: test.info().outputPath("f01-loading.png"), fullPage: true });
   await expect(page.getByRole("button", { name: "Update reports" })).toBeEnabled();
-  await page.getByLabel("From date").fill("31/02/2026");
+  await page.getByLabel("From date",{exact:true}).fill("31/02/2026");
   await page.getByRole("button", { name: "Update reports" }).click();
   await expect(page.getByRole("alert")).toContainText("previous report");
   await expect(section.getByTestId("realized-profit-loss-total")).toHaveText("119.00 EUR");
   await page.screenshot({ path: test.info().outputPath("f01-error.png"), fullPage: true });
-  await page.getByLabel("From date").fill("01/02/2026");
-  await page.getByLabel("To date").fill("28/02/2026");
+  await page.getByLabel("From date",{exact:true}).fill("01/02/2026");
+  await page.getByLabel("To date",{exact:true}).fill("28/02/2026");
   await page.getByRole("button", { name: "Update reports" }).click();
   await expect(section).toContainText("No sales or redemptions");
   await expect(section.getByTestId("realized-profit-loss-total")).toHaveText("0.00 EUR");

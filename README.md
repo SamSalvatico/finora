@@ -44,6 +44,16 @@ For an eligible broker transaction, **Adjust broker cash** optionally creates a 
 
 In **Investment income**, record separately paid dividends or coupons with their receipt date, account, instrument, net EUR amount, and optional note. Zero amounts and receipts after a sale are allowed. Use **Add income**, **Edit**, or **Delete** to maintain payments. The editor retains its draft when hidden. Saving closes the editor; **Save and add another income** retains payment context. These records do not change holdings or broker cash. Do not record income already included in a trade settlement again.
 
+## Bond calendar
+
+Use **Calendar** to enter shared coupon and final principal repayment schedules for individual bonds. Enter gross EUR per unit or per EUR 100 nominal for each payment. Amounts can remain unknown; zero is a known amount. The agenda starts with the next 12 months and shows in-app payment reminders.
+
+Forecasts use each account's recorded quantity at the reference date, defaulting to the day before payment and capped at today. You can enter a reference date or an account quantity override, including zero. Reference quantities are estimates and do not change holdings.
+
+Use **Review receipt** to select Unconfirmed, Partly received, Received, or Not expected. Received states need existing compatible coupon income or redemption records. Not expected needs a note. Explicitly identify coupons included in a combined redemption; its actual net total counts once without a payment split.
+
+Scheduled gross coupons and principal totals stay separate from actual net receipts. Receipt-status and search filters change visible agenda rows only. Relevant corrections require review. Deleting schedules preserves actual financial records. Schedule CSV import is deferred; income CSV import remains available.
+
 ## Filter and sort tables
 
 Saved records and report tables share a search field and a **Filters** disclosure. Search names or identifiers. Select several values within a filter to match any of them; different filters combine with AND. Date and number ranges include both bounds. Optional values have **Missing** and **Present** filters. Invalid input keeps that field's last valid criterion and shows an explanation.

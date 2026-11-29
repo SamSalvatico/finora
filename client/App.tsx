@@ -1,3 +1,4 @@
+import { Calendar } from "./Calendar.tsx";
 import { Income } from "./Income.tsx";
 import { useEffect, useState, useRef, lazy, Suspense } from "react";
 import type { Account, Instrument, EntryKind } from "../shared/contracts.ts";
@@ -14,7 +15,7 @@ import { Eodhd } from "./Eodhd.tsx";
 import { TableStateProvider } from "./TableControls.tsx";
 import "./styles.css";
 export function App() {
-  const [view, setView] = useState<EntryKind | "income" | "reports" | "metadata" | "import" | "eodhd" | "planning">(
+  const [view, setView] = useState<EntryKind | "calendar" | "income" | "reports" | "metadata" | "import" | "eodhd" | "planning">(
       "transactions",
     ),
     [revision, setRevision] = useState(0),
@@ -70,6 +71,7 @@ export function App() {
                 ["transactions", "Transactions"],
                 ["prices", "Prices"],
                 ["income", "Investment income"],
+                ["calendar", "Calendar"],
                 ["eodhd", "Automatic pricing"],
                 ["cash", "Cash snapshots"],
                 ["reports", "Reports"],
@@ -137,7 +139,8 @@ export function App() {
               setView("metadata");
               requestAnimationFrame(() => document.getElementById("instrument-settings")?.focus());
             }} /></div>
-            {view === "income" ? <Income accounts={accounts} instruments={instruments} revision={revision} onSaved={changed} onPendingChange={setPending}/> : view === "metadata" || view === "import" || view === "eodhd" ? null : view === "reports" ? (
+            <div hidden={view !== "calendar"}><Calendar active={view === "calendar"} accounts={accounts} instruments={instruments} revision={revision} onSaved={changed} onPendingChange={setPending}/></div>
+            {view === "calendar" ? null : view === "income" ? <Income accounts={accounts} instruments={instruments} revision={revision} onSaved={changed} onPendingChange={setPending}/> : view === "metadata" || view === "import" || view === "eodhd" ? null : view === "reports" ? (
               <Suspense fallback={<p role="status" className="loading">Loading reports…</p>}>
                 <Reports accounts={accounts} revision={revision} />
               </Suspense>
