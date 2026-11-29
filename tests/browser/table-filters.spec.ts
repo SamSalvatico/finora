@@ -1,6 +1,28 @@
 import { test, expect } from "@playwright/test";
 import { seed } from "./helpers.ts";
 
+test("metadata table filters reset independently and support assigned or unassigned brokers", async ({ page, request }) => {
+  const { a, i } = await seed(request, "metadata-filters");
+  await request.post("/api/instruments", { data: { name: "Assigned metadata-filters", assetType: "etf", quotation: "per-unit", defaultBrokerId: a.id } });
+  await page.goto("/");
+  await page.getByRole("button", { name: "Accounts & instruments", exact: true }).click();
+  const accounts = page.getByRole("group", { name: "Accounts table controls", exact: true });
+  const instruments = page.getByRole("group", { name: "Instruments table controls", exact: true });
+  await accounts.getByRole("searchbox", { name: "Search accounts", exact: true }).fill(a.name);
+  await instruments.getByRole("searchbox", { name: "Search instruments", exact: true }).fill("metadata-filters");
+  await instruments.getByText("Filters", { exact: true }).click();
+  await instruments.getByLabel("Instruments Default broker: " + a.name, { exact: true }).check();
+  await expect(page.getByRole("table", { name: "Instruments", exact: true }).locator("tbody tr")).toHaveCount(1);
+  await instruments.getByLabel("Instruments Default broker: Unassigned", { exact: true }).check();
+  await expect(page.getByRole("table", { name: "Instruments", exact: true }).locator("tbody tr")).toHaveCount(2);
+  await accounts.getByRole("button", { name: "Reset filters", exact: true }).click();
+  await expect(instruments.getByRole("searchbox", { name: "Search instruments", exact: true })).toHaveValue("metadata-filters");
+  const row = page.getByRole("table", { name: "Instruments", exact: true }).getByRole("row").filter({ hasText: i.name });
+  await row.getByText("CSV ID", { exact: true }).click();
+  await expect(row.locator("code")).toHaveText(i.id);
+  await expect(row.getByRole("button", { name: "Edit instrument", exact: true })).toBeEnabled();
+});
+
 test("saved table controls retain invalid criteria and reset filters independently of sort", async ({ page, request }) => {
   const { a, i } = await seed(request, "table-controls");
   for (const [quote, ref] of [["10", "large"], ["2", "small"]]) {
@@ -10,7 +32,7 @@ test("saved table controls retain invalid criteria and reset filters independent
   const controls = page.getByRole("group", { name: "Saved transactions table controls", exact: true });
   const table = page.getByRole("table", { name: "Saved transactions" });
   await controls.getByRole("searchbox").fill(i.name);
-  await table.getByRole("button", { name: "Sort by Quote", exact: true }).click();
+  await table.getByRole("button", { name: "Quote", exact: true }).click();
   await expect(table.locator("tbody tr").first()).toContainText("small");
   await controls.getByText("Filters", { exact: true }).click();
   await controls.getByLabel("Saved transactions Quote minimum", { exact: true }).fill("5");
@@ -21,7 +43,7 @@ test("saved table controls retain invalid criteria and reset filters independent
   await expect(table.getByRole("button", { name: "Move earlier" })).toBeDisabled();
   await controls.getByRole("button", { name: "Reset filters", exact: true }).click();
   await expect(controls.getByRole("searchbox", { name: "Search saved transactions", exact: true })).toHaveValue("");
-  await expect(table.getByRole("columnheader", { name: "Sort by Quote", exact: true })).toHaveAttribute("aria-sort", "ascending");
+  await expect(table.getByRole("columnheader", { name: "Quote", exact: true })).toHaveAttribute("aria-sort", "ascending");
   await expect(table.getByRole("button", { name: "Move earlier" }).first()).toBeDisabled();
   await controls.getByRole("button", { name: "Restore default order" }).click();
   await expect(table.getByRole("button", { name: "Move earlier" }).first()).toBeEnabled();

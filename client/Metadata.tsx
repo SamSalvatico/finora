@@ -5,6 +5,9 @@ import { displayDate, parseDate } from "../shared/input.ts";
 import { fullySoldInstruments, isStale, latestDates, staleAfterDays } from "../shared/freshness.ts";
 import { request, write } from "./api.ts";
 import { useRecordEditor } from "./useRecordEditor.ts";
+import { accountTable, instrumentTable } from "./metadata-tables.ts";
+import { TableControls, SortHeader, useTableView } from "./TableControls.tsx";
+import { queryRows } from "./table-query.ts";
 const staleDays = staleAfterDays(import.meta.env.VITE_STALE_AFTER_DAYS);
 export function Metadata({
   accounts,
@@ -59,6 +62,11 @@ export function Metadata({
       {showStale && isStale(date, staleDays) && <span className="stale-badge">Stale</span>}
     </div>;
   }
+  const observationContext = { loading: !observations, failed: observationError, snapshots: observations?.snapshots ?? {}, prices: observations?.prices ?? {} };
+  const accountDefinition = accountTable(accounts, observationContext);
+  const instrumentDefinition = instrumentTable(instruments, accounts, observationContext);
+  const accountView = useTableView(accountDefinition, accounts);
+  const instrumentView = useTableView(instrumentDefinition, instruments);
   const accountBlank = {
     name: "",
     institution: "",
@@ -120,7 +128,7 @@ export function Metadata({
                 : null,
             }
           : { ...instrument, isin: instrument.isin || null, defaultBrokerId: instrument.defaultBrokerId || null, market: instrument.market || null, eodhdTicker: instrument.eodhdTicker || null, eodhdExchange: instrument.eodhdExchange || null };
-      await write(
+      const saved = await write<Account | Instrument>(
         "/api/" + kind + (id ? "/" + id : ""),
         payload,
         id ? "PATCH" : "POST",
@@ -132,10 +140,13 @@ export function Metadata({
         setInstrument(instrumentBlank);
         setInstrumentId("");
       }
-      setStatus("Saved " + (kind === "accounts" ? "account" : "instrument"));
+      const hidden = kind === "accounts"
+        ? !queryRows([saved as Account], accountDefinition, accountView.state).length
+        : !queryRows([saved as Instrument], instrumentDefinition, instrumentView.state).length;
+      setStatus(hidden ? "Saved. This record is hidden by the table filters." : "Saved " + (kind === "accounts" ? "account" : "instrument"));
       const editor = kind === "accounts" ? accountEditor : instrumentEditor;
       if (addAnother) editor.show();
-      else editor.close();
+      else editor.close(hidden);
       onSaved();
     } catch (e) {
       setError((e as Error).message);
@@ -275,22 +286,23 @@ export function Metadata({
             </div>
           </form>
         </div>
+      {loaded && <TableControls definition={accountDefinition} view={accountView} />}
       {accounts.length ? (
         <div className="table-scroll">
-          <table>
+          <table aria-label="Accounts">
             <thead>
               <tr>
-                <th>Name</th>
-                <th>Institution</th>
-                <th>Kind</th>
-                <th>Holds cash</th>
-                <th>Tracking dates</th>
-                <th>Latest snapshot</th>
+                <SortHeader field={accountDefinition.fields.find(field => field.id === "name")!} view={accountView}>Name</SortHeader>
+                <SortHeader field={accountDefinition.fields.find(field => field.id === "institution")!} view={accountView}>Institution</SortHeader>
+                <SortHeader field={accountDefinition.fields.find(field => field.id === "kind")!} view={accountView}>Kind</SortHeader>
+                <SortHeader field={accountDefinition.fields.find(field => field.id === "holdsCash")!} view={accountView}>Holds cash</SortHeader>
+                <SortHeader field={accountDefinition.fields.find(field => field.id === "trackingStart")!} view={accountView}>Tracking dates</SortHeader>
+                <SortHeader field={accountDefinition.fields.find(field => field.id === "latestSnapshot")!} view={accountView}>Latest snapshot</SortHeader>
                 <th>Actions</th>
               </tr>
             </thead>
             <tbody>
-              {accounts.map((a) => (
+              {accountView.rows.map((a) => (
                 <tr key={a.id}>
                   <td>
                     {a.name}
@@ -483,24 +495,25 @@ export function Metadata({
             </div>
           </form>
         </div>
+      {loaded && <TableControls definition={instrumentDefinition} view={instrumentView} />}
       {instruments.length ? (
         <div className="table-scroll">
-          <table>
+          <table aria-label="Instruments">
             <thead>
               <tr>
-                <th>Name / ISIN</th>
-                <th>Ticker</th>
-                <th>Exchange</th>
-                <th>Type</th>
-                <th>Exposure</th>
-                <th>Default broker</th>
-                <th>Quotation</th>
-                <th>Latest price</th>
+                <SortHeader field={instrumentDefinition.fields.find(field => field.id === "name")!} view={instrumentView}>Name / ISIN</SortHeader>
+                <SortHeader field={instrumentDefinition.fields.find(field => field.id === "eodhdTicker")!} view={instrumentView}>Ticker</SortHeader>
+                <SortHeader field={instrumentDefinition.fields.find(field => field.id === "eodhdExchange")!} view={instrumentView}>Exchange</SortHeader>
+                <SortHeader field={instrumentDefinition.fields.find(field => field.id === "assetType")!} view={instrumentView}>Type</SortHeader>
+                <SortHeader field={instrumentDefinition.fields.find(field => field.id === "exposure")!} view={instrumentView}>Exposure</SortHeader>
+                <SortHeader field={instrumentDefinition.fields.find(field => field.id === "defaultBrokerId")!} view={instrumentView}>Default broker</SortHeader>
+                <SortHeader field={instrumentDefinition.fields.find(field => field.id === "quotation")!} view={instrumentView}>Quotation</SortHeader>
+                <SortHeader field={instrumentDefinition.fields.find(field => field.id === "latestPrice")!} view={instrumentView}>Latest price</SortHeader>
                 <th>Actions</th>
               </tr>
             </thead>
             <tbody>
-              {instruments.map((i) => (
+              {instrumentView.rows.map((i) => (
                 <tr key={i.id}>
                   <td>
                     {i.name}

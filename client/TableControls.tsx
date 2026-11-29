@@ -106,7 +106,7 @@ export function TableControls<Row>({ definition, view, reportOnly = false }: { d
 
 export function SortHeader<Row>({ field, view, children, className }: { field: TableField<Row>; view: TableView<Row>; children: ReactNode; className?: string }) {
   const direction = view.state.sort?.field === field.id ? view.state.sort.direction : null;
-  return <th className={className} aria-sort={direction ? direction === "asc" ? "ascending" : "descending" : undefined}>
-    {field.sortable === false ? children : <button type="button" className="table-sort" aria-label={"Sort by " + field.label} onClick={() => view.toggleSort(field.id)}>{children}{direction && <span aria-hidden="true">{direction === "asc" ? "Asc" : "Desc"}</span>}</button>}
+  return <th scope="col" className={className} aria-sort={direction ? direction === "asc" ? "ascending" : "descending" : undefined}>
+    {field.sortable === false ? children : <button type="button" className="table-sort" title={"Sort by " + field.label} onClick={() => view.toggleSort(field.id)}>{children}{direction && <span aria-hidden="true">{direction === "asc" ? "Asc" : "Desc"}</span>}</button>}
   </th>;
 }
