@@ -103,7 +103,12 @@ export function restoreBackup(db:Database.Database,raw:unknown,c:BackupConfigura
  return db.transaction(()=>{const b=incoming(db,raw);if(previewToken(db,b,c)!==token)throw new DomainError('The backup or destination changed. Create a new restore preview.',409,undefined,'restore_preview_required');const previous=capture(db,c); // Validation failure stops before any replacement.
   for(const t of [...portableTables].reverse())db.prepare(`DELETE FROM ${t}`).run();
   insertRows(db,b.data); // Sources precede checks and dependencies, so insert triggers cannot dirty saved decisions.
-  for(const row of b.data.monthly_reviews)monthlyReview(db,String(row.month),{staleDays:c.staleDays,today:new Date().toISOString().slice(0,10)});
+  const today=new Date().toISOString().slice(0,10);
+  for(const row of b.data.monthly_reviews){
+   const month=String(row.month),firstDay=month+'-01';
+   // A browser can reach a new review month before the server's UTC day does. Keep that month open.
+   monthlyReview(db,month,{staleDays:c.staleDays,today:today<firstDay?firstDay:today});
+  }
   db.prepare('INSERT INTO backup_recovery VALUES(1,?) ON CONFLICT(singleton) DO UPDATE SET backup_json=excluded.backup_json').run(JSON.stringify(previous));
   const generation=randomUUID();db.prepare('UPDATE dataset_generation SET generation=? WHERE singleton=1').run(generation);
   const result:RestoreOperation={id,status:'succeeded',at:new Date().toISOString(),message:'Dataset replaced. The previous dataset is available as the recovery copy.',generation};db.prepare('UPDATE restore_operations SET result_json=? WHERE id=?').run(JSON.stringify(result),id);return result;

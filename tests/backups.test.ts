@@ -89,3 +89,23 @@ test('every one of the twenty portable tables roundtrips populated, including bo
   const bad=structuredClone(b);bad.data.bond_actual_links[0].source_id='removed-redemption';assert.throws(()=>previewRestore(target,signed(bad),config));
  }finally{db.close();target.close();}
 });
+test('restore accepts a retained local-month review across UTC rollover without changing API month policy',async t=>{
+ const instant=new Date('2026-11-30T23:30:00.000Z');t.mock.timers.enable({apis:['Date'],now:instant});
+ const localDay=new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Rome',year:'numeric',month:'2-digit',day:'2-digit'}).format(instant);
+ assert.equal(localDay,'2026-12-01');
+ const db=dataset(),target=openDatabase(':memory:'),sourceApp=buildApp({db}),targetApp=buildApp({db:target});
+ try{
+  reviewed(db);
+  const response=await sourceApp.inject('/api/reviews/2026-12?today='+localDay);assert.equal(response.statusCode,200,response.body);assert.equal(response.json().canComplete,false);
+  saveReviewEvidence(db,'2026-12','a',{...emptyReviewEvidence(),balanceDate:localDay,reference:'First day in local month'}, {today:localDay,staleDays:7});
+  const b=createBackup(db,config),p=previewRestore(target,b,config);
+  assert.equal(restoreBackup(target,b,config,p.token,'local-month-rollover').status,'succeeded');
+  assert.deepEqual(createBackup(target,config).data,b.data);
+  const defaultDay=await targetApp.inject('/api/reviews/2026-12');assert.equal(defaultDay.statusCode,422,defaultDay.body);assert.match(defaultDay.body,/current month or an earlier month/);
+  const local=await targetApp.inject('/api/reviews/2026-12?today='+localDay);assert.equal(local.statusCode,200,local.body);assert.equal(local.json().accounts[0].evidence.reference,'First day in local month');assert.equal(local.json().status,'draft');assert.equal(local.json().canComplete,false);
+  assert.throws(()=>completeMonthlyReview(target,'2026-12',{today:localDay}),/current month stays open/);
+  assert.throws(()=>completeMonthlyReview(target,'2026-11',{today:'2026-11-30'}),/current month stays open/);
+  assert.throws(()=>completeMonthlyReview(target,'2026-11',{today:localDay}),/Complete every account/);
+  assert.deepEqual(monthlyReview(target,'2026-10',{today:localDay}).versions,monthlyReview(db,'2026-10',{today:localDay}).versions);
+ }finally{await sourceApp.close();await targetApp.close();db.close();target.close();}
+});

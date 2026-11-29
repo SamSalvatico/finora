@@ -145,7 +145,7 @@ npm run test:e2e
 
 Node tests cover decimal financial histories, input normalization, migrations/reopening, HTTP validation, corrections, atomic batches and report completeness. Browser checks use a separate temporary SQLite database and the production build. Playwright needs loopback/browser access; when using a nondefault `PLAYWRIGHT_BROWSERS_PATH`, set it for installation and test execution alike.
 
-F01–F07 implementation evidence is recorded in `docs/implementation/`. Final verification passed 226 Node/API tests, type checking, the production build, and all 94 Chromium workflows. The suite covers financial histories, all feature workflows, process interruption, recovery, and desktop/mobile rendering. See [F07 verification](docs/implementation/f07.md).
+F01–F07 implementation evidence is recorded in `docs/implementation/`. Verification passed 227 Node/API tests and type checking after the UTC month-boundary restore correction. Feature verification also passed the production build and all 94 Chromium workflows. The suite covers financial histories, all feature workflows, process interruption, recovery, and desktop/mobile rendering. See [F07 verification](docs/implementation/f07.md).
 
 F01–F07 are implemented. FX, tax calculations, PDF reports, time-weighted return, transfer/opening-position entry, automatic issuer schedules, bond schedule CSV import, statement-file extraction, external notifications, encrypted/scheduled/cloud backups, merging, selective restore, and recovery archives remain deferred. The server computes reports from source records on request; no background jobs or persistent derived-data caches are required. A report request loads source records once and advances holdings and observations in date order.
 
