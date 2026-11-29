@@ -30,6 +30,7 @@ export async function pick(page: Page, label: string, value: string) {
   await input.press("Enter");
 }
 export async function fillTransaction(page: Page, a: string, i: string) {
+  await expect(page.getByRole("button", { name: "Transactions", exact: true })).toBeVisible();
   const add = page.getByRole("button", { name: "Add transaction", exact: true });
   if (await add.isVisible()) await add.click();
   await page.getByLabel("Date", { exact: true }).fill("01/01/2024");

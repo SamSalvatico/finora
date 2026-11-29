@@ -9,13 +9,23 @@ export class RequestError extends Error {
     this.code = failure.code;
   }
 }
+let generation:string|null=null;
+export const setDatasetGeneration=(value:string)=>{generation=value;};
+export function announceDatasetReplacement(value:string){
+  if(typeof window==='undefined')return;
+  try{localStorage.setItem('financial-life-dataset-generation',value);}catch{/* Storage can be unavailable; response and focus checks still protect writes. */}
+  window.dispatchEvent(new CustomEvent('dataset-replaced',{detail:value}));
+}
+function replaced(){return new RequestError({code:'dataset_replaced',errors:[{message:'The dataset was replaced. Start a new form or preview using the restored data.'}]});}
 export async function request<T>(path: string, init?: RequestInit): Promise<T> {
+  const expectedGeneration=generation;
   let response: Response;
   try {
     response = await fetch(path, {
       ...init,
       headers: {
         ...(init?.body ? { "Content-Type": "application/json" } : {}),
+        ...(expectedGeneration ? { "x-dataset-generation":expectedGeneration } : {}),
         ...init?.headers,
       },
     });
@@ -30,6 +40,12 @@ export async function request<T>(path: string, init?: RequestInit): Promise<T> {
       ],
     });
   }
+  const observed=response.headers.get('x-dataset-generation');
+  if(expectedGeneration!==generation)throw replaced();
+  if(observed&&generation&&observed!==generation){
+    announceDatasetReplacement(observed);
+    if(!path.startsWith('/api/backups/restore'))throw replaced();
+  }else if(observed&&!generation)generation=observed;
   if (!response.ok) {
     let failure: ApiFailure;
     try {

@@ -26,7 +26,7 @@ export function buildApp({
   const base = new URL("../apps/api/src/", import.meta.url);
   app.register(autoload, {
     dir: fileURLToPath(new URL("plugins", base)), encapsulate: false, forceESM: true,
-    options: { allowedHosts, developmentOrigins },
+    options: { db, allowedHosts, developmentOrigins },
   });
   app.register(autoload, {
     dir: fileURLToPath(new URL("routes", base)), dirNameRoutePrefix: false, forceESM: true,

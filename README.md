@@ -123,6 +123,16 @@ Enter a valuation date up to today and the net EUR contribution after reserving 
 
 Targets and account selection persist. Simulation dates and amounts remain temporary. Simulations create no trades, income, or cash changes. Choose instruments and quantities separately, then enter actual trades in Transactions. See [F04 implementation evidence](docs/implementation/f04.md).
 
+## Backup and restore
+
+Open **Settings → Backup and restore** to download a dated, validated JSON backup. Files contain unencrypted personal financial data. Keep them private. They contain every retained financial record, saved allocation scope, bond confirmation, review version, and durable import/provider result. Credentials and deployment settings stay local.
+
+Select a file and preview the complete replacement. Review current and incoming counts, incomplete-data warnings and configuration differences. Confirm replacement explicitly. A valid empty backup removes the current dataset after the same warning and confirmation. One validated local recovery copy retains the previous dataset across restarts. **Restore recovery copy** uses the same workflow.
+
+Replacement is atomic. Changed destination data requires a fresh preview. Old forms and previews are cleared across tabs. Check the durable operation result after a lost response. Retry the same replacement with its original operation ID; after reopening, select the same original file to enable retry. Download messages confirm preparation and transfer start, without claiming a file was saved to disk.
+
+Only backup format 1 is supported; application versions can differ. Unsupported or invalid content fails without omission or repair. Upload requests support up to 64 MiB. Downloads exclude local recovery copies and restore-operation state. See [F07 implementation](docs/implementation/f07.md).
+
 ## Verify
 
 ```sh
@@ -135,9 +145,9 @@ npm run test:e2e
 
 Node tests cover decimal financial histories, input normalization, migrations/reopening, HTTP validation, corrections, atomic batches and report completeness. Browser checks use a separate temporary SQLite database and the production build. Playwright needs loopback/browser access; when using a nondefault `PLAYWRIGHT_BROWSERS_PATH`, set it for installation and test execution alike.
 
-Verified on macOS arm64 with Node 26.13.0 and npm 11.20.0: clean locked install, native SQLite loading/reopening, type checking, production build, 28 Node/API checks and 17 Chromium workflows. Production HTTP was additionally checked across server and browser restarts, including historical rollback, independent cash, corrected totals, local-origin write protection and desktop/mobile rendering.
+F01–F07 implementation evidence is recorded in `docs/implementation/`. Final verification passed 226 Node/API tests, type checking, the production build, and all 94 Chromium workflows. The suite covers financial histories, all feature workflows, process interruption, recovery, and desktop/mobile rendering. See [F07 verification](docs/implementation/f07.md).
 
-Backup/restore remains pending. FX, tax calculations, PDF reports, and time-weighted return remain deferred. The server computes reports from source records on request; no background jobs or persistent derived-data caches are required. A report request loads source records once and advances holdings and observations in date order.
+F01–F07 are implemented. FX, tax calculations, PDF reports, time-weighted return, transfer/opening-position entry, automatic issuer schedules, bond schedule CSV import, statement-file extraction, external notifications, encrypted/scheduled/cloud backups, merging, selective restore, and recovery archives remain deferred. The server computes reports from source records on request; no background jobs or persistent derived-data caches are required. A report request loads source records once and advances holdings and observations in date order.
 
 The final independent review identified delayed-save draft/duplicate risks, stale pasted-source review, and repeated work in long-range reports. All four findings were fixed with regression checks. The report fixture with eight holdings, 20,000 observations and 366 output dates completed in approximately 21 ms on the verified local runtime.
 

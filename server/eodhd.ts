@@ -1,3 +1,4 @@
+import { datasetGeneration } from './backups.ts';
 import type Database from "better-sqlite3";
 import { createHash } from "node:crypto";
 import { Decimal } from "./finance.ts";
@@ -53,7 +54,7 @@ export function reviewPrices(db: Database.Database, date: string, ids: string[])
   const action = existing === null ? "create" : new Decimal(existing).eq(result.quote) ? "skip" : "replace";
   return {instrumentId:id, name:instrument.name, ticker:result.ticker, exchange:result.exchange, date, quote:result.quote, existing, action, quotation:instrument.quotation};
  }).filter(x => x !== null);
- return {rows, token:hash(rows)};
+ return {rows, token:hash([datasetGeneration(db),rows])};
 }
 export function commitPrices(db: Database.Database, date: string, ids: string[], token: string, saveId: string) {
  const fingerprint = hash([date,ids,token]);

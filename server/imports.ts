@@ -1,3 +1,4 @@
+import { datasetGeneration } from './backups.ts';
 import type { IncomeInput } from "../shared/income.ts";
 import { listIncome, normalizeIncome, saveIncome } from "./income.ts";
 import type Database from "better-sqlite3";
@@ -106,7 +107,7 @@ export function prepareImport(db: Database.Database, request: ImportReviewReques
  const created = rows.filter(r => r.disposition === "create").length, skipped = rows.filter(r => r.disposition === "skip").length;
  const updated = rows.filter(r => r.disposition === "update").length;
  const preview: ImportPreview = { ...(updated ? {updated} : {}), kind: request.kind, rows, errors, created, skipped, canSave: !errors.length && !rows.some(r => r.disposition === "duplicate" || r.disposition === "error"), reviewToken: "" };
- preview.reviewToken = hash([request.kind, request.csv, Object.entries(request.choices ?? {}).sort(), rows, errors, accounts, instruments, transactions, cash, prices, incomes]);
+ preview.reviewToken = hash([datasetGeneration(db), request.kind, request.csv, Object.entries(request.choices ?? {}).sort(), rows, errors, accounts, instruments, transactions, cash, prices, incomes]);
  return { preview, createRows, updateRows };
 }
 export function previewImport(db: Database.Database, request: ImportReviewRequest): ImportPreview { return prepareImport(db, request).preview; }

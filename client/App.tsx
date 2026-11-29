@@ -3,7 +3,7 @@ import { Calendar } from "./Calendar.tsx";
 import { Income } from "./Income.tsx";
 import { useEffect, useState, useRef, lazy, Suspense } from "react";
 import type { Account, Instrument, EntryKind } from "../shared/contracts.ts";
-import { request } from "./api.ts";
+import { request, setDatasetGeneration } from "./api.ts";
 import { Entry, type EntryState } from "./Entry.tsx";
 import { Metadata } from "./Metadata.tsx";
 import { Planning } from "./Planning.tsx";
@@ -15,9 +15,25 @@ import { Import } from "./Import.tsx";
 import { Eodhd } from "./Eodhd.tsx";
 import { TableStateProvider } from "./TableControls.tsx";
 import "./styles.css";
-export function App() {
-  const [view, setView] = useState<EntryKind | "review" | "calendar" | "income" | "reports" | "metadata" | "import" | "eodhd" | "planning">(
-      "transactions",
+import { flushSync } from 'react-dom';
+import { Settings } from './Settings.tsx';
+export function App(){
+ const [epoch,setEpoch]=useState<string|null>(null),[message,setMessage]=useState(''),[bootError,setBootError]=useState('');
+ async function refresh(){try{const status=await request<{generation:string}>('/api/backups/status');setDatasetGeneration(status.generation);setEpoch(status.generation);setBootError('');}catch(e){setBootError((e as Error).message);}}
+ useEffect(()=>{
+  const replaced=(event:Event)=>{const value=(event as CustomEvent<string>).detail;setDatasetGeneration(value);flushSync(()=>{setEpoch(value);setMessage('The dataset was replaced. Current data has been reloaded. Old unsaved forms and previews were cleared.');});};
+  const storage=(event:StorageEvent)=>{if(event.key==='financial-life-dataset-generation'&&event.newValue)replaced(new CustomEvent('dataset-replaced',{detail:event.newValue}));};
+  window.addEventListener('dataset-replaced',replaced);window.addEventListener('storage',storage);
+  const check=()=>{void request('/api/backups/status').catch(()=>{});};
+  window.addEventListener('focus',check);const timer=window.setInterval(check,5000);void refresh();
+  return()=>{window.removeEventListener('dataset-replaced',replaced);window.removeEventListener('storage',storage);window.removeEventListener('focus',check);clearInterval(timer);};
+ },[]);
+ if(!epoch)return <main><h1>Financial Life</h1>{bootError?<><p role="alert">{bootError}</p><button onClick={()=>void refresh()}>Retry loading data</button></>:<p role="status">Loading saved data…</p>}</main>;
+ return <>{message&&<p className="notice" role="status">{message}</p>}<Workspace key={epoch}/></>;
+}
+function Workspace() {
+  const [view, setView] = useState<EntryKind | "review" | "calendar" | "income" | "reports" | "metadata" | "import" | "eodhd" | "planning" | "settings">(
+      localStorage.getItem('financial-life-restore-operation') ? "settings" : "transactions",
     ),
     [revision, setRevision] = useState(0),
     [accounts, setAccounts] = useState<Account[]>([]),
@@ -80,6 +96,7 @@ export function App() {
                 ["review", "Review"],
                 ["metadata", "Accounts & instruments"],
                 ["import", "Import"],
+                ["settings", "Settings"],
               ] as const
             ).map(([key, label]) => (
               <button
@@ -143,7 +160,7 @@ export function App() {
             }} /></div>
             <div hidden={view !== "calendar"}><Calendar active={view === "calendar"} accounts={accounts} instruments={instruments} revision={revision} onSaved={changed} onPendingChange={setPending}/></div>
             <div hidden={view !== "review"}><Review active={view === "review"} instruments={instruments} revision={revision} onSaved={changed} onPendingChange={setPending} onCorrect={setView}/></div>
-            {view === "review" || view === "calendar" ? null : view === "income" ? <Income accounts={accounts} instruments={instruments} revision={revision} onSaved={changed} onPendingChange={setPending}/> : view === "metadata" || view === "import" || view === "eodhd" ? null : view === "reports" ? (
+            {view === "settings" ? <Settings onPendingChange={setPending}/> : view === "review" || view === "calendar" ? null : view === "income" ? <Income accounts={accounts} instruments={instruments} revision={revision} onSaved={changed} onPendingChange={setPending}/> : view === "metadata" || view === "import" || view === "eodhd" ? null : view === "reports" ? (
               <Suspense fallback={<p role="status" className="loading">Loading reports…</p>}>
                 <Reports accounts={accounts} revision={revision} />
               </Suspense>

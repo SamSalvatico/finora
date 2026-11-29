@@ -1,8 +1,8 @@
 # Planned features
 
-Recorded on 2026-11-29. These seven features are planned for Financial Life.
-Each feature needs a separate `grill-with-docs` session to define its requirements before implementation.
-The list order does not set implementation priority.
+Recorded on 2026-11-29. F01–F07 have approved discovery and implemented workflows.
+Each feature section links its approved requirements and implementation evidence.
+The remaining deferrals in those records still apply.
 
 ## Feature tracker
 
@@ -14,7 +14,7 @@ The list order does not set implementation priority.
 | F04 | [Allocation targets and contribution planner](#f04-allocation-targets-and-contribution-planner) | Implemented — verification recorded |
 | F05 | [Bond maturity and coupon calendar](#f05-bond-maturity-and-coupon-calendar) | Implemented — verification recorded |
 | F06 | [Monthly review workspace](#f06-monthly-review-workspace) | Implemented — verification recorded |
-| F07 | [Backup and restore](#f07-backup-and-restore) | Discovery complete — ready for planning |
+| F07 | [Backup and restore](#f07-backup-and-restore) | Implemented — verification recorded |
 
 ## F01 Realized profit and loss
 
@@ -219,7 +219,7 @@ Agreed across four discovery rounds:
 
 The portable-data and replacement boundary is recorded in [ADR 0010](adr/0010-portable-full-dataset-backups.md).
 
-All interview questions and the final shared-understanding review are complete. F07 is ready for implementation planning.
+Implemented in Settings → Backup and restore. See [F07 implementation and verification](implementation/f07.md). The approved discovery and deferrals remain unchanged.
 
 Encryption is outside the initial scope.
 
