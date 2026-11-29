@@ -206,12 +206,12 @@ Consume the existing exported types from client/report-data.ts. Keep one stable 
 - The 3,000-price browser scenario passed, including range results, keyboard sorting, and narrow controls.
 - A fresh code reviewer found four issues. Each was reproduced with a failing test, then corrected: empty-source cash controls, retained choice searches, missing identity search fields, and stale selected labels.
 - The independent Impeccable finish review returned ship across the six supplied desktop, narrow, expanded, invalid-input, metadata, and report captures. No material UI fixes remained.
-- Existing report changes were preserved. Final report integration, review fixes, and overlapping documentation/CSS/tests remain in the working tree for review.
+- Existing report changes were preserved during implementation. The user then authorized committing the remaining report integration, review fixes, dependencies, and overlapping documentation/CSS/tests.
 - Every successful commit was followed by a successful tokensave sync.
 
 ## Execution decisions
 
-- Keep changes that overlap earlier report work uncommitted. This preserves that work, at the cost of deferred source commits.
+- Changes that overlap earlier report work were kept uncommitted until the user requested the final commit. This preserved that work during implementation, at the cost of deferred source commits.
 - Add an optional field.sortValue accessor. Choice filters use record IDs while sorting uses displayed names, at the cost of one optional interface property.
 - Keep native column names on sort buttons and describe the action in a tooltip. This avoids form-label collisions; the longer action description is in the tooltip.
 - Treat identity-search omissions and stale current labels as functional review issues. This required two additional corrections in the single review fix pass.

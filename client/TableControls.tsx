@@ -29,7 +29,7 @@ export function useTableView<Row>(definition: TableDefinition<Row>, source: read
 }
 
 function filterSummary<Row>(field: TableField<Row>, filter: TableFilter): string {
-  if (filter.mode === "values") return filter.values?.map(choice => choice.label).join(", ") ?? "";
+  if (filter.mode === "values") return filter.values?.map(choice => field.options?.find(option => option.value === choice.value)?.label ?? choice.label).join(", ") ?? "";
   if (filter.mode === "missing") return "Missing";
   if (filter.mode === "present") return "Present";
   const display = (value: string) => field.type === "date" ? displayDate(value) : value;
@@ -67,7 +67,7 @@ function FilterInput<Row>({ definition, field, view }: { definition: TableDefini
       </label>)}
     </div>}
     {field.type === "choice" && <>
-      {options.length > 8 && <input type="search" aria-label={"Find " + label + " choices"} placeholder="Find a choice" value={choiceSearch} onChange={event => setChoiceSearch(event.target.value)} />}
+      {(options.length > 8 || choiceSearch.length > 0) && <input type="search" aria-label={"Find " + label + " choices"} placeholder="Find a choice" value={choiceSearch} onChange={event => setChoiceSearch(event.target.value)} />}
       <div className="table-filter-choices">
         {options.filter(option => values.some(value => value.value === option.value) || option.label.toLocaleLowerCase().includes(choiceSearch.toLocaleLowerCase())).map(option => <label className="checkbox" key={option.value ?? "unassigned"}>
           <input type="checkbox" aria-label={label + ": " + option.label} checked={values.some(value => value.value === option.value)}
@@ -81,19 +81,20 @@ function FilterInput<Row>({ definition, field, view }: { definition: TableDefini
 }
 
 export function TableControls<Row>({ definition, view, reportOnly = false }: { definition: TableDefinition<Row>; view: TableView<Row>; reportOnly?: boolean }) {
+  const [filterReset, setFilterReset] = useState(0);
   const active = definition.fields.filter(field => view.state.filters[field.id]);
   return <fieldset className="table-controls" aria-label={definition.label + " table controls"}>
     <div className="table-controls-top">
       <label className="field table-search">Search
         <input type="search" aria-label={"Search " + definition.label.toLowerCase()} placeholder="Search names or identifiers" value={view.state.search} onChange={event => view.setSearch(event.target.value)} />
       </label>
-      <button type="button" onClick={view.resetFilters}>Reset filters</button>
+      <button type="button" onClick={() => { view.resetFilters(); setFilterReset(value => value + 1); }}>Reset filters</button>
       {view.state.sort && <button type="button" onClick={view.resetSort}>Restore default order</button>}
       <p className="table-match-count" aria-live="polite" aria-atomic="true">{view.rows.length} of {view.total} {definition.label.toLowerCase()}</p>
     </div>
     <details className="table-filter-disclosure">
       <summary>Filters</summary>
-      <div className="table-filter-grid">{definition.fields.filter(field => field.filterable !== false && (field.type !== "text" || field.nullable)).map(field => <FilterInput key={field.id} definition={definition} field={field} view={view} />)}</div>
+      <div className="table-filter-grid">{definition.fields.filter(field => field.filterable !== false && (field.type !== "text" || field.nullable)).map(field => <FilterInput key={field.id + "-" + filterReset} definition={definition} field={field} view={view} />)}</div>
     </details>
     {(view.state.search || active.length > 0) && <ul className="table-active-filters" aria-label={definition.label + " active filters"}>
       {view.state.search && <li><span>Search: {view.state.search}</span><button type="button" aria-label={"Remove search for " + definition.label} onClick={() => view.setSearch("")}>Remove</button></li>}

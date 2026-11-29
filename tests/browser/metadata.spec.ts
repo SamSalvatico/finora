@@ -141,13 +141,13 @@ test("unsaved account and instrument forms survive navigation", async ({
   await page.getByRole("button", { name: "Add account", exact: true }).click();
   await page.getByRole("button", { name: "Add instrument", exact: true }).click();
   await page.getByLabel("Account name").fill("Draft bank");
-  await page.getByLabel("Institution").fill("Draft institution");
+  await page.getByRole("textbox", { name: "Institution", exact: true }).fill("Draft institution");
   await page.getByLabel("Instrument name").fill("Draft bond");
   await page.getByLabel("ISIN", { exact: true }).fill("ie00Draft123");
   await page.getByRole("button", { name: "Prices", exact: true }).click();
   await page.getByRole("button", { name: "Accounts & instruments" }).click();
   await expect(page.getByLabel("Account name")).toHaveValue("Draft bank");
-  await expect(page.getByLabel("Institution")).toHaveValue("Draft institution");
+  await expect(page.getByRole("textbox", { name: "Institution", exact: true })).toHaveValue("Draft institution");
   await expect(page.getByLabel("Instrument name")).toHaveValue("Draft bond");
   await expect(page.getByLabel("ISIN", { exact: true })).toHaveValue(
     "ie00Draft123",
@@ -166,7 +166,7 @@ test("metadata edits retain their record IDs across navigation", async ({
     .filter({ hasText: a.name })
     .getByRole("button", { name: "Edit account", exact: true })
     .click();
-  await page.getByLabel("Institution").fill("Corrected institution");
+  await page.getByRole("textbox", { name: "Institution", exact: true }).fill("Corrected institution");
   await page
     .getByRole("row")
     .filter({ hasText: i.name })
@@ -177,7 +177,7 @@ test("metadata edits retain their record IDs across navigation", async ({
     .getByRole("button", { name: "Cash snapshots", exact: true })
     .click();
   await page.getByRole("button", { name: "Accounts & instruments" }).click();
-  await expect(page.getByLabel("Institution")).toHaveValue(
+  await expect(page.getByRole("textbox", { name: "Institution", exact: true })).toHaveValue(
     "Corrected institution",
   );
   await expect(page.getByLabel("Instrument name")).toHaveValue(
@@ -250,6 +250,7 @@ test("instrument exposure options follow asset type and survive saving and editi
   await page.getByLabel("From date").fill("01/01/2026");
   await page.getByLabel("To date").fill("02/01/2026");
   await page.getByRole("button", { name: "Update reports", exact: true }).click();
+  await page.locator('details[data-report="holdings"] > summary').click();
   await expect(page.getByRole("table", { name: "Dated holdings" })).toContainText("Classified stock");
   await expect(page.locator(".totals strong").first()).toHaveText("8.00 EUR");
 });

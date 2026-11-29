@@ -1,13 +1,4 @@
-import { useEffect, useRef, useState } from "react";
-import {
-  ResponsiveContainer,
-  LineChart,
-  Line,
-  XAxis,
-  YAxis,
-  CartesianGrid,
-  Tooltip,
-} from "recharts";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import type {
   Account,
   HoldingsReport,
@@ -17,6 +8,21 @@ import type {
 import { assetTypes, exposureLabels } from "../shared/contracts.ts";
 import { displayDate, parseDate } from "../shared/input.ts";
 import { request, money, formatNumber } from "./api.ts";
+import { AllocationReport, HistoryChart, ProfitLossReport } from "./ReportCharts.tsx";
+import { reportRange, type RangePreset } from "./report-data.ts";
+import { holdingsTable, cashValuationsTable, wealthTable } from "./report-tables.ts";
+import { TableControls, SortHeader, useTableView } from "./TableControls.tsx";
+
+function ReportSection({ id, title, context, initialOpen = false, children }: {
+  id: string; title: string; context: string; initialOpen?: boolean; children: ReactNode;
+}) {
+  const [open, setOpen] = useState(initialOpen);
+  return <details className="report-section" data-report={id} open={open} onToggle={event => setOpen(event.currentTarget.open)}>
+    <summary><h2>{title}</h2><span className="report-section-context">{context}</span></summary>
+    <div className="report-section-content">{children}</div>
+  </details>;
+}
+
 export function Reports({
   accounts,
   revision,
@@ -24,12 +30,9 @@ export function Reports({
   accounts: Account[];
   revision: number;
 }) {
-  const now = new Date(),
-    current = `${String(now.getDate()).padStart(2, "0")}/${String(now.getMonth() + 1).padStart(2, "0")}/${now.getFullYear()}`;
-  const [from, setFrom] = useState(
-      `01/${String(now.getMonth() + 1).padStart(2, "0")}/${now.getFullYear()}`,
-    ),
-    [to, setTo] = useState(current),
+  const [initialRange] = useState(() => reportRange("12months", new Date()));
+  const [from, setFrom] = useState(displayDate(initialRange.from)),
+    [to, setTo] = useState(displayDate(initialRange.to)),
     [account, setAccount] = useState(""),
     [asset, setAsset] = useState(""),
     [cash, setCash] = useState(true);
@@ -39,7 +42,8 @@ export function Reports({
     [error, setError] = useState(""),
     [loading, setLoading] = useState(false);
   const serial = useRef(0);
-  async function load(allHistory = false) {
+  const [appliedScope, setAppliedScope] = useState("");
+  async function load(preset?: RangePreset | "history") {
     const sequence = ++serial.current;
     setLoading(true);
     setError("");
@@ -48,7 +52,7 @@ export function Reports({
       if (account) filter.set("accountIds", account);
       if (asset) filter.set("assetTypes", asset);
       let start: string, end: string;
-      if (allHistory) {
+      if (preset === "history") {
         const history = await request<{ from: string | null; to: string | null }>(
           "/api/reports/history?" + filter,
         );
@@ -56,8 +60,14 @@ export function Reports({
         if (!history.from || !history.to)
           throw new Error("No recorded history matches these filters.");
         start = history.from;
-        const today = parseDate(current);
+        const today = reportRange("12months", new Date()).to;
         end = history.to > today ? history.to : today;
+        setFrom(displayDate(start));
+        setTo(displayDate(end));
+      } else if (preset) {
+        const dates = reportRange(preset, new Date());
+        start = dates.from;
+        end = dates.to;
         setFrom(displayDate(start));
         setTo(displayDate(end));
       } else {
@@ -78,6 +88,7 @@ export function Reports({
         setReport(r);
         setSeries(s);
         setComparison(c);
+        setAppliedScope(`${account ? accounts.find(a => a.id === account)?.name ?? account : "All accounts"} · ${asset ? asset.toUpperCase() : "All investments"} · ${cash ? "Cash included" : "Cash excluded"}`);
       }
     } catch (e) {
       if (sequence === serial.current) setError((e as Error).message);
@@ -91,20 +102,19 @@ export function Reports({
       serial.current++;
     };
   }, [revision]);
-  const chart = series.map((point) => ({
-    ...point,
-    chartValue: point.total === null ? null : Number(point.total),
-  }));
-  const sourceDates = report ? [
-    ...report.holdings.map(h => h.priceDate),
-    ...report.cash.map(c => c.sourceDate),
-  ].filter((date): date is string => !!date).sort() : [];
+  const holdingsDefinition = holdingsTable(report?.holdings ?? []);
+  const cashDefinition = cashValuationsTable(report?.cash ?? []);
+  const wealthDefinition = wealthTable(series);
+  const holdingsView = useTableView(holdingsDefinition, report?.holdings ?? []);
+  const cashView = useTableView(cashDefinition, report?.cash ?? []);
+  const wealthView = useTableView(wealthDefinition, series);
+  const sourceDates = report ? report.sources.map(source => source.date).filter((date): date is string => !!date).sort() : [];
   return (
     <section>
       <h1>Reports</h1>
       <p>
-        Holdings are valued at the To date. The chart shows recorded financial
-        assets across the selected range.
+        Review changes in recorded financial assets. Allocation, holdings, and
+        unrealized profit/loss use the To date.
       </p>
       <form
         className="report-filters"
@@ -151,13 +161,16 @@ export function Reports({
           />
           Include cash
         </label>
-        <button type="button" disabled={loading} onClick={() => void load(true)}>
-          All recorded history
-        </button>
         <button className="primary" disabled={loading}>
           Update reports
         </button>
       </form>
+      <div className="report-shortcuts" role="group" aria-label="Report date shortcuts">
+        <button type="button" disabled={loading} onClick={() => void load("12months")}>Last 12 months</button>
+        <button type="button" disabled={loading} onClick={() => void load("month")}>This month</button>
+        <button type="button" disabled={loading} onClick={() => void load("year")}>This year</button>
+        <button type="button" disabled={loading} onClick={() => void load("history")}>All recorded history</button>
+      </div>
       <p id="report-date-help" className="field-help">Enter dates as DD/MM/YYYY. Update reports to apply the selected filters.</p>
       {error && (
         <p className="error-list" role="alert">
@@ -185,6 +198,7 @@ export function Reports({
                 : "Incomplete recorded valuation"}
             </p>
           </div>
+          <p className="field-help">Applied filters: {appliedScope}</p>
           <div className="observation-context">
             <p><strong>Observation dates:</strong> {sourceDates.length
               ? `${displayDate(sourceDates[0])}${sourceDates[0] !== sourceDates.at(-1) ? ` – ${displayDate(sourceDates.at(-1)!)}` : ""}`
@@ -219,176 +233,6 @@ export function Reports({
               ))}
             </div>
           )}
-          <div className="table-scroll">
-            <table aria-label="Dated holdings">
-              <thead>
-                <tr>
-                  <th>Account / instrument</th>
-                  <th>Quantity / nominal</th>
-                  <th>Average cost</th>
-                  <th>Purchase cost</th>
-                  <th>Recorded value</th>
-                  <th>Unrealized P/L</th>
-                  <th>Price date</th>
-                </tr>
-              </thead>
-              <tbody>
-                {report.holdings.map((h) => (
-                  <tr key={h.accountId + h.instrumentId}>
-                    <td>
-                      {h.instrumentName}
-                      <small>
-                        {h.accountName} · {h.assetType} · {exposureLabels[h.exposure]}
-                      </small>
-                    </td>
-                    <td className="numeric">
-                      {formatNumber(h.quantity)}
-                      {h.quotation === "percentage" ? " nominal" : ""}
-                    </td>
-                    <td className="numeric">
-                      {formatNumber(h.averageCost)}
-                    </td>
-                    <td className="numeric">{money(h.remainingCost)}</td>
-                    <td className="numeric">{money(h.value)}</td>
-                    <td className="numeric">{money(h.unrealizedProfitLoss)}</td>
-                    <td>
-                      {h.priceDate
-                        ? displayDate(h.priceDate)
-                        : h.quantity === "0"
-                          ? "Not needed"
-                          : "Missing"}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-          {!report.holdings.length && (
-            <p className="empty">
-              No investment holdings in this date and filter selection. Choose another date or account, then update reports.
-            </p>
-          )}
-          {report.cash.length > 0 && (
-            <>
-              <h3>Independent cash snapshots</h3>
-              <div className="table-scroll">
-                <table aria-label="Cash valuations">
-                  <thead>
-                    <tr>
-                      <th>Account</th>
-                      <th>Balance</th>
-                      <th>Snapshot date</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {report.cash.map((c) => (
-                      <tr key={c.accountId}>
-                        <td>{c.accountName}</td>
-                        <td className="numeric">{money(c.value)}</td>
-                        <td>
-                          {c.sourceDate ? displayDate(c.sourceDate) : "Missing"}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </>
-          )}
-          <h2>Financial assets over time</h2>
-          <p>
-            End-of-day step values. Gaps mean an included value is unknown; old
-            observations remain visible below.
-          </p>
-          <p>Balances carry forward from the latest recorded snapshot.</p>
-          <div
-            className="chart"
-            role="img"
-            aria-label="Financial assets over time, with gaps for incomplete valuations"
-          >
-            <ResponsiveContainer width="100%" height={280} minWidth={0}>
-              <LineChart
-                data={chart}
-                margin={{ top: 12, right: 24, left: 16, bottom: 8 }}
-              >
-                <CartesianGrid vertical={false} stroke="var(--border)" />
-                <XAxis
-                  dataKey="date"
-                  tickFormatter={displayDate}
-                  minTickGap={70}
-                />
-                <YAxis width={90} tickFormatter={formatNumber} />
-                <Tooltip
-                  content={({ active, label }) => {
-                    const p = chart.find((p) => p.date === label);
-                    return active && p ? (
-                      <div className="chart-tooltip">
-                        <strong>{displayDate(p.date)}</strong>
-                        <p>
-                          {p.complete ? money(p.total) : "Incomplete valuation"}
-                        </p>
-                        {p.sources.map((s) => (
-                          <small key={s.component}>
-                            {s.component}:{" "}
-                            {s.date ? displayDate(s.date) : "Missing"}
-                          </small>
-                        ))}
-                      </div>
-                    ) : null;
-                  }}
-                />
-                <Line
-                  type="stepAfter"
-                  dataKey="chartValue"
-                  name="Financial assets (EUR)"
-                  stroke="var(--accent)"
-                  strokeWidth={2}
-                  dot={false}
-                  connectNulls={false}
-                  isAnimationActive={false}
-                />
-              </LineChart>
-            </ResponsiveContainer>
-          </div>
-          <details open={series.length <= 31}>
-            <summary>Underlying observations · {series.length} dates</summary>
-            <div className="table-scroll date-table">
-              <table aria-label="Wealth observations">
-                <thead>
-                  <tr>
-                    <th>Date</th>
-                    <th>Investments</th>
-                    <th>Cash</th>
-                    <th>Combined valuation</th>
-                    <th>Source observations</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {series.map((point) => (
-                    <tr key={point.date}>
-                      <td>{displayDate(point.date)}</td>
-                      <td>{money(point.investmentValue)}</td>
-                      <td>{money(point.cashValue)}</td>
-                      <td>
-                        {point.complete
-                          ? money(point.total)
-                          : "Incomplete · known subtotal " +
-                            money(point.knownSubtotal)}
-                      </td>
-                      <td>
-                        {point.sources.map((s) => (
-                          <small key={s.component}>
-                            {s.component}:{" "}
-                            {s.date ? displayDate(s.date) : "Missing"}
-                          </small>
-                        ))}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </details>
           {comparison && (
             <>
               <h2>Period comparison</h2>
@@ -418,15 +262,167 @@ export function Reports({
                 </div>
               </dl>
               {comparison.reason && (
-                <p className="notice">
-                  {comparison.reason}.{" "}
-                  {comparison.absoluteChange === null
-                    ? "Full wealth change is unavailable."
-                    : "Percentage change is unavailable."}
-                </p>
+                <div className="notice">
+                  <p>
+                    {comparison.absoluteChange === null
+                      ? "Full wealth change is unavailable. Required observations are missing at the dates below."
+                      : `${comparison.reason}. Percentage change is unavailable.`}
+                  </p>
+                  {[
+                    { label: "Start date", date: comparison.from, id: "comparison-start" },
+                    { label: "End date", date: comparison.to, id: "comparison-end" },
+                  ].map(({ label, date, id }) => {
+                    const point = series.find((point) => point.date === date);
+                    return point && point.missing.length > 0 ? (
+                      <section key={id} aria-labelledby={id}>
+                        <h3 id={id}>{label} · {displayDate(date)}</h3>
+                        <ul>
+                          {point.missing.map((reason) => <li key={reason}>{reason}</li>)}
+                        </ul>
+                        <p>Add observations dated on or before {displayDate(date)}.</p>
+                      </section>
+                    ) : null;
+                  })}
+                </div>
               )}
             </>
           )}
+          <ReportSection id="history" title="Asset history" initialOpen context={`${comparison ? displayDate(comparison.from) : ""} – ${displayDate(report.date)} · ${series.filter(point => point.complete).length}/${series.length} complete dates`}>
+            <h3>Financial assets over time</h3>
+            <p>End-of-day step values. Gaps mean a required observation is missing. Source dates appear in Holdings and source observations.</p>
+            <p>Balances carry forward from the latest recorded snapshot.</p>
+            <HistoryChart series={series} />
+          </ReportSection>
+          <ReportSection id="allocation" title="Allocation and concentration" context={`${displayDate(report.date)} · ${report.complete ? money(report.total) : "Incomplete valuation"}`}>
+            <AllocationReport report={report} />
+          </ReportSection>
+          <ReportSection id="profit-loss" title="Unrealized profit/loss" context={`${displayDate(report.date)} · ${money(report.unrealizedProfitLoss)}`}>
+            <ProfitLossReport report={report} />
+          </ReportSection>
+          <ReportSection id="holdings" title="Holdings and source observations" context={`${displayDate(report.date)} · ${report.holdings.length} holdings · ${report.cash.length} cash balances · ${report.complete ? "Complete" : "Incomplete"}`}>
+          <TableControls definition={holdingsDefinition} view={holdingsView} reportOnly />
+          <div className="table-scroll">
+            <table aria-label="Dated holdings">
+              <thead>
+                <tr>
+                  <SortHeader field={holdingsDefinition.fields.find(field => field.id === "instrumentName")!} view={holdingsView}>Account / instrument</SortHeader>
+                  <SortHeader field={holdingsDefinition.fields.find(field => field.id === "quantity")!} view={holdingsView}>Quantity / nominal</SortHeader>
+                  <SortHeader field={holdingsDefinition.fields.find(field => field.id === "averageCost")!} view={holdingsView}>Average cost</SortHeader>
+                  <SortHeader field={holdingsDefinition.fields.find(field => field.id === "remainingCost")!} view={holdingsView}>Purchase cost</SortHeader>
+                  <SortHeader field={holdingsDefinition.fields.find(field => field.id === "value")!} view={holdingsView}>Recorded value</SortHeader>
+                  <SortHeader field={holdingsDefinition.fields.find(field => field.id === "unrealizedProfitLoss")!} view={holdingsView}>Unrealized P/L</SortHeader>
+                  <SortHeader field={holdingsDefinition.fields.find(field => field.id === "quote")!} view={holdingsView}>Recorded quote</SortHeader>
+                  <SortHeader field={holdingsDefinition.fields.find(field => field.id === "priceDate")!} view={holdingsView}>Price date</SortHeader>
+                </tr>
+              </thead>
+              <tbody>
+                {holdingsView.rows.map((h) => (
+                  <tr key={h.accountId + h.instrumentId}>
+                    <td>
+                      {h.instrumentName}
+                      <small>
+                        {h.accountName} · {h.assetType} · {exposureLabels[h.exposure]}
+                      </small>
+                    </td>
+                    <td className="numeric">
+                      {formatNumber(h.quantity)}
+                      {h.quotation === "percentage" ? " nominal" : ""}
+                    </td>
+                    <td className="numeric">
+                      {formatNumber(h.averageCost)}
+                    </td>
+                    <td className="numeric">{money(h.remainingCost)}</td>
+                    <td className="numeric">{money(h.value)}</td>
+                    <td className="numeric">{money(h.unrealizedProfitLoss)}</td>
+                    <td className="numeric">
+                      {formatNumber(h.quote)}
+                      {h.quote !== null && <small>{h.quotation === "percentage" ? "% of nominal" : "EUR per unit"}</small>}
+                    </td>
+                    <td>
+                      {h.priceDate
+                        ? displayDate(h.priceDate)
+                        : h.quantity === "0"
+                          ? "Not needed"
+                          : "Missing"}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          {!report.holdings.length && (
+            <p className="empty">
+              No investment holdings in this date and filter selection. Choose another date or account, then update reports.
+            </p>
+          )}
+          <h3>Independent cash snapshots</h3>
+          <TableControls definition={cashDefinition} view={cashView} reportOnly />
+          {!report.cash.length && <p className="empty">No cash balances in this report selection. Change report settings to include cash.</p>}
+          {report.cash.length > 0 && (
+            <>
+              <div className="table-scroll">
+                <table aria-label="Cash valuations">
+                  <thead>
+                    <tr>
+                      <SortHeader field={cashDefinition.fields.find(field => field.id === "accountId")!} view={cashView}>Account</SortHeader>
+                      <SortHeader field={cashDefinition.fields.find(field => field.id === "value")!} view={cashView}>Balance</SortHeader>
+                      <SortHeader field={cashDefinition.fields.find(field => field.id === "sourceDate")!} view={cashView}>Snapshot date</SortHeader>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {cashView.rows.map((c) => (
+                      <tr key={c.accountId}>
+                        <td>{c.accountName}</td>
+                        <td className="numeric">{money(c.value)}</td>
+                        <td>
+                          {c.sourceDate ? displayDate(c.sourceDate) : "Missing"}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </>
+          )}
+          <h3>Underlying observations · {series.length} dates</h3>
+          <TableControls definition={wealthDefinition} view={wealthView} reportOnly />
+            <div className="table-scroll date-table">
+              <table aria-label="Wealth observations">
+                <thead>
+                  <tr>
+                    <SortHeader field={wealthDefinition.fields.find(field => field.id === "date")!} view={wealthView}>Date</SortHeader>
+                    <SortHeader field={wealthDefinition.fields.find(field => field.id === "investmentValue")!} view={wealthView}>Investments</SortHeader>
+                    <SortHeader field={wealthDefinition.fields.find(field => field.id === "cashValue")!} view={wealthView}>Cash</SortHeader>
+                    <SortHeader field={wealthDefinition.fields.find(field => field.id === "total")!} view={wealthView}>Combined valuation</SortHeader>
+                    <th>Source observations</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {wealthView.rows.map((point) => (
+                    <tr key={point.date}>
+                      <td>{displayDate(point.date)}</td>
+                      <td>{money(point.investmentValue)}</td>
+                      <td>{money(point.cashValue)}</td>
+                      <td>
+                        {point.complete
+                          ? money(point.total)
+                          : "Incomplete · known subtotal " +
+                            money(point.knownSubtotal)}
+                      </td>
+                      <td>
+                        {point.sources.map((s) => (
+                          <small key={s.component}>
+                            {s.component}:{" "}
+                            {s.date ? displayDate(s.date) : "Missing"}
+                          </small>
+                        ))}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </ReportSection>
         </div>
       )}
     </section>

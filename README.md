@@ -40,6 +40,18 @@ In Transactions, Prices or Cash snapshots:
 
 Saving a new transaction also records its quote as the instrument price on that date when no price exists. This applies to manual entry, pasted batches, and CSV imports. Existing daily prices are preserved; the first saved transaction supplies a missing same-day price. The quote is used directly, without fees or settlement adjustments. Transaction and price save together or neither saves. Editing or deleting a transaction leaves price observations independent; edit prices separately. Cash snapshots remain independent.
 
+## Filter and sort tables
+
+Saved records and report tables share a search field and a **Filters** disclosure. Search names or identifiers. Select several values within a filter to match any of them; different filters combine with AND. Date and number ranges include both bounds. Optional values have **Missing** and **Present** filters. Invalid input keeps that field's last valid criterion and shows an explanation.
+
+Select a column heading to cycle through ascending, descending, and default order. **Restore default order** clears a custom sort. Comparisons use exact values before display rounding; missing values stay last in either direction.
+
+Each table has its own **Reset filters** button. It clears search and filters but keeps sorting and other tables unchanged. Choices survive navigation, saves, and report updates during the current visit. A page reload restores defaults. If a corrected record stops matching, the save message explains why it is hidden.
+
+Report table filters change visible rows only. Totals, charts, allocation percentages, and completeness warnings keep using the existing report settings. Transaction Earlier/Later actions are disabled while search, filters, or a custom sort is active; reset filters and restore default order to use them.
+
+These controls apply to saved records and report tables. Import, paste, and automatic-pricing review tables keep their existing review workflow.
+
 ## Paste spreadsheet rows
 
 Choose **Paste rows**, paste tab-separated text, then **Preview rows**. Columns, in order:
@@ -56,7 +68,18 @@ Changing the pasted source clears the previous preview and requires **Preview ro
 
 ## Read reports
 
-Select From and To dates and account/asset-type filters, then choose **Update reports** to apply them together. Holdings are valued at the To date. **All recorded history** applies the selected filters and expands the range from the first matching record through today (or a later recorded date). Cash remains a separate category. Reports use transactions and observations on or before each date, carried forward with their source dates. Missing prices or cash make the combined valuation **incomplete**: the known subtotal is separate, chart points have gaps, and full wealth comparisons are unavailable. Explicit zero balances and zero holdings are known values. For a broker that never holds cash, edit it in **Accounts & instruments** and turn off **This account holds cash**. Its investments remain included, while its cash is excluded without a missing-snapshot warning. Existing snapshots are retained and become reportable again if the setting is enabled. Existing and newly imported accounts hold cash by default. Older observations retain their visible dates; there is no automatic pricing.
+Reports open on the last 12 months. Select From and To dates and account/asset-type filters, then choose **Update reports** to apply them together. Date shortcuts apply the selected filters immediately: **Last 12 months**, **This month**, **This year**, and **All recorded history**. The last option expands the range from the first matching record through today (or a later recorded date).
+
+The overview and missing-observation warnings stay visible. Four independent sections hold the detailed reports. Asset history starts open; the other sections start closed. Changing filters preserves open sections.
+
+- **Asset history:** end-of-day step lines for total financial assets, investments, and cash across the selected range. Missing values leave gaps.
+- **Allocation and concentration:** horizontal bars at the To date, grouped by exposure, asset type, account, or instrument. The same instrument combines across selected accounts. Cash stays separate except in the account view. Mixed and Unspecified exposures remain visible; historical reports use current classifications.
+- **Unrealized profit/loss:** signed amounts and remaining purchase cost for instruments still held at the To date. Purchases before the From date are included; fully sold holdings remain in the detailed records.
+- **Holdings and source observations:** quantities, costs, values, cash snapshots, and daily source dates. Tables provide the exact report values alongside charts.
+
+Allocation percentages require a complete selection, no negative balances, and a positive total. Otherwise reports show signed EUR amounts and identify partial values. Missing cash prevents the combined total but does not prevent profit/loss on fully priced investments.
+
+Reports use transactions and observations on or before each date, carried forward with their source dates. Missing prices or cash make the combined valuation **incomplete**: the known subtotal is separate, chart points have gaps, and full wealth comparisons are unavailable. Explicit zero balances and zero holdings are known values. For a broker that never holds cash, edit it in **Accounts & instruments** and turn off **This account holds cash**. Its investments remain included, while its cash is excluded without a missing-snapshot warning. Existing snapshots are retained and become reportable again if the setting is enabled. Existing and newly imported accounts hold cash by default. Older observations retain their visible dates; completeness does not measure observation age.
 
 Unrealized profit/loss is recorded value minus remaining purchase cost, before sale fees and taxes. Period wealth change includes new savings and is **not investment return**. A zero starting value has no percentage change.
 

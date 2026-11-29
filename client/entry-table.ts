@@ -12,6 +12,8 @@ export function effectiveSettlement(row: Transaction, instruments: readonly Inst
 export function entryTable(kind: EntryKind, accounts: readonly Account[], instruments: readonly Instrument[]): TableDefinition<EntryRecord> {
   const accountNames = new Map(accounts.map(a => [a.id, a.name]));
   const instrumentNames = new Map(instruments.map(i => [i.id, i.name]));
+  const accountDetails = new Map(accounts.map(a => [a.id, a]));
+  const instrumentDetails = new Map(instruments.map(i => [i.id, i]));
   const fields: TableField<EntryRecord>[] = [
     { id: "date", label: "Date", type: "date", value: row => row.date },
   ];
@@ -35,9 +37,12 @@ export function entryTable(kind: EntryKind, accounts: readonly Account[], instru
     { id: "transactionRef", label: "Transaction reference", type: "text", nullable: true, value: row => "action" in row ? row.transactionRef ?? null : null },
   );
   return { id: "saved-" + kind, label: "Saved " + (kind === "cash" ? "cash snapshots" : kind), fields,
-    search: row => ["id" in row ? row.id : null,
-      ...("accountId" in row ? [row.accountId, accountNames.get(row.accountId)] : []),
-      ...("instrumentId" in row ? [row.instrumentId, instrumentNames.get(row.instrumentId), instruments.find(i => i.id === row.instrumentId)?.isin] : []),
-      "action" in row ? row.transactionRef : null],
+    search: row => {
+      const account = "accountId" in row ? accountDetails.get(row.accountId) : undefined;
+      const instrument = "instrumentId" in row ? instrumentDetails.get(row.instrumentId) : undefined;
+      return ["id" in row ? row.id : null, account?.id, account?.name, account?.institution,
+        instrument?.id, instrument?.name, instrument?.isin, instrument?.eodhdTicker, instrument?.eodhdExchange,
+        "action" in row ? row.transactionRef : null];
+    },
   };
 }

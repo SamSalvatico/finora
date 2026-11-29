@@ -1,9 +1,11 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import type { Account, Instrument, Transaction } from "../shared/contracts.ts";
+import type { Account, Instrument, Transaction, Holding, WealthPoint } from "../shared/contracts.ts";
 import { entryTable, effectiveSettlement } from "../client/entry-table.ts";
 import { emptyTableState, updateTableFilter, queryRows, UNAVAILABLE } from "../client/table-query.ts";
 import { accountTable, instrumentTable } from "../client/metadata-tables.ts";
+import { holdingsTable, cashValuationsTable, wealthTable, allocationTable, profitLossTable } from "../client/report-tables.ts";
+import { cycleTableSort } from "../client/table-query.ts";
 
 export const account: Account = { id: "a", name: "Broker A", institution: "Bank", kind: "broker", trackingStart: null, trackingEnd: null, holdsCash: true };
 export const instrument: Instrument = { id: "i", name: "Example ETF", isin: "ISIN-I", assetType: "etf", exposure: "equity", quotation: "per-unit", defaultBrokerId: null, market: null, eodhdTicker: null, eodhdExchange: null, eodhdQuotationConfirmed: false };
@@ -19,6 +21,39 @@ test("entry filters use the cell's exact effective settlement including explicit
   assert.equal(queryRows([transaction], definition, { ...state, search: "isin-i" }).length, 1);
   const missing = updateTableFilter(definition, emptyTableState(), "transactionRef", { mode: "missing" });
   assert.equal(queryRows([transaction], definition, missing).length, 1);
+});
+
+test("saved-record search includes pricing identifiers and account institutions", () => {
+  const definition = entryTable("transactions", [{ ...account, institution: "Distinct institution" }], [{ ...instrument, eodhdTicker: "XYZ-TICKER", eodhdExchange: "XETRA" }]);
+  for (const search of ["xyz-ticker", "xetra", "distinct institution"]) {
+    assert.equal(queryRows([transaction], definition, { ...emptyTableState(), search }).length, 1, search);
+  }
+});
+
+const holding: Holding = { accountId: "a", accountName: "Broker A", instrumentId: "i", instrumentName: "Example ETF", assetType: "etf", exposure: "equity", quotation: "per-unit", quantity: "1", remainingCost: "8", averageCost: "8", value: null, unrealizedProfitLoss: null, priceDate: null, quote: null };
+test("allocation filters use percentage points and profit/loss sorting retains exact values", () => {
+  const groups = [{ id: "a", label: "Equity", value: "25", knownSubtotal: "25", percentage: "25" }, { id: "b", label: "Cash", value: null, knownSubtotal: "10", percentage: null }];
+  const definition = allocationTable(groups);
+  const state = updateTableFilter(definition, emptyTableState(), "percentage", { mode: "range", min: "25", max: "25" });
+  assert.deepEqual(queryRows(groups, definition, state).map(row => row.id), ["a"]);
+  const missing = updateTableFilter(definition, emptyTableState(), "value", { mode: "missing" });
+  assert.deepEqual(queryRows(groups, definition, missing).map(row => row.id), ["b"]);
+  const pnl = [{ instrumentId: "a", instrumentName: "A", remainingCost: "1", unrealizedProfitLoss: "100000000000000000000.02", knownProfitLoss: "100000000000000000000.02" }, { instrumentId: "b", instrumentName: "B", remainingCost: "1", unrealizedProfitLoss: "100000000000000000000.01", knownProfitLoss: "100000000000000000000.01" }];
+  assert.deepEqual(queryRows(pnl, profitLossTable(pnl), cycleTableSort(emptyTableState(), "unrealizedProfitLoss")).map(row => row.instrumentId), ["b", "a"]);
+});
+test("report definitions retain unknown values and exclude not-needed dates from Missing", () => {
+  const definition = holdingsTable([holding]);
+  const state = updateTableFilter(definition, emptyTableState(), "priceDate", { mode: "missing" });
+  assert.equal(queryRows([holding], definition, state).length, 1);
+  assert.equal(queryRows([{ ...holding, quantity: "0" }], definition, state).length, 0);
+  const cash = { accountId: "a", accountName: "Broker A", value: null, sourceDate: null };
+  const cashDefinition = cashValuationsTable([cash]);
+  assert.equal(queryRows([cash], cashDefinition, updateTableFilter(cashDefinition, emptyTableState(), "value", { mode: "missing" })).length, 1);
+  const point: WealthPoint = { date: "2024-01-01", complete: false, total: null, knownSubtotal: "8", investmentValue: "8", cashValue: null, sources: [], missing: ["Cash"] };
+  const wealth = wealthTable([point]);
+  const complete = updateTableFilter(wealth, emptyTableState(), "complete", { mode: "values", values: [{ value: "true", label: "Complete" }] });
+  assert.equal(queryRows([point], wealth, complete).length, 0);
+  assert.equal(queryRows([{ ...point, complete: true, total: "8" }], wealth, complete).length, 1);
 });
 
 test("observation filters distinguish loaded missing dates from unavailable and not applicable", () => {

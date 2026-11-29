@@ -86,3 +86,9 @@ Investment transactions do not change this recorded balance automatically.
 **Wealth change**:
 The change in the value of tracked financial assets between dates, which may include both new savings and investment gains or losses.
 _Avoid_: Investment return
+
+**Allocation**:
+The distribution of tracked financial assets across instruments, accounts, asset types, or exposures at a particular date.
+
+**Concentration**:
+The extent to which tracked financial assets are held in a single instrument, account, asset type, or exposure.
