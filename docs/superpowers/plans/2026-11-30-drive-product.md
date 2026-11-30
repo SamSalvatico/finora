@@ -36,12 +36,12 @@
 
 **Interfaces:** `initializeReplica(db)` creates versioned instance-local tables and portable-table triggers. `enrollReplica(db, identity, baseline, frontier)` initializes one replica. `replicaStatus(db)` reports identity, conflict and pending state. `freezeChanges(db)` returns one bounded stable batch or null. `queuedBatches(db)`, `retainUpload(db,id,remoteId,envelope)` and `markUploaded(db,id)` preserve upload identity. `blockReplica(db,reason,details,frontier)` persists read-only state.
 
-- [ ] Write failing tests for transaction rollback, primary-key moves, complete dependency collections, all-table capture and SQL conflict guards after reopen.
-- [ ] Run `node --test tests/sync-local.test.ts`. Expected: FAIL before implementation.
-- [ ] Implement instance-local versioned tables without changing portable schema or backup format. Generate triggers from the verified record schema. Capture current post-images after trigger effects; coalesce latest complete records when freezing.
-- [ ] Bound batches by UTF-8 bytes and record count. Remove only journal entries included in an atomically retained batch. Advance local ancestry when freezing. Refuse one oversized record without removing it.
-- [ ] Retain encrypted bytes and allocated IDs once. Treat a changed retry identity as an error. Keep changes made after freezing in the journal.
-- [ ] Run `node --test tests/sync-local.test.ts` and `pnpm test && pnpm typecheck`. Expected: all pass. Commit and immediately run `tokensave sync`.
+- [x] Write failing tests for transaction rollback, primary-key moves, complete dependency collections, all-table capture and SQL conflict guards after reopen.
+- [x] Run `node --test tests/sync-local.test.ts`. Expected: FAIL before implementation.
+- [x] Implement instance-local versioned tables without changing portable schema or backup format. Generate triggers from the verified record schema. Capture current post-images after trigger effects; coalesce latest complete records when freezing.
+- [x] Bound batches by UTF-8 bytes and record count. Remove only journal entries included in an atomically retained batch. Advance local ancestry when freezing. Refuse one oversized record without removing it.
+- [x] Retain encrypted bytes and allocated IDs once. Treat a changed retry identity as an error. Keep changes made after freezing in the journal.
+- [x] Run `node --test tests/sync-local.test.ts` and `pnpm test && pnpm typecheck`. Expected: all pass. Commit and immediately run `tokensave sync`.
 
 ## Task 2: Validated coordination, enrollment and generations
 
@@ -91,3 +91,5 @@
 ## Execution record
 
 - Start: `e68ca46`. The owner has now confirmed cancellation and revocation/reconnection after the successful exchange. The earlier local verification evidence matched the descriptor. The live probe and primitive storage gates are complete; financial product integration remains inactive.
+
+- Task 1: implemented instance-local versioned replica tables, capture/guard triggers for all 20 portable tables, bounded immutable freezing and retained upload identities. No application database or Drive enrollment was activated. Six focused tests and all 283 Node/API tests passed, with root/mobile type checks. A no-op update regression failed before the trigger condition was added and passed afterward. Conflict guard tests use populated records and verify export plus blocked import after reopen.
