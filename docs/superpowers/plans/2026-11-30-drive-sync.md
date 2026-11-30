@@ -81,7 +81,7 @@ Requires owner Google setup and consent. These steps remain unperformed until ob
 
 - [x] Owner creates Cloud project/clients and runs desktop probe init.
 - [x] Owner runs phone probe with the same Google account; desktop verifies reply and token refresh.
-- [ ] Owner tests sign-in cancellation and grant revocation/reconnection.
+- [x] Owner tests sign-in cancellation and grant revocation/reconnection.
 - [ ] Verify desktop OS keychain and native secure key storage before financial onboarding.
 - [ ] Add durable SQLite journal/outbox/inbox, migrations and transactional capture.
 - [ ] Add validated atomic remote apply without manual-restore semantics.
@@ -128,3 +128,5 @@ The complete live Google gate and financial product integration remain pending. 
 - The owner explicitly confirmed that cancellation and revocation/reconnection were not tested. These checks remain pending; the setup guide now gives the remaining steps for the existing probe.
 - A disposable macOS Keychain item was written through the secure interactive password prompt, read back in process memory and deleted. The value was absent from command arguments and tool output. All three operations passed. Production key-storage adapters remain pending.
 - Financial onboarding and product synchronization remain inactive. The journal/outbox/inbox, guarded remote apply, conflict interface and generation handling still require implementation after the verification gates.
+
+- Owner follow-up: cancellation and revocation/reconnection worked. The authorization checks are complete. Financial integration proceeds under `2026-11-30-drive-product.md`; production enrollment remains inactive until implemented and verified.

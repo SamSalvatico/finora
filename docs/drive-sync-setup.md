@@ -14,7 +14,7 @@ The owner confirmed the successful phone/desktop exchange. Local `.drive/verific
 
 Android SecureStore and encrypted reply persistence passed on the Pixel. A disposable macOS Keychain write/read/delete check also passed. Production key-storage adapters still need implementation and verification.
 
-The owner has not tested cancellation or revocation/reconnection yet. To complete those checks with the existing probe:
+The owner subsequently confirmed that cancellation and revocation/reconnection worked. The live authorization checks are complete. To repeat those checks with the existing probe:
 
 1. Sign out through the probe. Choose the existing `probe.json`, start explicit sign-in, then cancel the account chooser. Confirm that the probe reports cancellation and does not report success.
 2. Open [Google Account connections](https://myaccount.google.com/connections). Remove the Financial Life connection. This revokes its Google grant; it does not delete the fictional test folder or local financial records.
