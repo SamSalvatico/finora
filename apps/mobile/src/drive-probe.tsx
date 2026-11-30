@@ -19,9 +19,13 @@ import { verifyDriveToken } from "@financial-life/sync/scopes";
 import { seal, unseal, parseRecoverySecret } from "@financial-life/sync/crypto";
 import { makeBatch, canonical } from "@financial-life/sync/protocol";
 import { nativeCrypto } from "./drive-crypto";
+import { fileEnvelopeStore, freezeProbeReply } from "./drive-pending";
 import fixture from "./drive-crypto-fixture.json";
 import { Page, Notice, Section } from "./components";
 import { ledgerTheme } from "./theme";
+const pendingReplies = fileEnvelopeStore(
+  (name) => new File(Paths.document, name),
+);
 type Descriptor = {
   version: 1;
   webClientId: string;
@@ -89,6 +93,43 @@ function Probe() {
         fixture.secret,
       );
       const encrypted = await seal(nativeCrypto, key, batch);
+      const retained = await pendingReplies.read(batch.id);
+      const pending = await freezeEnvelope(
+        nativeCrypto,
+        key,
+        batch,
+        pendingReplies,
+      );
+      if (retained !== null && canonical(pending) !== retained)
+        throw new Error("Stored test reply changed across restart");
+      console.log(
+        "FL_DRIVE_CHECK Pending encrypted reply write/read passed; " +
+          (retained === null
+            ? "restart to verify persistence"
+            : "exact encrypted bytes persisted across restart"),
+      );
+      // Reproduce the old empty-file failure with a separate, public fictional batch.
+      const legacy = makeBatch(
+        { datasetId: "native-legacy-file-check", generationId: "fictional" },
+        [],
+        [],
+      );
+      const legacyFile = new File(
+        Paths.document,
+        "drive-probe-" + legacy.id + ".json",
+      );
+      if (!legacyFile.exists && !pendingReplies.needsRecovery(legacy.id))
+        legacyFile.create();
+      await freezeProbeReply(
+        nativeCrypto,
+        key,
+        legacy,
+        pendingReplies,
+        async () => null,
+      );
+      console.log(
+        "FL_DRIVE_CHECK Empty legacy reply quarantine/recovery passed",
+      );
       console.log("FL_DRIVE_CRYPTO " + JSON.stringify(encrypted));
       console.log(
         "FL_DRIVE_CHECK AES256GCM Node→Android decryption passed; " +
@@ -97,14 +138,14 @@ function Probe() {
             : "SecureStore written; restart to verify persistence"),
       );
       setLocal(
-        "Native AES-GCM passed. " +
+        "Native AES-GCM and reply storage passed. " +
           (previous
             ? "SecureStore survived restart."
             : "Restart this probe to check SecureStore persistence."),
       );
     })().catch(() =>
       setLocal(
-        "Native encryption check failed. Rebuild or contact the developer before connecting Drive.",
+        "Local encryption or reply storage check failed. Rebuild or contact the developer before connecting Drive.",
       ),
     );
   }, []);
@@ -119,12 +160,8 @@ function Probe() {
     } catch (e) {
       const value = e as { code?: string; message?: string };
       setError(
-        value.code
-          ? "Google authorization failed (" +
-              value.code +
-              "). Check the project, package name, signing SHA-1 and consent."
-          : (value.message ??
-              "Verification failed. Retry without changing the desktop descriptor."),
+        value.message ??
+          "Verification failed. Retry without changing the desktop descriptor.",
       );
     } finally {
       running.current = false;
@@ -246,33 +283,13 @@ function Probe() {
                   },
                 ],
               );
-              const encrypted = await freezeEnvelope(nativeCrypto, key, reply, {
-                read: async (id) => {
-                  const file = new File(
-                    Paths.document,
-                    "drive-probe-" + id + ".json",
-                  );
-                  return file.exists ? await file.text() : null;
-                },
-                writeOnce: async (id, value) => {
-                  const destination = new File(
-                    Paths.document,
-                    "drive-probe-" + id + ".json",
-                  );
-                  if (destination.exists) return;
-                  const temporary = new File(
-                    Paths.document,
-                    "drive-probe-" + id + "-pending.json",
-                  );
-                  temporary.create({ overwrite: true });
-                  temporary.write(value);
-                  if (destination.exists) {
-                    temporary.delete();
-                    return;
-                  }
-                  temporary.move(destination);
-                },
-              });
+              const encrypted = await freezeProbeReply(
+                nativeCrypto,
+                key,
+                reply,
+                pendingReplies,
+                () => drive.readOptional(chosen.replyId),
+              );
               await drive.createImmutable(
                 chosen.replyId,
                 chosen.folderId,

@@ -54,7 +54,7 @@ async function checks(phase:string,log:(message:string)=>void){
     monthlyReview(db,'2026-10',{staleDays:7,today:'2026-11-30'});
     const exported=backups.createBackup(db,config);
     equal(exported.data.review_versions,fixture.backup.data.review_versions,'retained completion evidence');
-    const exportFile=new File(Paths.document,'native-export.json');exportFile.create({overwrite:true});exportFile.write(JSON.stringify(exported));
+    const exportFile=new File(Paths.document,'native-export.json');exportFile.create({overwrite:true});await exportFile.write(JSON.stringify(exported));
     const serialized=JSON.stringify(exported);
     for(let offset=0;offset<serialized.length;offset+=2500)console.log('FL_EXPORT '+serialized.slice(offset,offset+2500));
     log('PASS: edited native export retains complete desktop evidence');
@@ -66,7 +66,7 @@ async function checks(phase:string,log:(message:string)=>void){
     log('PASS: restore retry does not rotate recovery');
     if(phase==='prepare-crash'){
       const current=backups.createBackup(db,config);
-      marker.create({overwrite:true});marker.write(JSON.stringify({data:current.data,recovery:backups.backupStatus(db).recovery}));
+      marker.create({overwrite:true});await marker.write(JSON.stringify({data:current.data,recovery:backups.backupStatus(db).recovery}));
       db.prepare('INSERT OR REPLACE INTO restore_operations VALUES(?,?,?)').run('interrupted-native-restore','test',JSON.stringify({id:'interrupted-native-restore',status:'not-applied',at:new Date().toISOString(),message:'Previous dataset remains',generation:backups.backupStatus(db).generation}));
       db.exec('BEGIN IMMEDIATE');
       for(const table of [...portableTables].reverse())db.exec('DELETE FROM '+table);

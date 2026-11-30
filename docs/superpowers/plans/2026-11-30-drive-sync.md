@@ -19,7 +19,7 @@
 - Use drive.file, one Google Cloud project and separate native/desktop clients.
 - Synchronization uses immutable batches and ancestry, never timestamp winners or a mutable shared financial file.
 - Conflicts preserve viewing and reject ordinary financial mutations until validated resolution, including after restart.
-- The owner has no Cloud/OAuth project yet. Complete independent work and prepare the setup wizard. Record the live gate as unperformed until it actually runs.
+- The owner has configured Cloud/OAuth clients and initialized the desktop challenge. Record the complete live gate as unperformed until the phone reply and desktop verification succeed.
 - Immediately sync TokenSave after every successful commit.
 
 ## Review focus
@@ -79,7 +79,7 @@ Files: apps/mobile/src/drive-probe.tsx, src/drive-crypto.ts; app.json/index.ts/p
 
 Requires owner Google setup and consent. These steps remain unperformed until observable evidence exists.
 
-- [ ] Owner creates Cloud project/clients and runs desktop probe init.
+- [x] Owner creates Cloud project/clients and runs desktop probe init.
 - [ ] Owner runs phone probe with the same Google account; desktop verifies reply. Test token refresh/cancel/revoke.
 - [ ] Verify desktop OS keychain and native secure key storage before financial onboarding.
 - [ ] Add durable SQLite journal/outbox/inbox, migrations and transactional capture.
@@ -91,7 +91,7 @@ Requires owner Google setup and consent. These steps remain unperformed until ob
 
 ## Execution record
 
-The user tested the offline app and moved Drive ahead of EODHD. The owner confirmed that no Google Cloud project exists and requested setup steps. No Google account or Cloud project was changed.
+The user tested the offline app and moved Drive ahead of EODHD. At the foundation stage, the owner had no Google Cloud project and requested setup steps. No Google account or Cloud project was changed automatically. The owner has since configured the clients and initialized the desktop challenge.
 
 - Created `codex/drive-sync` from `b6df233`; main remains unchanged. Registered the branch with TokenSave.
 - Committed the plan/specification as `c0a0683`. The immediate TokenSave sync succeeded.
@@ -107,4 +107,16 @@ The user tested the offline app and moved Drive ahead of EODHD. The owner confir
 - Native file-picker cancellation returned without selecting a descriptor. An invalid fictional descriptor displayed its full error, kept file selection available and left Drive sign-in disabled. The additional Impeccable error-state review passed overlap, readability and recovery.
 - The connected Pixel reports Android 17 / API 37. No probe installation, consent or financial-data operation was performed on that phone.
 
-The live Google gate and every Task 5 item remain unperformed. A tested foundation is not a completed financial synchronization feature.
+The complete live Google gate and financial product integration remain pending. The post-setup record below tracks partial authorization progress. A tested foundation is not a completed financial synchronization feature.
+
+### Post-setup corrections
+
+- Desktop Google token exchange rejected the saved credentials with HTTP 401 `invalid_client`. Commit `b71ebf2` added safe stage/status/error diagnostics and credential correction steps. TokenSave sync succeeded immediately.
+- The owner then reached Android reply retention after reading/decrypting the desktop challenge. The old probe did not await Expo 58's asynchronous file write and rename.
+- A delayed native-file regression test reproduced the exact pending-reply error. Awaiting both operations corrected the race. The same missing await was corrected in JSON export and the native verification export/interruption marker.
+- Probe-only legacy recovery preserves malformed files. It reuses validated remote bytes or requires HTTP 404 before creating a fresh reply. Network/authentication failures retain the original file. A stable quarantine marker preserves interrupted repair state.
+- All 277 Node/API tests and both type checks passed. Native emulator checks passed actual file write/read, exact encrypted bytes after force-stop/restart, and empty-file quarantine/recovery.
+- The signed replacement APK built successfully and retained the signing certificate. APK SHA-256: `bf253a51ccce84b94500f728605897d67c741b17f32449173a648b5b87d78911`. It excludes the financial app/storage entry.
+- Installed the replacement probe as an upgrade on the connected Pixel. Its native file, empty-file recovery, encryption and SecureStore checks passed. Exact encrypted bytes survived force-stop and restart on Android 17. No Google sign-in was automated and the financial app was not changed.
+- Code review approved the fix. Impeccable verdict: **Ship the updated Local checks status**. Both themes and 1.5× dark text passed.
+- Live desktop verification remains pending the owner's phone retry. No full synchronization success is claimed.

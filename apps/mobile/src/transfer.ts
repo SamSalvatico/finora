@@ -16,6 +16,6 @@ export async function pickBackup(): Promise<unknown|null> {
 export async function shareBackup(backup:PortableBackup,label='backup') {
   if(!await Sharing.isAvailableAsync())throw new Error('Android sharing is unavailable on this device.');
   const file=new File(Paths.cache,`financial-life-${label}-${Date.now()}.json`);
-  file.create({overwrite:true});file.write(JSON.stringify(backup,null,2));
+  file.create({overwrite:true});await file.write(JSON.stringify(backup,null,2));
   await Sharing.shareAsync(file.uri,{mimeType:'application/json',dialogTitle:'Export financial backup'});
 }

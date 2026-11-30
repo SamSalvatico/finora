@@ -42,8 +42,11 @@ export function createDrive(
       if (response.status === 409 && conflict)
         return { conflict: true, text: "" };
       if (!response.ok)
-        throw new Error(
-          `Drive request failed (HTTP ${response.status}); retry without discarding local changes`,
+        throw Object.assign(
+          new Error(
+            `Drive request failed (HTTP ${response.status}); retry without discarding local changes`,
+          ),
+          { status: response.status },
         );
       if (
         Number(response.headers.get("Content-Length")) >
@@ -102,6 +105,15 @@ export function createDrive(
   }
   async function read(id: string): Promise<string> {
     return (await request(`files/${identifier(id)}?alt=media`)).text;
+  }
+  async function readOptional(id: string): Promise<string | null> {
+    try {
+      return await read(id);
+    } catch (error) {
+      if (error instanceof Error && "status" in error && error.status === 404)
+        return null;
+      throw error;
+    }
   }
   async function allocateId(): Promise<string> {
     const value = await json(
@@ -228,5 +240,13 @@ export function createDrive(
     } else if (JSON.parse(response.text).id !== id)
       throw new Error("Drive: created file identity mismatch");
   }
-  return { allocateId, list, read, metadata, createFolder, createImmutable };
+  return {
+    allocateId,
+    list,
+    read,
+    readOptional,
+    metadata,
+    createFolder,
+    createImmutable,
+  };
 }

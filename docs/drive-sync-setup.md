@@ -71,6 +71,16 @@ If the terminal reports `HTTP 401; invalid_client`, Google rejected the saved OA
 
 The CLI distinguishes authorization-code failures from refresh-token failures. It shows the HTTP status and a known OAuth error code. It does not print provider descriptions, response bodies, credentials, or tokens.
 
+## Upgrade after a pending-reply error
+
+The first probe APK did not await Expo 58's asynchronous file write and rename. That could report `Pending encrypted reply was not retained` before the file reached its final path.
+
+Install the updated probe as an upgrade. Keep the existing `probe.json`; there is no need to repeat Google Cloud setup or initialize a new test folder. Select that file again and retry **Sign in and verify Drive access**. Then run `pnpm drive:probe verify` on desktop.
+
+The updated probe waits for the complete file write and rename before upload. Its local check exercises encrypted reply persistence and an empty legacy file. Restart verifies retained encrypted bytes.
+
+If the old probe left malformed JSON, recovery first checks the known Drive reply ID. A validated remote reply supplies its exact existing encrypted bytes. HTTP 404 permits a fresh reply. Network, authorization or validation failures preserve the local file. An unreadable copy remains in probe storage, and an interrupted repair resumes from that copy. This recovery applies only to the disposable probe, not financial sync data.
+
 ## Build and development
 
 ```sh
@@ -93,12 +103,12 @@ Foundation limits: 2 MiB plaintext per batch, 10,000 changed logical records and
 ## Local verification results — 2026-11-30
 
 - Signed ARM64 probe APK built successfully. Package: `app.financiallife.companion.driveprobe`.
-- APK SHA-256: `9030008adf9b02c79066805383cf7596bf36609c90276437314ec5eeca60a9d0`.
+- APK SHA-256: `bf253a51ccce84b94500f728605897d67c741b17f32449173a648b5b87d78911`.
 - Node/Android AES-256-GCM interoperability passed in both directions on an Android 16 / API 36 emulator. SecureStore retained the disposable test key after restart.
 - Probe and normal app source maps select separate entries. The probe excludes the financial app and SQLite adapter; the normal bundle excludes both verification entries. The normal native build also passed and opened its financial Overview on the emulator.
-- 272 Node/API tests, 98 browser workflows, both type checks, frozen installation, Expo version checks and production web build passed.
+- 277 Node/API tests and both type checks passed after reply-persistence fixes. The earlier foundation verification also passed 98 browser workflows, frozen installation, Expo version checks and production web build.
 - Impeccable verdict: **Ship the verification probe**, for its reviewed code and pre-authorization screen. Light and dark themes passed, including 1.5× text.
-- The physical Pixel reports Android 17 / API 37. Google sign-in, consent cancellation/revocation and the real desktop/phone Drive exchange still require the owner. Desktop OS keychain verification and financial integration remain pending.
+- The updated probe was installed as an upgrade on the Pixel 8 Pro, Android 17 / API 37. Native reply write/read, empty legacy-file recovery, AES-GCM and SecureStore checks passed. Exact encrypted bytes survived force-stop and restart on Android 17. The complete Google round trip still requires the owner to retry the phone exchange and run desktop verification. Cancellation/revocation, desktop OS keychain verification and financial integration remain pending.
 
 ## Sources
 

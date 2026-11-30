@@ -6,6 +6,19 @@ const json = (value: unknown, status = 200) =>
     status,
     headers: { "Content-Type": "application/json" },
   });
+test("optional reply read treats only HTTP404 as absent", async () => {
+  for (const status of [200, 404, 401, 500]) {
+    const drive = createDrive(
+      async () => "test-token",
+      async () => new Response("test-reply", { status }),
+    );
+    if (status === 200)
+      assert.equal(await drive.readOptional("reply"), "test-reply");
+    else if (status === 404)
+      assert.equal(await drive.readOptional("reply"), null);
+    else await assert.rejects(() => drive.readOptional("reply"));
+  }
+});
 test("Drive listing follows empty next pages and rejects partial or cyclic listings", async () => {
   let calls = 0;
   const drive = createDrive(

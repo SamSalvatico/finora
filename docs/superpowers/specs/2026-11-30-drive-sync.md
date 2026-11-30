@@ -1,6 +1,6 @@
 # Encrypted Drive synchronization protocol
 
-Status: implementation specification. The existing synchronization decisions remain binding. The user tested the offline app and requested Drive work before further EODHD work. Google Cloud OAuth setup does not exist yet; the owner requested setup instructions.
+Status: implementation specification. The existing synchronization decisions remain binding. The user tested the offline app and requested Drive work before further EODHD work. The owner has configured Google Cloud OAuth clients and initialized the desktop challenge. The complete phone-reply/desktop-verification gate remains pending.
 
 ## Goal and delivery gates
 
