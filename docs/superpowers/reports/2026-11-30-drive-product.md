@@ -9,7 +9,7 @@ Ordinary financial edits, imports, and quote saves are disabled during conflicts
 | Check | Result |
 | --- | --- |
 | Full Node/API suite after review fixes | 335 passed |
-| Full desktop browser suite | 102 passed after all review fixes |
+| Full desktop browser suite | 104 passed after the current-checkout review fixes |
 | Focused Sync browser checks after review fixes | 4 passed, including compact layout and failed/stale correction retention |
 | Root and Android TypeScript checks | Passed |
 | Frozen workspace installation | Passed; existing dependency versions retained |
@@ -26,7 +26,7 @@ Ordinary financial edits, imports, and quote saves are disabled during conflicts
 
 The final financial APK passed signature verification, normal-package/ARM64 inspection, checksum verification, installation, startup, and Sync navigation on the emulator. Every existing desktop dependency version is unchanged.
 
-The Android screenshots come from the local Medium_Phone ARM64 emulator. The Sync screen was inspected in light theme and dark theme at 1.3 text scale. The emulator's original dark theme and 1.5 text scale were restored. These checks do not establish Google authorization on the owner's normal financial package.
+The Android screenshots come from the local Medium_Phone ARM64 emulator. The current APK's Sync screen was inspected in light theme and dark theme at 1.3 text scale. This pass restored the emulator's original light theme and 1.0 text scale. These checks do not establish Google authorization on the owner's normal financial package.
 
 ## Final review and corrections
 
@@ -40,6 +40,16 @@ One fresh reviewer inspected the whole Drive change from `b6df233` through `fb25
 6. Permit read-only cached quote review during conflicts. Fetching and saving quotes remain guarded.
 
 The UI review also moved conflict decisions ahead of connection setup, removed a dead Open Sync control on the Sync destination, and corrected fictional screenshot status messages. No deferred minor findings remain. The final code fixes were verified by regression tests and the complete Node/API suite. There was no second whole-change review.
+
+## Current-checkout delivery refresh
+
+The continuation found Tasks 4–5 already committed. A later Signal UI update was also present at `50d1a63`. This pass retained that update and checked its integration with the completed synchronization workflow.
+
+A fresh incremental reviewer found two interface issues. Desktop lacked a direct path to review cached quotes after reopening during a persistent conflict. Android showed a redundant Open Sync action on the Sync destination. Both issues are fixed. The desktop regression failed before the fix and passed afterward. It verifies readable cached quotes without a configured provider, no fetch or commit requests, and disabled price-save controls. Native accessibility inspection failed before the navigation fix and passed on the rebuilt APK. The whole-change review above and this incremental review cover the current delivery; no findings remain deferred.
+
+Browser checks now follow the current narrow-screen menu and explicit More columns control. Sync test setup waits for navigation to mount before checking whether the menu is visible. These changes preserve the original pending-write, full-precision and compact-layout assertions.
+
+The refreshed checks passed all 335 Node/API tests and all 104 browser tests. Both type checks, frozen offline installation, official Expo dependency compatibility, and the disposable Keychain check passed. All 28 existing desktop dependency declarations retain their Task 3 versions. The separate native-check APK passed the unchanged shared synchronization/data checks again: encrypted 20-table parity, persistent conflicts, validated resolution, SecureStore, and force-stop rollback/recovery. Its fictional Android export validated on desktop and retained all 20 tables exactly. The rebuilt financial APK passed signature, package, architecture, installation, startup, Sync navigation, and light/dark enlarged-text inspection. No personal data or Google enrollment was used.
 
 ## Retained implementation rulings
 
@@ -57,7 +67,7 @@ The UI review also moved conflict decisions ahead of connection setup, removed a
 
 The delivered artifact is `apps/mobile/artifacts/financial-life.apk`, package `app.financiallife.companion`, ARM64. It uses the existing personal signing identity. The checksum is also retained beside the APK in `financial-life.apk.sha256`.
 
-Final APK SHA-256: 681bb774a1ddb6c0fcc5c67e0acc817d571c3e7924d42437fe511fce82a84b52
+Final APK SHA-256: 6e616057e0eb041c8fd507c9c17ea6151f64ed46f7df4f23bd0c810a55b0b164
 
 The public signing certificate SHA-256 is `f14e80d43781105891cebe7019c51b57ae3746d31eda334ba270e0ea6fcb40ee`.
 

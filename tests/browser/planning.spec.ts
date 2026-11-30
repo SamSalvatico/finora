@@ -174,13 +174,20 @@ test("a delayed target save locks navigation until the saved scope and results u
     await expect(page.getByLabel("Equity target (%)", { exact: true })).toBeDisabled();
     await page.screenshot({ path: test.info().outputPath("planning-pending-desktop.png"), fullPage: true });
     await page.setViewportSize({ width: 390, height: 844 });
+    await page.getByRole("button", { name: "Menu", exact: true }).click();
+    await expect(page.getByRole("button", { name: "Reports", exact: true })).toBeDisabled();
+    await expect(page.getByRole("button", { name: "Transactions", exact: true })).toBeDisabled();
+    await page.getByRole("button", { name: "Menu", exact: true }).click();
     await page.screenshot({ path: test.info().outputPath("planning-pending-mobile.png"), fullPage: true });
   } finally { release(); }
+  await expect(page.getByRole("button", { name: "Menu", exact: true })).toBeEnabled();
+  await page.getByRole("button", { name: "Menu", exact: true }).click();
   await expect(page.getByRole("button", { name: "Reports", exact: true })).toBeEnabled();
   await expect(page.getByRole("status").filter({ hasText: "Saved targets" })).toBeVisible();
   await expect(page.getByTestId("planning-scope")).toContainText(replacement.account.name);
   await expect(page.getByTestId("planning-scope")).not.toContainText(original.account.name);
   await page.getByRole("button", { name: "Reports", exact: true }).click();
+  await page.getByRole("button", { name: "Menu", exact: true }).click();
   await page.getByRole("button", { name: "Planning", exact: true }).click();
   await expect(page.getByTestId("planning-scope")).toContainText(replacement.account.name);
   await expect(page.getByRole("table", { name: "Allocation comparison" }).getByRole("row").filter({ has: page.getByRole("rowheader", { name: "Government bonds", exact: true }) })).toContainText("50.00");

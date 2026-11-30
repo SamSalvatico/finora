@@ -160,10 +160,11 @@ test("financial tables round displayed values while editing and saving retain ex
   expect(saved.ok()).toBeTruthy();
   const transaction = await saved.json();
   await page.goto("/");
+  await page.getByRole("button", { name: "More columns", exact: true }).click();
   const row = page.getByRole("table", { name: "Saved transactions" }).getByRole("row").filter({ hasText: "rounding-precision" });
-  await expect(row.getByRole("cell").nth(5)).toHaveText("3.12");
-  await expect(row.getByRole("cell").nth(6)).toHaveText("108.83");
-  await expect(row.getByRole("cell").nth(7)).toHaveText("0.00");
+  await expect(row.locator('[data-label="Quantity / nominal"]')).toHaveText("3.12");
+  await expect(row.locator('[data-label="Quote"]')).toHaveText("108.83");
+  await expect(row.locator('[data-label="Fee"]')).toHaveText("0.00");
   await row.getByRole("button", { name: "Edit", exact: true }).click();
   await expect(page.getByLabel("Quote", { exact: true })).toHaveValue(quote);
   await expect(page.getByLabel("Quantity or nominal amount")).toHaveValue(quantity);

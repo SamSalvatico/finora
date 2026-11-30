@@ -67,6 +67,9 @@ async function setup(
     else await route.fulfill({ json: result ?? {} });
   });
   await page.goto("/");
+  const menu = page.getByRole("button", { name: "Menu", exact: true, includeHidden: true });
+  await expect(menu).toBeAttached();
+  if (await menu.isVisible()) await menu.click();
   await page.getByRole("button", { name: "Sync", exact: true }).click();
 }
 test("desktop enrollment confirms secret retention and exports a secret-free connection", async ({

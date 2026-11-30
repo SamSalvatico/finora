@@ -29,7 +29,7 @@ function Companion(){
   return <View style={[styles.grow,{backgroundColor:theme.colors.background}]}>
     {edit&&<View style={{flex:1,paddingBottom:insets.bottom}}><Editor db={db} request={edit} onClose={()=>setEdit(null)} onSaved={()=>{setEdit(null);changed();}}/></View>}
     <View style={[styles.grow,edit?{display:'none'}:undefined]}>
-    <Appbar.Header elevated={false} style={{backgroundColor:theme.colors.background}}>{index===4&&<Appbar.BackAction onPress={()=>setIndex(0)}/>}<Appbar.Content title={routes[index].title}/><Appbar.Action icon={mobileSync(db).status().blocked?'sync-alert':'sync'} accessibilityLabel={mobileSync(db).status().blocked?'Open Sync: needs a decision':'Open Sync'} onPress={()=>setIndex(4)}/></Appbar.Header>
+    <Appbar.Header elevated={false} style={{backgroundColor:theme.colors.background}}>{index===4&&<Appbar.BackAction onPress={()=>setIndex(0)}/>}<Appbar.Content title={routes[index].title}/>{index!==4&&<Appbar.Action icon={mobileSync(db).status().blocked?'sync-alert':'sync'} accessibilityLabel={mobileSync(db).status().blocked?'Open Sync: needs a decision':'Open Sync'} onPress={()=>setIndex(4)}/>}</Appbar.Header>
     <View style={{flex:1,flexDirection:'row'}}>
       {expanded&&<View style={{width:200,paddingTop:16}}>{routes.map((route,i)=><Drawer.Item key={route.key} label={route.title} icon={route.focusedIcon} active={index===i} onPress={()=>setIndex(i)}/>)}</View>}
       <View style={styles.grow}>
