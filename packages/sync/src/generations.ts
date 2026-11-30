@@ -8,6 +8,7 @@ export type Generation = Identity & {
   version: 1;
   kind: "generation";
   batchFormat: 2;
+  folderId: string;
   previous: string[];
   initialHeads: string[];
   id: string;
@@ -18,6 +19,7 @@ export type Publication = Identity & {
   generation: string;
   heads: string[];
   resolution: boolean;
+  author: string;
   id: string;
 };
 export type SyncDocument = Generation | Publication;
@@ -49,12 +51,18 @@ export function validateDocument(raw: unknown): SyncDocument {
       "datasetId",
       "generationId",
       "batchFormat",
+      "folderId",
       "previous",
       "initialHeads",
       "id",
     ]);
     if (d.batchFormat !== 2)
       throw new Error("Sync: unsupported financial batch format");
+    if (
+      typeof d.folderId !== "string" ||
+      !/^[a-zA-Z0-9_-]{1,200}$/.test(d.folderId)
+    )
+      throw new Error("Sync: invalid generation folder");
     ids(d.previous);
     ids(d.initialHeads);
   } else if (d.kind === "publication") {
@@ -66,12 +74,15 @@ export function validateDocument(raw: unknown): SyncDocument {
       "generation",
       "heads",
       "resolution",
+      "author",
       "id",
     ]);
     ids([d.generation]);
     ids(d.heads);
     if (typeof d.resolution !== "boolean")
       throw new Error("Sync: invalid resolution marker");
+    if (typeof d.author !== "string" || !/^[a-f0-9]{32}$/.test(d.author))
+      throw new Error("Sync: invalid publication author");
   } else throw new Error("Sync: unsupported document kind");
   const { id, ...body } = d;
   if (typeof id !== "string" || id !== sha256(canonical(body)))
@@ -84,11 +95,13 @@ export function makeGeneration(
   id: Identity,
   previous: string[],
   initialHeads: string[],
+  folderId: string,
 ): Generation {
   const body = {
     version: 1,
     kind: "generation",
     batchFormat: 2,
+    folderId,
     datasetId: id.datasetId,
     generationId: id.generationId,
     previous: [...previous].sort(),
@@ -104,6 +117,7 @@ export function makePublication(
   generation: string,
   heads: string[],
   resolution: boolean,
+  author: string,
 ): Publication {
   const body = {
     version: 1,
@@ -113,6 +127,7 @@ export function makePublication(
     generation,
     heads: [...heads].sort(),
     resolution,
+    author,
   };
   return validateDocument({
     ...body,

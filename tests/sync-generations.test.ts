@@ -13,8 +13,18 @@ const identity = { datasetId: "dataset", generationId: "first" },
   head = "a".repeat(64);
 test("generation and publication envelopes authenticate their complete headers and reject unsupported fields", async () => {
   const key = new Uint8Array(32).fill(3),
-    generation = makeGeneration(identity, [], [head]),
-    publication = makePublication(identity, generation.id, [head], false);
+    generation = makeGeneration(identity, [], [head], "folder"),
+    publication = makePublication(
+      identity,
+      generation.id,
+      [head],
+      false,
+      "a".repeat(32),
+    );
+  assert.notEqual(
+    publication.id,
+    makePublication(identity, generation.id, [head], false, "b".repeat(32)).id,
+  );
   for (const document of [generation, publication]) {
     assert.deepEqual(validateDocument(document), document);
     const envelope = await sealDocument(nodeCrypto, key, document);
@@ -50,9 +60,19 @@ test("generation and publication envelopes authenticate their complete headers a
   }
 });
 test("generation ancestry detects incomplete history and concurrent replacements without timestamps", () => {
-  const root = makeGeneration(identity, [], []),
-    a = makeGeneration({ ...identity, generationId: "a" }, [root.id], [head]),
-    b = makeGeneration({ ...identity, generationId: "b" }, [root.id], [head]);
+  const root = makeGeneration(identity, [], [], "folder"),
+    a = makeGeneration(
+      { ...identity, generationId: "a" },
+      [root.id],
+      [head],
+      "folder",
+    ),
+    b = makeGeneration(
+      { ...identity, generationId: "b" },
+      [root.id],
+      [head],
+      "folder",
+    );
   assert.equal(selectGeneration([root, a]).status, "ready");
   assert.equal(selectGeneration([root, a, b]).status, "conflict");
   assert.equal(selectGeneration([a]).status, "incomplete");
@@ -60,9 +80,10 @@ test("generation ancestry detects incomplete history and concurrent replacements
     { ...identity, generationId: "joined" },
     [a.id, b.id],
     [],
+    "folder",
   );
   const result = selectGeneration([root, a, b, joined]);
   assert.equal(result.status, "ready");
   if (result.status === "ready") assert.equal(result.generation.id, joined.id);
-  assert.throws(() => makeGeneration(identity, [], ["bad-head"]));
+  assert.throws(() => makeGeneration(identity, [], ["bad-head"], "folder"));
 });

@@ -1,0 +1,885 @@
+import type { Database } from "@financial-life/data/database";
+import type {
+  PortableBackup,
+  BackupConfiguration,
+} from "@financial-life/data/backups";
+import { datasetGeneration } from "@financial-life/data/portable/backups";
+import { sha256 } from "@financial-life/data/portable/crypto";
+import { canonical, exact, object, makeBatch, locator } from "./protocol.ts";
+import type { Batch, Change, Identity } from "./protocol.ts";
+import { formatRecoverySecret, parseRecoverySecret, hex } from "./crypto.ts";
+import type { CryptoAdapter } from "./crypto.ts";
+import {
+  initializeReplica,
+  enrollReplica,
+  replicaStatus,
+  freezeChanges,
+  blockReplica,
+  queuedBatches,
+} from "./local.ts";
+import { replicaToken, applyReplica, financialDataEqual } from "./apply.ts";
+import { reconcile } from "./merge.ts";
+import type { Conflict } from "./merge.ts";
+import { makeGeneration, makePublication } from "./generations.ts";
+import type { Generation, Publication } from "./generations.ts";
+import { causalClosure, concurrentResolutions } from "./graph.ts";
+import {
+  initializeSupport,
+  property,
+  putProperty,
+  deleteProperty,
+  emptyBackup,
+  seedJournal,
+} from "./replica-support.ts";
+import {
+  allBatches,
+  allDocuments,
+  stageDocument,
+  ingest,
+  recoveryCopies,
+  archiveReplica,
+  resetReplicaState,
+} from "./replica-store.ts";
+import { downloadSnapshot, publishedBatches, uploadPending } from "./remote.ts";
+import type { Connection, Drive, Snapshot } from "./remote.ts";
+
+export interface KeyStore {
+  getKey(datasetId: string): Promise<Uint8Array | null>;
+  setKey(datasetId: string, key: Uint8Array): Promise<void>;
+  deleteKey(datasetId: string): Promise<void>;
+}
+type Phase =
+  | "not-connected"
+  | "preparing"
+  | "syncing"
+  | "pending"
+  | "up-to-date"
+  | "conflict"
+  | "failed"
+  | "replacement-required";
+type Progress = {
+  phase: Phase;
+  message: string;
+  lastSyncAt: string | null;
+  lastError: string | null;
+};
+type Options = {
+  db: Database;
+  crypto: CryptoAdapter;
+  drive: Drive;
+  keys: KeyStore;
+  backups: {
+    createBackup(
+      db: Database,
+      configuration: BackupConfiguration,
+    ): PortableBackup;
+    validateBackup(raw: unknown): PortableBackup;
+  };
+  configuration: BackupConfiguration;
+  webClientId: string;
+};
+type Enrollment = {
+  token: string;
+  connection: Connection;
+  generationId: string;
+  fingerprint: string;
+  keyFingerprint: string;
+};
+type Join = {
+  token: string;
+  connection: Connection;
+  fingerprint: string;
+  remoteFingerprint: string;
+  newKey: boolean;
+};
+type Replacement = {
+  token: string;
+  connection: Connection;
+  fingerprint: string;
+  previous: string[];
+  source: string;
+  publicationFingerprint: string;
+  generationId: string;
+};
+const operations = new WeakSet<Database>();
+export function createCoordinator(options: Options) {
+  const { db, drive, crypto, keys, backups, configuration } = options;
+  initializeReplica(db);
+  initializeSupport(db);
+  const capture = () => backups.createBackup(db, configuration),
+    validate = backups.validateBackup;
+  const fingerprint = () =>
+    sha256(canonical([datasetGeneration(db), capture().data, configuration]));
+  const connection = () => property<Connection>(db, "connection");
+  const progress = () =>
+    property<Progress>(db, "progress") ?? {
+      phase: "not-connected",
+      message: "Financial synchronization is not connected",
+      lastSyncAt: null,
+      lastError: null,
+    };
+  const generationDecision = (details: unknown) =>
+    (details as { kind?: string } | null)?.kind === "generation";
+  function requireNoRecordConflict() {
+    const s = replicaStatus(db);
+    if (s.blocked && !generationDecision(s.details))
+      throw new Error(
+        "Resolve financial record conflicts before replacing or reconnecting financial data",
+      );
+  }
+  function status() {
+    const local = replicaStatus(db),
+      p = progress();
+    return {
+      ...local,
+      ...p,
+      phase: local.blocked
+        ? generationDecision(local.details)
+          ? "replacement-required"
+          : "conflict"
+        : local.enrolled &&
+            (local.pendingChanges || local.pendingUploads) &&
+            p.phase === "up-to-date"
+          ? "pending"
+          : p.phase,
+      connection: connection() ?? null,
+    };
+  }
+  function setProgress(phase: Phase, message: string, lastSyncAt?: string) {
+    putProperty(db, "progress", {
+      ...progress(),
+      phase,
+      message,
+      lastError: null,
+      ...(lastSyncAt ? { lastSyncAt } : {}),
+    });
+  }
+  if (!operations.has(db) && progress().phase === "syncing")
+    setProgress(
+      "pending",
+      "The previous exchange was interrupted; retry the retained changes",
+    );
+  async function run<T>(operation: () => Promise<T>): Promise<T> {
+    if (operations.has(db))
+      throw new Error("A sync operation is already running");
+    operations.add(db);
+    try {
+      return await operation();
+    } catch (error) {
+      const message =
+        error instanceof Error
+          ? error.message
+          : "Sync failed; retained local records and pending edits";
+      putProperty(db, "progress", {
+        ...progress(),
+        phase: "failed",
+        lastError: message,
+        message,
+      });
+      throw error;
+    } finally {
+      operations.delete(db);
+    }
+  }
+  async function newId() {
+    return hex(await crypto.randomBytes(16));
+  }
+  async function keyFor(c: Connection) {
+    const key = await keys.getKey(c.datasetId);
+    if (!key)
+      throw new Error("The recovery secret is missing from secure storage");
+    const expected = property<string>(db, "keyFingerprint");
+    if (expected && expected !== sha256(hex(key)))
+      throw new Error("The stored recovery secret does not match this dataset");
+    return key;
+  }
+  function identity(): Identity {
+    const s = replicaStatus(db);
+    if (!s.enrolled) throw new Error("Financial sync is not connected");
+    return { datasetId: s.datasetId!, generationId: s.generationId! };
+  }
+  function freezeAll() {
+    while (freezeChanges(db) !== null) {
+      /* Each complete bounded batch is durable before the next one. */
+    }
+  }
+  function base() {
+    const row = db
+      .prepare("SELECT baseline_json FROM sync_state WHERE singleton=1")
+      .get() as { baseline_json: string };
+    return validate(JSON.parse(row.baseline_json));
+  }
+  function actor() {
+    return db
+      .prepare(
+        "SELECT id,next_sequence AS sequence FROM sync_actor WHERE singleton=1",
+      )
+      .get() as { id: string; sequence: number };
+  }
+  function documents(generation: Generation) {
+    return allDocuments(db).filter(
+      (d): d is Publication =>
+        d.kind === "publication" && d.generation === generation.id,
+    );
+  }
+  function remoteFingerprint(snapshot: Snapshot, generation: Generation) {
+    return sha256(
+      canonical([
+        generation.id,
+        snapshot.documents
+          .map((d) => d.document)
+          .filter(
+            (d) => d.kind === "publication" && d.generation === generation.id,
+          )
+          .map((d) => d.id)
+          .sort(),
+      ]),
+    );
+  }
+  const publicationFingerprint = (snapshot: Snapshot) =>
+    sha256(canonical(snapshot.documents.map((d) => d.document.id).sort()));
+  function candidate(snapshot: Snapshot, generation: Generation) {
+    const items = publishedBatches(snapshot, generation);
+    const result = reconcile(
+      emptyBackup(capture()),
+      generation,
+      items.map((b) => b.batch),
+      validate,
+    );
+    if (result.status !== "ready")
+      throw new Error(
+        "The shared dataset has unresolved conflicts or incomplete financial history. Resolve it on a connected device first.",
+      );
+    return result;
+  }
+  function checkKnown(snapshot: Snapshot, c: Connection) {
+    const ids = new Set([
+      ...snapshot.batches.map((b) => b.remoteId),
+      ...snapshot.documents.map((d) => d.remoteId),
+    ]);
+    const known = db
+      .prepare(
+        "SELECT remote_id,body_json FROM sync_documents WHERE uploaded=1 UNION ALL SELECT remote_id,body_json FROM sync_batches WHERE uploaded=1",
+      )
+      .all() as { remote_id: string | null; body_json: string }[];
+    for (const item of known)
+      if (
+        item.remote_id &&
+        JSON.parse(item.body_json).datasetId === c.datasetId &&
+        !ids.has(item.remote_id)
+      )
+        throw new Error(
+          "A previously observed immutable Drive file is missing; local data was retained",
+        );
+  }
+  function validateConnection(raw: unknown): Connection {
+    const c = object(raw);
+    exact(c, ["version", "datasetId", "folderId", "webClientId"]);
+    if (
+      c.version !== 1 ||
+      typeof c.datasetId !== "string" ||
+      !c.datasetId ||
+      c.datasetId.length > 200 ||
+      typeof c.folderId !== "string" ||
+      !/^[a-zA-Z0-9_-]{1,200}$/.test(c.folderId) ||
+      typeof c.webClientId !== "string" ||
+      !/^\d+-[a-zA-Z0-9_-]+\.apps\.googleusercontent\.com$/.test(c.webClientId)
+    )
+      throw new Error("Choose a valid Financial Life sync connection file");
+    return { ...c } as Connection;
+  }
+  function bind(c: Connection, generation: Generation, key: Uint8Array) {
+    putProperty(db, "connection", c);
+    putProperty(db, "generation", generation);
+    putProperty(db, "keyFingerprint", sha256(hex(key)));
+    putProperty(db, "instanceEpoch", datasetGeneration(db));
+  }
+  function initializeGeneration(
+    c: Connection,
+    id: Identity,
+    backup: PortableBackup,
+    previous: string[],
+    key: Uint8Array,
+    replace: boolean,
+  ) {
+    db.transaction(() => {
+      if (replace) {
+        archiveReplica(db, capture());
+        resetReplicaState(db);
+      }
+      enrollReplica(db, id, emptyBackup(backup), []);
+      if (replace) applyReplica(db, backup, [], replicaToken(db), validate);
+      seedJournal(db, backup);
+      freezeAll();
+      const generation = makeGeneration(
+        id,
+        previous,
+        replicaStatus(db).frontier,
+        c.folderId,
+      );
+      stageDocument(db, generation);
+      bind(c, generation, key);
+      putProperty(db, "initialPublicationPending", true);
+      setProgress("pending", "Initial encrypted data is ready to upload");
+    }).immediate();
+  }
+  async function prepareEnrollment() {
+    return run(async () => {
+      if (replicaStatus(db).enrolled)
+        throw new Error("This device is already enrolled");
+      await discardSetupPreviews();
+      const id = await newId(),
+        key = await crypto.randomBytes(32),
+        c = validateConnection({
+          version: 1,
+          datasetId: id,
+          folderId: await drive.allocateId(),
+          webClientId: options.webClientId,
+        });
+      const pending: Enrollment = {
+        token: await newId(),
+        connection: c,
+        generationId: await newId(),
+        fingerprint: fingerprint(),
+        keyFingerprint: sha256(hex(key)),
+      };
+      putProperty(db, "pendingEnrollment", pending);
+      await keys.setKey(id, key);
+      setProgress(
+        "preparing",
+        "Save the recovery secret separately before publishing",
+      );
+      return {
+        token: pending.token,
+        secret: formatRecoverySecret(key),
+        connection: c,
+      };
+    });
+  }
+  async function confirmEnrollment(token: string, suffix: string) {
+    return run(async () => {
+      const p = property<Enrollment>(db, "pendingEnrollment");
+      if (!p || p.token !== token)
+        throw new Error("Enrollment preview changed. Prepare it again.");
+      const key = await keys.getKey(p.connection.datasetId);
+      if (
+        !key ||
+        sha256(hex(key)) !== p.keyFingerprint ||
+        formatRecoverySecret(key).slice(-8) !== suffix
+      )
+        throw new Error(
+          "Confirm that the complete recovery secret was saved separately",
+        );
+      if (p.fingerprint !== fingerprint())
+        throw new Error("Financial records changed; prepare enrollment again");
+      const backup = capture();
+      initializeGeneration(
+        p.connection,
+        { datasetId: p.connection.datasetId, generationId: p.generationId },
+        backup,
+        [],
+        key,
+        false,
+      );
+      deleteProperty(db, "pendingEnrollment");
+      return performSync();
+    });
+  }
+  async function previewJoin(raw: unknown, secret: string) {
+    return run(async () => {
+      requireNoRecordConflict();
+      const c = validateConnection(raw),
+        key = parseRecoverySecret(secret),
+        snapshot = await downloadSnapshot(db, drive, crypto, key, c);
+      if (snapshot.selection.status !== "ready")
+        throw new Error(
+          "Shared generations are incomplete or conflicted. Resolve them on a connected device first.",
+        );
+      const generation = snapshot.selection.generation,
+        result = candidate(snapshot, generation);
+      await discardSetupPreviews();
+      const newKey = (await keys.getKey(c.datasetId)) === null;
+      const p: Join = {
+        token: await newId(),
+        connection: c,
+        fingerprint: fingerprint(),
+        remoteFingerprint: remoteFingerprint(snapshot, generation),
+        newKey,
+      };
+      putProperty(db, "pendingJoin", p);
+      await keys.setKey(c.datasetId, key);
+      return {
+        token: p.token,
+        replacing: Object.values(capture().data).some(
+          (rows) => rows.length > 0,
+        ),
+        counts: Object.fromEntries(
+          Object.entries(result.backup.data).map(([t, rows]) => [
+            t,
+            rows.length,
+          ]),
+        ),
+      };
+    });
+  }
+  async function confirmJoin(token: string, confirmed: boolean) {
+    return run(async () => {
+      requireNoRecordConflict();
+      const p = property<Join>(db, "pendingJoin");
+      if (!confirmed || !p || p.token !== token)
+        throw new Error("Confirm the replacement and retained recovery copy");
+      const key = await keys.getKey(p.connection.datasetId);
+      if (!key)
+        throw new Error("The recovery secret is missing from secure storage");
+      const snapshot = await downloadSnapshot(
+        db,
+        drive,
+        crypto,
+        key,
+        p.connection,
+      );
+      if (
+        snapshot.selection.status !== "ready" ||
+        remoteFingerprint(snapshot, snapshot.selection.generation) !==
+          p.remoteFingerprint
+      )
+        throw new Error("Shared data changed; preview the connection again");
+      if (fingerprint() !== p.fingerprint)
+        throw new Error("Local records changed; preview the connection again");
+      const generation = snapshot.selection.generation,
+        result = candidate(snapshot, generation);
+      db.transaction(() => {
+        archiveReplica(db, capture());
+        resetReplicaState(db);
+        enrollReplica(db, generation, emptyBackup(result.backup), []);
+        ingest(db, publishedBatches(snapshot, generation), snapshot.documents);
+        applyReplica(
+          db,
+          result.backup,
+          result.frontier,
+          replicaToken(db),
+          validate,
+        );
+        bind(p.connection, generation, key);
+        setProgress(
+          "up-to-date",
+          "Shared financial data applied; previous records retained",
+          new Date().toISOString(),
+        );
+      }).immediate();
+      return status();
+    });
+  }
+  function blockedReplacement(reason: string, details: unknown) {
+    const prior = replicaStatus(db);
+    if (prior.blocked && !generationDecision(prior.details)) {
+      setProgress(
+        "conflict",
+        "Resolve existing financial conflicts before choosing a shared replacement",
+      );
+      return status();
+    }
+    blockReplica(
+      db,
+      reason,
+      { kind: "generation", details },
+      replicaStatus(db).frontier,
+    );
+    setProgress("replacement-required", reason);
+    return status();
+  }
+  async function performSync() {
+    const c = connection();
+    if (!c) throw new Error("Financial sync is not connected");
+    const key = await keyFor(c);
+    setProgress("syncing", "Exchanging encrypted changes");
+    if (property<string>(db, "instanceEpoch") !== datasetGeneration(db))
+      return blockedReplacement(
+        "The local dataset was replaced. Choose whether to publish or rejoin shared data.",
+        { localReplacement: true },
+      );
+    if (property<boolean>(db, "initialPublicationPending")) {
+      await drive.createFolder(c.folderId, "Financial Life");
+      await uploadPending(db, drive, crypto, key, c);
+      putProperty(db, "initialPublicationPending", false);
+    }
+    if (!replicaStatus(db).blocked) freezeAll();
+    const snapshot = await downloadSnapshot(db, drive, crypto, key, c);
+    checkKnown(snapshot, c);
+    if (snapshot.selection.status === "incomplete")
+      throw new Error("Shared generation history is incomplete");
+    if (snapshot.selection.status === "conflict")
+      return blockedReplacement(
+        "Concurrent shared dataset replacements require an explicit choice",
+        snapshot.selection.generations,
+      );
+    const generation = snapshot.selection.generation,
+      id = identity();
+    if (generation.generationId !== id.generationId)
+      return blockedReplacement(
+        "A replacement shared dataset is available. Preserve local edits before joining.",
+        generation,
+      );
+    ingest(db, publishedBatches(snapshot, generation), snapshot.documents);
+    if (property<string>(db, "instanceEpoch") !== datasetGeneration(db))
+      return blockedReplacement(
+        "The local dataset was replaced during synchronization. Choose publication or rejoin.",
+        { localReplacement: true },
+      );
+    if (!replicaStatus(db).blocked) freezeAll();
+    const batches = allBatches(db, id.generationId),
+      map = new Map(batches.map((b) => [b.id, b]));
+    const result = reconcile(base(), id, batches, validate),
+      pubs = documents(generation);
+    if (result.status === "incomplete")
+      throw new Error("Sync download is incomplete; local data was retained");
+    const concurrent = concurrentResolutions(pubs, map);
+    if (result.status === "conflict") {
+      blockReplica(
+        db,
+        "Concurrent financial record changes",
+        { kind: "records", conflicts: result.conflicts },
+        result.frontier,
+      );
+      setProgress(
+        "conflict",
+        "Resolve the complete conflicting records before editing",
+      );
+    } else if (result.status === "invalid") {
+      blockReplica(
+        db,
+        "Combined financial history is invalid",
+        { kind: "invalid", message: result.message },
+        result.frontier,
+      );
+      setProgress(
+        "conflict",
+        "Correct the linked financial records before editing",
+      );
+    } else if (concurrent) {
+      blockReplica(
+        db,
+        "Concurrent conflict resolutions require confirmation",
+        { kind: "resolutions" },
+        result.frontier,
+      );
+      setProgress(
+        "conflict",
+        "Review the combined valid data before confirming a resolution",
+      );
+    } else {
+      const prior = replicaStatus(db);
+      const resolutionObserved = pubs.some(
+        (p) =>
+          p.resolution &&
+          prior.frontier.every((head) =>
+            new Set(causalClosure(p.heads, map).map((b) => b.id)).has(head),
+          ),
+      );
+      if (prior.blocked && !resolutionObserved) {
+        setProgress(
+          "conflict",
+          prior.reason ?? "Resolve financial conflicts before editing",
+        );
+      } else {
+        const current = capture();
+        if (
+          !financialDataEqual(current.data, result.backup.data) ||
+          prior.blocked
+        )
+          applyReplica(
+            db,
+            result.backup,
+            result.frontier,
+            replicaToken(db),
+            validate,
+          );
+        else
+          db.prepare(
+            "UPDATE sync_state SET frontier_json=? WHERE singleton=1",
+          ).run(canonical(result.frontier));
+      }
+    }
+    if (queuedBatches(db).length) {
+      const publication = makePublication(
+        id,
+        generation.id,
+        replicaStatus(db).frontier,
+        false,
+        actor().id,
+      );
+      stageDocument(db, publication);
+    }
+    await uploadPending(db, drive, crypto, key, c);
+    const local = replicaStatus(db);
+    if (!local.blocked)
+      setProgress(
+        local.pendingChanges ? "pending" : "up-to-date",
+        local.pendingChanges
+          ? "Changes made during the exchange remain pending"
+          : "Exchanged the changes observed during this operation",
+        new Date().toISOString(),
+      );
+    return status();
+  }
+  async function syncNow() {
+    return run(performSync);
+  }
+  function resolution() {
+    const s = replicaStatus(db),
+      details = s.details as {
+        kind?: string;
+        conflicts?: Conflict[];
+        message?: string;
+      } | null;
+    return {
+      token: replicaToken(db),
+      blocked: s.blocked,
+      kind: details?.kind,
+      conflicts: details?.conflicts ?? [],
+      message: details?.message ?? s.reason,
+      frontier: s.frontier,
+    };
+  }
+  async function resolve(token: string, changes: unknown) {
+    return run(async () => {
+      const s = replicaStatus(db),
+        c = connection(),
+        generation = property<Generation>(db, "generation");
+      if (generationDecision(s.details))
+        throw new Error(
+          "Choose the shared replacement or rejoin before editing financial records",
+        );
+      if (!s.blocked || !c || !generation)
+        throw new Error("No financial record conflict is available to resolve");
+      if (token !== replicaToken(db))
+        throw new Error(
+          "The conflict frontier changed. Review current versions again.",
+        );
+      if (!Array.isArray(changes) || s.pendingChanges)
+        throw new Error(
+          "Resolution requires complete records and no unfrozen edits",
+        );
+      db.transaction(() => {
+        const id = identity(),
+          before = replicaToken(db);
+        if (before !== token) throw new Error("The conflict frontier changed");
+        // This guarded exception is synchronous and rolls back if complete validation fails.
+        db.prepare("UPDATE sync_state SET blocked=0 WHERE singleton=1").run();
+        for (const raw of changes) {
+          const change = makeBatch(id, [], [raw]).changes[0];
+          db.prepare(
+            "INSERT INTO sync_journal(record_key,change_json) VALUES(?,?)",
+          ).run(locator(change), canonical(change));
+        }
+        if (changes.length) freezeAll();
+        else {
+          const a = actor(),
+            batch = makeBatch(id, s.frontier, [], a);
+          db.prepare("INSERT INTO sync_batches(id,body_json) VALUES(?,?)").run(
+            batch.id,
+            canonical(batch),
+          );
+          db.prepare(
+            "UPDATE sync_actor SET next_sequence=next_sequence+1 WHERE singleton=1",
+          ).run();
+          db.prepare(
+            "UPDATE sync_state SET frontier_json=? WHERE singleton=1",
+          ).run(canonical([batch.id]));
+        }
+        const result = reconcile(
+          base(),
+          id,
+          allBatches(db, id.generationId),
+          validate,
+        );
+        if (result.status !== "ready")
+          throw new Error(
+            "Resolution is incomplete or makes the financial dataset invalid",
+          );
+        applyReplica(
+          db,
+          result.backup,
+          result.frontier,
+          replicaToken(db),
+          validate,
+        );
+        stageDocument(
+          db,
+          makePublication(id, generation.id, result.frontier, true, actor().id),
+        );
+        setProgress(
+          "pending",
+          "Validated resolution saved locally; synchronize to exchange it",
+        );
+      }).immediate();
+      return status();
+    });
+  }
+  async function prepareReplacement(source: "local" | string) {
+    return run(async () => {
+      requireNoRecordConflict();
+      const c = connection();
+      if (!c) throw new Error("Financial sync is not connected");
+      const key = await keyFor(c),
+        snapshot = await downloadSnapshot(db, drive, crypto, key, c);
+      checkKnown(snapshot, c);
+      if (snapshot.selection.status === "incomplete")
+        throw new Error("Shared generation history is incomplete");
+      const leaves =
+        snapshot.selection.status === "ready"
+          ? [snapshot.selection.generation]
+          : snapshot.selection.generations;
+      let backup = capture();
+      if (source !== "local") {
+        const selected = leaves.find((g) => g.generationId === source);
+        if (!selected) throw new Error("Choose a current shared replacement");
+        backup = candidate(snapshot, selected).backup;
+      }
+      const p: Replacement = {
+        token: await newId(),
+        connection: c,
+        fingerprint: fingerprint(),
+        previous: leaves.map((g) => g.id).sort(),
+        source,
+        publicationFingerprint: publicationFingerprint(snapshot),
+        generationId: await newId(),
+      };
+      putProperty(db, "pendingReplacement", p);
+      return {
+        token: p.token,
+        counts: Object.fromEntries(
+          Object.entries(backup.data).map(([t, rows]) => [t, rows.length]),
+        ),
+      };
+    });
+  }
+  async function publishReplacement(token: string, confirmed: boolean) {
+    return run(async () => {
+      requireNoRecordConflict();
+      const p = property<Replacement>(db, "pendingReplacement");
+      if (!p || p.token !== token || !confirmed)
+        throw new Error("Confirm the shared replacement and recovery copy");
+      const key = await keyFor(p.connection),
+        snapshot = await downloadSnapshot(db, drive, crypto, key, p.connection);
+      checkKnown(snapshot, p.connection);
+      if (snapshot.selection.status === "incomplete")
+        throw new Error("Shared generation history is incomplete");
+      const leaves =
+        snapshot.selection.status === "ready"
+          ? [snapshot.selection.generation]
+          : snapshot.selection.generations;
+      if (
+        canonical(leaves.map((g) => g.id).sort()) !== canonical(p.previous) ||
+        publicationFingerprint(snapshot) !== p.publicationFingerprint ||
+        fingerprint() !== p.fingerprint
+      )
+        throw new Error(
+          "Local or shared data changed; preview the replacement again",
+        );
+      const selected =
+        p.source === "local"
+          ? null
+          : leaves.find((g) => g.generationId === p.source);
+      if (p.source !== "local" && !selected)
+        throw new Error("Shared replacement source changed; preview again");
+      const replacement = selected
+        ? candidate(snapshot, selected).backup
+        : capture();
+      initializeGeneration(
+        p.connection,
+        { datasetId: p.connection.datasetId, generationId: p.generationId },
+        replacement,
+        p.previous,
+        key,
+        true,
+      );
+      return performSync();
+    });
+  }
+  async function cancelSetup(token: string) {
+    return run(async () => {
+      const enrollment = property<Enrollment>(db, "pendingEnrollment"),
+        join = property<Join>(db, "pendingJoin"),
+        replacement = property<Replacement>(db, "pendingReplacement");
+      const s = replicaStatus(db);
+      if (enrollment?.token === token && !s.enrolled) {
+        await keys.deleteKey(enrollment.connection.datasetId);
+        deleteProperty(db, "pendingEnrollment");
+      } else if (join?.token === token) {
+        if (join.newKey && s.datasetId !== join.connection.datasetId)
+          await keys.deleteKey(join.connection.datasetId);
+        deleteProperty(db, "pendingJoin");
+      } else if (replacement?.token === token)
+        deleteProperty(db, "pendingReplacement");
+      else throw new Error("This setup preview is no longer available");
+      if (!s.enrolled)
+        setProgress(
+          "not-connected",
+          "Financial synchronization is not connected",
+        );
+      return status();
+    });
+  }
+  async function discardSetupPreviews() {
+    const enrollment = property<Enrollment>(db, "pendingEnrollment"),
+      join = property<Join>(db, "pendingJoin"),
+      active = replicaStatus(db).datasetId;
+    // Retain metadata until secure deletion succeeds, so interruption can retry cleanup.
+    if (enrollment && enrollment.connection.datasetId !== active)
+      await keys.deleteKey(enrollment.connection.datasetId);
+    if (join?.newKey && join.connection.datasetId !== active)
+      await keys.deleteKey(join.connection.datasetId);
+    for (const name of [
+      "pendingEnrollment",
+      "pendingJoin",
+      "pendingReplacement",
+    ])
+      deleteProperty(db, name);
+  }
+  async function restoreKey(secret: string) {
+    return run(async () => {
+      const c = connection();
+      if (!c) throw new Error("Financial sync is not connected");
+      const key = parseRecoverySecret(secret),
+        expected = property<string>(db, "keyFingerprint");
+      if (!expected || expected !== sha256(hex(key)))
+        throw new Error("The recovery secret does not match this dataset");
+      await keys.setKey(c.datasetId, key);
+      const s = replicaStatus(db);
+      setProgress(
+        s.blocked
+          ? generationDecision(s.details)
+            ? "replacement-required"
+            : "conflict"
+          : "pending",
+        "Recovery secret restored in secure storage; retry synchronization",
+      );
+      return status();
+    });
+  }
+  function exportRecovery(id: string) {
+    const row = db
+      .prepare("SELECT backup_json FROM sync_recoveries WHERE id=?")
+      .get(id) as { backup_json: string } | undefined;
+    if (!row) throw new Error("Recovery copy was not found");
+    return validate(JSON.parse(row.backup_json));
+  }
+  return {
+    status,
+    connection,
+    prepareEnrollment,
+    confirmEnrollment,
+    previewJoin,
+    confirmJoin,
+    syncNow,
+    resolution,
+    resolve,
+    prepareReplacement,
+    publishReplacement,
+    cancelSetup,
+    restoreKey,
+    exportRecovery,
+    recoveryCopies: () => recoveryCopies(db),
+  };
+}

@@ -49,13 +49,13 @@
 
 **Interfaces:** Authenticated immutable generation descriptors identify dataset, generation, predecessor descriptors and initial heads. Product batch format 2 adds an encrypted author/sequence identity; format 1 remains readable for the probe. Authenticated publication markers expose a complete committed frontier only after every batch exists. Coordinator methods prepare/confirm enrollment, sync, stage/resolve conflicts and explicitly publish/join a replacement generation. Apps inject Drive, crypto, key storage, memory-database creation and backup configuration.
 
-- [ ] Write failing tests for two-device independent edits, edit/delete conflicts, invalid combined histories, exact retry after uncertain upload, writes during upload, missing ancestry, stale resolution frontiers and concurrent resolutions.
-- [ ] Write failing tests for interrupted initial publication, segmented initial data, existing-data recovery copies, replacement generation/rejoin and concurrent reset descriptors.
-- [ ] Run the focused tests. Expected: FAIL before implementation.
-- [ ] Stage complete incoming closure and validate with the existing backup validator. Apply portable rows and causal state in one SQL transaction, suppress capture, retain local outbox and manual recovery state, and assert exact data after application.
-- [ ] Persist conflicts before reporting them. Resolve whole records with a fresh frontier token and full linked-record validation. Blocked ordinary retries cannot silently resolve conflicts.
-- [ ] Publish initial/reset descriptors only after all required encrypted batches exist. Preserve rejected generation data/outbox and require an explicit join.
-- [ ] Run focused tests, full Node/API suite and types. Expected: all pass. Commit and sync.
+- [x] Write failing tests for two-device independent edits, edit/delete conflicts, invalid combined histories, exact retry after uncertain upload, writes during upload, missing ancestry, stale resolution frontiers and concurrent resolutions.
+- [x] Write failing tests for interrupted initial publication, segmented initial data, existing-data recovery copies, replacement generation/rejoin and concurrent reset descriptors.
+- [x] Run the focused tests. Expected: FAIL before implementation.
+- [x] Stage complete incoming closure and validate with the existing backup validator. Apply portable rows and causal state in one SQL transaction, suppress capture, retain local outbox and manual recovery state, and assert exact data after application.
+- [x] Persist conflicts before reporting them. Resolve whole records with a fresh frontier token and full linked-record validation. Blocked ordinary retries cannot silently resolve conflicts.
+- [x] Publish initial/reset descriptors only after all required encrypted batches exist. Preserve rejected generation data/outbox and require an explicit join.
+- [x] Run focused tests, full Node/API suite and types. Expected: all pass. Commit and sync.
 
 ## Task 3: Platform credentials and API composition
 
@@ -99,3 +99,5 @@
 - Task 2 partial checkpoint: format-2 author/sequence batches, authenticated generation/publication documents and validated atomic apply are implemented. Stale/invalid/interrupted apply retains data, queued edits, conflict state and recovery. All 289 tests and both types passed. The coordinator, enrollment and application composition remain pending.
 
 - Compaction handoff: `docs/superpowers/handoffs/2026-11-30-drive-product.md`. Task 2 coordinator work is uncommitted and covered by 19 focused tests. Fresh full verification passed 309/309 Node/API tests and both type checks. Tasks 3–5 and the financial product UI/APK remain pending.
+
+- Task 2 completion: shared coordination, enrollment, recovery, full-record conflict resolution, immutable publications and replacement generations are implemented. Repeated setup cleanup and conflict precedence regressions passed RED→GREEN. All 25 coordinator tests, 315 Node/API tests and both type checks passed. File-backed reopen retries retain exact ciphertext and Drive IDs. Platform adapters and app composition follow in Task 3.

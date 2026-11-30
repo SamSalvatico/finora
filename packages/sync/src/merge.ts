@@ -81,7 +81,10 @@ export function reconcile(
       (v) =>
         !versions.some((other) => ancestors.get(other.batchId)!.has(v.batchId)),
     );
-    if (surviving.length > 1) {
+    if (
+      surviving.length > 1 &&
+      new Set(surviving.map((v) => canonical(v.change.rows))).size > 1
+    ) {
       conflicts.push({
         record: {
           table: surviving[0].change.table,

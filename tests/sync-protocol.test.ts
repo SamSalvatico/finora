@@ -41,7 +41,7 @@ test("product batches distinguish identical concurrent edits by actor and sequen
   });
   assert.equal(a.version, 2);
   assert.notEqual(a.id, b.id);
-  assert.equal(merge([a, b]).status, "conflict");
+  assert.equal(merge([a, b]).status, "ready");
   assert.equal(validateBatch(batch([], [])).version, 1);
   assert.throws(() =>
     makeBatch(identity, [], [], { id: "a".repeat(32), sequence: 0 }),

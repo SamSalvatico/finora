@@ -17,11 +17,22 @@ import {
   replicaStatus,
   blockReplica,
 } from "../packages/sync/src/local.ts";
-import { applyReplica, replicaToken } from "../packages/sync/src/apply.ts";
+import {
+  applyReplica,
+  replicaToken,
+  financialDataEqual,
+} from "../packages/sync/src/apply.ts";
 const config = { staleDays: 7, priceDateGapDays: 7 },
   fixture = JSON.parse(
     readFileSync("apps/mobile/src/native-fixture.json", "utf8"),
   ).backup;
+test("storage row order does not count as a financial change while record values still do", () => {
+  const reordered = structuredClone(fixture.data);
+  for (const rows of Object.values(reordered) as any[][]) rows.reverse();
+  assert.equal(financialDataEqual(fixture.data, reordered), true);
+  reordered.accounts[0].name = "Changed";
+  assert.equal(financialDataEqual(fixture.data, reordered), false);
+});
 function setup() {
   const db = openDatabase(":memory:");
   const p = previewRestore(db, fixture, config);

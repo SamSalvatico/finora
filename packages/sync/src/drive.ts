@@ -7,6 +7,8 @@ export type DriveFile = {
   mimeType?: string;
   size?: string;
   trashed?: boolean;
+  version?: string;
+  md5Checksum?: string;
 };
 type Fetch = (url: string, init?: RequestInit) => Promise<Response>;
 const root = "https://www.googleapis.com/drive/v3/";
@@ -138,7 +140,7 @@ export function createDrive(
         spaces: "drive",
         pageSize: "1000",
         fields:
-          "files(id,name,parents,mimeType,size),nextPageToken,incompleteSearch",
+          "files(id,name,parents,mimeType,size,version,md5Checksum),nextPageToken,incompleteSearch",
       });
       if (token) params.set("pageToken", token);
       const value = await json("files?" + params);
@@ -152,6 +154,12 @@ export function createDrive(
           (f: any) =>
             typeof f.id !== "string" ||
             typeof f.name !== "string" ||
+            (f.version !== undefined &&
+              (typeof f.version !== "string" ||
+                !/^\d{1,64}$/.test(f.version))) ||
+            (f.md5Checksum !== undefined &&
+              (typeof f.md5Checksum !== "string" ||
+                !/^[a-f0-9]{32}$/i.test(f.md5Checksum))) ||
             !Array.isArray(f.parents) ||
             !f.parents.includes(folderId),
         )

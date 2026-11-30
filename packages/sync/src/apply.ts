@@ -29,6 +29,10 @@ const rowSet = (data: Record<string, BackupRow[]>) =>
       portableTables.map((t) => [t, data[t].map(canonical).sort()]),
     ),
   );
+export const financialDataEqual = (
+  left: Record<string, BackupRow[]>,
+  right: Record<string, BackupRow[]>,
+) => rowSet(left) === rowSet(right);
 /** The candidate is validated off the active database, then installed with its causal state atomically. */
 export function applyReplica(
   db: Database,
@@ -70,7 +74,7 @@ export function applyReplica(
         db.prepare("SELECT * FROM " + t).all() as BackupRow[],
       ]),
     );
-    if (rowSet(installed) !== rowSet(backup.data))
+    if (!financialDataEqual(installed, backup.data))
       throw new Error("Sync candidate changed while being applied");
     const epoch = randomUUID();
     db.prepare(

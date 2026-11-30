@@ -1,0 +1,940 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync, mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { openDatabase } from "@financial-life/data/node/db";
+import {
+  createBackup,
+  validateBackup,
+  previewRestore,
+  restoreBackup,
+} from "@financial-life/data/node/backups";
+import { createCoordinator } from "../packages/sync/src/coordinator.ts";
+import { nodeCrypto } from "../packages/sync/src/node-crypto.ts";
+import { replicaStatus } from "../packages/sync/src/local.ts";
+import {
+  createMetadata,
+  saveManualTransaction,
+} from "@financial-life/data/portable/records";
+const config = { staleDays: 7, priceDateGapDays: 7 },
+  fixture = JSON.parse(
+    readFileSync("apps/mobile/src/native-fixture.json", "utf8"),
+  ).backup;
+class Cloud {
+  sequence = 0;
+  files = new Map<
+    string,
+    {
+      id: string;
+      name: string;
+      parents: string[];
+      mimeType: string;
+      version: string;
+      content: string;
+    }
+  >();
+  afterCreate: ((name: string) => void | Promise<void>) | null = null;
+  async allocateId() {
+    return "remote-" + ++this.sequence;
+  }
+  async createFolder(id: string, name: string) {
+    if (!this.files.has(id))
+      this.files.set(id, {
+        id,
+        name,
+        parents: [],
+        mimeType: "application/vnd.google-apps.folder",
+        version: "1",
+        content: "",
+      });
+  }
+  async createImmutable(
+    id: string,
+    folder: string,
+    name: string,
+    content: string,
+  ) {
+    const old = this.files.get(id);
+    if (old) assert.equal(old.content, content);
+    else
+      this.files.set(id, {
+        id,
+        name,
+        parents: [folder],
+        mimeType: "application/octet-stream",
+        version: "1",
+        content,
+      });
+    await this.afterCreate?.(name);
+  }
+  async list(id: string) {
+    return [...this.files.values()]
+      .filter((f) => f.parents.includes(id))
+      .map(({ content, ...f }) => f);
+  }
+  async read(id: string) {
+    const file = this.files.get(id);
+    if (!file) throw new Error("Missing remote test file");
+    return file.content;
+  }
+  async readOptional(id: string) {
+    return this.files.get(id)?.content ?? null;
+  }
+}
+class Vault {
+  keys = new Map<string, Uint8Array>();
+  async getKey(id: string) {
+    return this.keys.get(id) ?? null;
+  }
+  async setKey(id: string, key: Uint8Array) {
+    this.keys.set(id, key.slice());
+  }
+  async deleteKey(id: string) {
+    this.keys.delete(id);
+  }
+}
+function device(
+  cloud: Cloud,
+  populated = false,
+  path = ":memory:",
+  keys = new Vault(),
+) {
+  const db = openDatabase(path);
+  if (populated) {
+    const p = previewRestore(db, fixture, config);
+    restoreBackup(db, fixture, config, p.token, "fixture");
+  }
+  const options = {
+    db,
+    crypto: nodeCrypto,
+    drive: cloud,
+    keys,
+    backups: { createBackup, validateBackup },
+    configuration: config,
+    webClientId: "123-test.apps.googleusercontent.com",
+  };
+  return {
+    db,
+    keys,
+    sync: createCoordinator(options),
+    restart: () => createCoordinator(options),
+  };
+}
+async function pair(cloud: Cloud) {
+  const desktop = device(cloud, true),
+    phone = device(cloud),
+    p = await desktop.sync.prepareEnrollment();
+  await desktop.sync.confirmEnrollment(p.token, p.secret.slice(-8));
+  const preview = await phone.sync.previewJoin(p.connection, p.secret);
+  await phone.sync.confirmJoin(preview.token, true);
+  return { desktop, phone, connection: p.connection, secret: p.secret };
+}
+test("desktop-first enrollment confirms secret retention; existing phone records require a recovery copy", async () => {
+  const cloud = new Cloud(),
+    desktop = device(cloud, true),
+    phone = device(cloud, true);
+  try {
+    const p = await desktop.sync.prepareEnrollment();
+    assert.equal(cloud.files.size, 0);
+    await assert.rejects(() =>
+      desktop.sync.confirmEnrollment(p.token, "wrong"),
+    );
+    await desktop.sync.confirmEnrollment(p.token, p.secret.slice(-8));
+    const preview = await phone.sync.previewJoin(p.connection, p.secret);
+    await assert.rejects(() => phone.sync.confirmJoin(preview.token, false));
+    await phone.sync.confirmJoin(preview.token, true);
+    assert.deepEqual(
+      createBackup(phone.db, config).data,
+      createBackup(desktop.db, config).data,
+    );
+    assert.equal(phone.sync.recoveryCopies().length, 1);
+    assert.equal(replicaStatus(phone.db).enrolled, true);
+  } finally {
+    desktop.db.close();
+    phone.db.close();
+  }
+});
+test("independent offline edits converge with complete desktop-only evidence", async () => {
+  const { desktop, phone } = await pair(new Cloud());
+  try {
+    desktop.db
+      .prepare(
+        "UPDATE accounts SET institution='Desktop institution' WHERE id=?",
+      )
+      .run(fixture.data.accounts[0].id);
+    phone.db
+      .prepare("UPDATE instruments SET name='Phone instrument' WHERE id=?")
+      .run(fixture.data.instruments[0].id);
+    await desktop.sync.syncNow();
+    await phone.sync.syncNow();
+    await desktop.sync.syncNow();
+    assert.deepEqual(
+      createBackup(phone.db, config).data,
+      createBackup(desktop.db, config).data,
+    );
+    assert.deepEqual(
+      createBackup(phone.db, config).data.review_versions,
+      fixture.data.review_versions,
+    );
+  } finally {
+    desktop.db.close();
+    phone.db.close();
+  }
+});
+test("concurrent edits block ordinary SQL after sync, preserve viewing, and require a fresh complete-record resolution", async () => {
+  const cloud = new Cloud(),
+    { desktop, phone } = await pair(cloud);
+  try {
+    const id = fixture.data.accounts[0].id;
+    desktop.db
+      .prepare("UPDATE accounts SET institution='Desktop' WHERE id=?")
+      .run(id);
+    phone.db
+      .prepare("UPDATE accounts SET institution='Phone' WHERE id=?")
+      .run(id);
+    await desktop.sync.syncNow();
+    await phone.sync.syncNow();
+    assert.equal(replicaStatus(phone.db).blocked, true);
+    assert.throws(
+      () =>
+        phone.db
+          .prepare("UPDATE accounts SET institution='Blocked' WHERE id=?")
+          .run(id),
+      /read-only/,
+    );
+    const conflict = phone.sync.resolution();
+    const version = conflict.conflicts.find(
+      (c: any) => c.record.table === "accounts",
+    )!.versions[0];
+    const changes = [{ table: "accounts", key: [id], rows: version.rows }];
+    await assert.rejects(() => phone.sync.resolve("stale", changes));
+    await phone.sync.resolve(conflict.token, changes);
+    await phone.sync.syncNow();
+    await desktop.sync.syncNow();
+    assert.equal(replicaStatus(desktop.db).blocked, false);
+    assert.deepEqual(
+      createBackup(phone.db, config).data,
+      createBackup(desktop.db, config).data,
+    );
+  } finally {
+    desktop.db.close();
+    phone.db.close();
+  }
+});
+
+test("segmented enrollment publishes no usable generation until every initial batch exists", async () => {
+  const cloud = new Cloud(),
+    desktop = device(cloud, true),
+    phone = device(cloud);
+  try {
+    for (const a of fixture.data.accounts.slice(0, 2))
+      desktop.db
+        .prepare("UPDATE accounts SET institution=? WHERE id=?")
+        .run("€".repeat(400000), a.id);
+    desktop.db
+      .prepare(
+        "INSERT INTO accounts(id,name,institution,kind,holds_cash) VALUES('large-second','Large second',?,'bank',1)",
+      )
+      .run("€".repeat(400000));
+    const p = await desktop.sync.prepareEnrollment();
+    let failed = false;
+    cloud.afterCreate = (name) => {
+      if (name.startsWith("batch-") && !failed) {
+        failed = true;
+        throw new Error("interrupted initial publication");
+      }
+    };
+    await assert.rejects(
+      () => desktop.sync.confirmEnrollment(p.token, p.secret.slice(-8)),
+      /interrupted initial/,
+    );
+    await assert.rejects(
+      () => phone.sync.previewJoin(p.connection, p.secret),
+      /incomplete|conflicted/,
+    );
+    assert.equal(replicaStatus(phone.db).enrolled, false);
+    cloud.afterCreate = null;
+    await desktop.sync.syncNow();
+    assert.ok(
+      [...cloud.files.values()].filter((f) => f.name.startsWith("batch-"))
+        .length >= 2,
+    );
+    const preview = await phone.sync.previewJoin(p.connection, p.secret);
+    await phone.sync.confirmJoin(preview.token, true);
+    assert.deepEqual(
+      createBackup(phone.db, config).data,
+      createBackup(desktop.db, config).data,
+    );
+  } finally {
+    desktop.db.close();
+    phone.db.close();
+  }
+});
+
+test("a missing observed immutable file cannot report success or replace readable financial data", async () => {
+  const cloud = new Cloud(),
+    { desktop, phone } = await pair(cloud);
+  try {
+    const before = createBackup(phone.db, config).data;
+    const file = [...cloud.files.values()].find((f) =>
+      f.name.startsWith("batch-"),
+    )!;
+    cloud.files.delete(file.id);
+    await assert.rejects(() => phone.sync.syncNow(), /missing|incomplete/);
+    assert.deepEqual(createBackup(phone.db, config).data, before);
+    assert.equal(phone.sync.status().phase, "failed");
+  } finally {
+    desktop.db.close();
+    phone.db.close();
+  }
+});
+
+test("concurrent resolutions require a new observed-frontier confirmation even when their financial values agree", async () => {
+  const cloud = new Cloud(),
+    { desktop, phone } = await pair(cloud);
+  try {
+    const id = fixture.data.accounts[0].id;
+    desktop.db
+      .prepare("UPDATE accounts SET institution='Desktop choice' WHERE id=?")
+      .run(id);
+    phone.db
+      .prepare("UPDATE accounts SET institution='Phone choice' WHERE id=?")
+      .run(id);
+    await desktop.sync.syncNow();
+    await phone.sync.syncNow();
+    await desktop.sync.syncNow();
+    for (const d of [desktop, phone]) {
+      const r = d.sync.resolution(),
+        c = r.conflicts.find((c) => c.record.table === "accounts")!;
+      const rows = c.versions.find(
+        (v) => v.rows?.[0].institution === "Desktop choice",
+      )!.rows;
+      await d.sync.resolve(r.token, [{ table: "accounts", key: [id], rows }]);
+    }
+    await desktop.sync.syncNow();
+    await phone.sync.syncNow();
+    await desktop.sync.syncNow();
+    assert.equal(replicaStatus(phone.db).blocked, true);
+    assert.equal(replicaStatus(desktop.db).blocked, true);
+    const r = desktop.sync.resolution();
+    assert.equal(r.kind, "resolutions");
+    await desktop.sync.resolve(r.token, []);
+    await desktop.sync.syncNow();
+    await phone.sync.syncNow();
+    assert.equal(replicaStatus(phone.db).blocked, false);
+  } finally {
+    desktop.db.close();
+    phone.db.close();
+  }
+});
+
+test("individually valid sales that oversell when combined remain blocked until a validated correction", async () => {
+  const cloud = new Cloud(),
+    { desktop, phone } = await pair(cloud);
+  try {
+    const a = createMetadata(desktop.db, "accounts", {
+      name: "Overlap account",
+      institution: "Example",
+      kind: "broker",
+      holdsCash: false,
+    });
+    const i = createMetadata(desktop.db, "instruments", {
+      name: "Overlap instrument",
+      assetType: "etf",
+      exposure: "equity",
+      quotation: "per-unit",
+    });
+    const input = {
+      accountId: a.id,
+      instrumentId: i.id,
+      date: "2026-11-01",
+      action: "buy" as const,
+      quantity: "10",
+      quote: "10",
+      fee: "0",
+      actualTotal: null,
+      note: "",
+      saveId: "overlap-buy",
+    };
+    saveManualTransaction(desktop.db, input);
+    await desktop.sync.syncNow();
+    await phone.sync.syncNow();
+    const sale = saveManualTransaction(desktop.db, {
+      ...input,
+      date: "2026-11-03",
+      action: "sell",
+      quantity: "6",
+      saveId: "overlap-desktop-sale",
+    });
+    saveManualTransaction(phone.db, {
+      ...input,
+      date: "2026-11-04",
+      action: "sell",
+      quantity: "6",
+      saveId: "overlap-phone-sale",
+    });
+    await desktop.sync.syncNow();
+    await phone.sync.syncNow();
+    assert.equal(phone.sync.resolution().kind, "invalid");
+    await assert.rejects(() =>
+      phone.sync.resolve(phone.sync.resolution().token, []),
+    );
+    assert.equal(replicaStatus(phone.db).blocked, true);
+    await phone.sync.resolve(phone.sync.resolution().token, [
+      { table: "transactions", key: [sale.id], rows: null },
+    ]);
+    await phone.sync.syncNow();
+    await desktop.sync.syncNow();
+    assert.equal(replicaStatus(desktop.db).blocked, false);
+    assert.deepEqual(
+      createBackup(phone.db, config).data,
+      createBackup(desktop.db, config).data,
+    );
+  } finally {
+    desktop.db.close();
+    phone.db.close();
+  }
+});
+
+test("a replacement preview cannot discard shared edits published before confirmation", async () => {
+  const cloud = new Cloud(),
+    { desktop, phone } = await pair(cloud);
+  try {
+    const p = await desktop.sync.prepareReplacement("local"),
+      before = createBackup(desktop.db, config).data;
+    phone.db
+      .prepare(
+        "UPDATE accounts SET institution='Shared after preview' WHERE id=?",
+      )
+      .run(fixture.data.accounts[0].id);
+    await phone.sync.syncNow();
+    await assert.rejects(
+      () => desktop.sync.publishReplacement(p.token, true),
+      /changed|preview/,
+    );
+    assert.deepEqual(createBackup(desktop.db, config).data, before);
+  } finally {
+    desktop.db.close();
+    phone.db.close();
+  }
+});
+test("an uncertain immutable upload retries its retained bytes, and edits made during upload remain pending", async () => {
+  const cloud = new Cloud(),
+    { desktop, phone } = await pair(cloud);
+  try {
+    let failed = false;
+    desktop.db
+      .prepare("UPDATE accounts SET institution='First' WHERE id=?")
+      .run(fixture.data.accounts[0].id);
+    cloud.afterCreate = (name) => {
+      if (name.startsWith("batch-") && !failed) {
+        failed = true;
+        desktop.db
+          .prepare("UPDATE instruments SET name='During upload' WHERE id=?")
+          .run(fixture.data.instruments[0].id);
+        throw new Error("lost upload response");
+      }
+    };
+    await assert.rejects(() => desktop.sync.syncNow(), /lost upload response/);
+    const count = cloud.files.size;
+    cloud.afterCreate = null;
+    await desktop.sync.syncNow();
+    assert.ok(cloud.files.size >= count);
+    await phone.sync.syncNow();
+    assert.equal(
+      createBackup(phone.db, config).data.instruments[0].name,
+      "During upload",
+    );
+    assert.equal(replicaStatus(desktop.db).pendingUploads, 0);
+  } finally {
+    desktop.db.close();
+    phone.db.close();
+  }
+});
+test("manual JSON replacement requires an explicit new generation and preserves another device pending edits before rejoin", async () => {
+  const cloud = new Cloud(),
+    { desktop, phone, connection, secret } = await pair(cloud);
+  try {
+    phone.db
+      .prepare(
+        "UPDATE accounts SET institution='Unpublished phone edit' WHERE id=?",
+      )
+      .run(fixture.data.accounts[0].id);
+    const p = previewRestore(desktop.db, fixture, config);
+    restoreBackup(desktop.db, fixture, config, p.token, "manual-replace");
+    await desktop.sync.syncNow();
+    assert.equal(desktop.sync.status().phase, "replacement-required");
+    const replacement = await desktop.sync.prepareReplacement("local");
+    await desktop.sync.publishReplacement(replacement.token, true);
+    await phone.sync.syncNow();
+    assert.equal(phone.sync.status().phase, "replacement-required");
+    assert.equal(
+      createBackup(phone.db, config).data.accounts[0].institution,
+      "Unpublished phone edit",
+    );
+    const join = await phone.sync.previewJoin(connection, secret);
+    await phone.sync.confirmJoin(join.token, true);
+    assert.equal(phone.sync.recoveryCopies().length, 1);
+    assert.deepEqual(
+      createBackup(phone.db, config).data,
+      createBackup(desktop.db, config).data,
+    );
+  } finally {
+    desktop.db.close();
+    phone.db.close();
+  }
+});
+
+test("concurrent generation replacements remain blocked until an explicit successor cites both", async () => {
+  const cloud = new Cloud(),
+    { desktop, phone, connection, secret } = await pair(cloud);
+  try {
+    const a = await desktop.sync.prepareReplacement("local"),
+      b = await phone.sync.prepareReplacement("local");
+    let arrived = 0;
+    let release: () => void = () => {};
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    cloud.afterCreate = async (name) => {
+      if (name.startsWith("batch-")) {
+        if (++arrived === 2) release();
+        await gate;
+      }
+    };
+    await Promise.all([
+      desktop.sync.publishReplacement(a.token, true),
+      phone.sync.publishReplacement(b.token, true),
+    ]);
+    cloud.afterCreate = null;
+    await desktop.sync.syncNow();
+    await phone.sync.syncNow();
+    assert.equal(desktop.sync.status().phase, "replacement-required");
+    assert.equal(phone.sync.status().phase, "replacement-required");
+    const resolved = await desktop.sync.prepareReplacement("local");
+    await desktop.sync.publishReplacement(resolved.token, true);
+    const join = await phone.sync.previewJoin(connection, secret);
+    await phone.sync.confirmJoin(join.token, true);
+    assert.equal(replicaStatus(phone.db).blocked, false);
+    assert.deepEqual(
+      createBackup(phone.db, config).data,
+      createBackup(desktop.db, config).data,
+    );
+  } finally {
+    desktop.db.close();
+    phone.db.close();
+  }
+});
+
+test("a real new observed frontier invalidates an open conflict resolution", async () => {
+  const cloud = new Cloud(),
+    { desktop, phone } = await pair(cloud);
+  try {
+    const id = fixture.data.accounts[0].id;
+    desktop.db
+      .prepare("UPDATE accounts SET institution='Desktop version' WHERE id=?")
+      .run(id);
+    phone.db
+      .prepare("UPDATE accounts SET institution='Phone version' WHERE id=?")
+      .run(id);
+    await desktop.sync.syncNow();
+    await phone.sync.syncNow();
+    const old = phone.sync.resolution(),
+      change = old.conflicts.find((c) => c.record.table === "accounts")!;
+    desktop.db
+      .prepare("UPDATE instruments SET name='New observed edit' WHERE id=?")
+      .run(fixture.data.instruments[0].id);
+    await desktop.sync.syncNow();
+    await phone.sync.syncNow();
+    const before = createBackup(phone.db, config).data;
+    await assert.rejects(
+      () =>
+        phone.sync.resolve(old.token, [
+          { ...change.record, rows: change.versions[0].rows },
+        ]),
+      /frontier changed/,
+    );
+    assert.deepEqual(createBackup(phone.db, config).data, before);
+    assert.equal(replicaStatus(phone.db).blocked, true);
+  } finally {
+    desktop.db.close();
+    phone.db.close();
+  }
+});
+
+test("unchanged immutable files use verified local ciphertext; changed remote content preserves active data", async () => {
+  const cloud = new Cloud(),
+    { desktop, phone } = await pair(cloud);
+  try {
+    let reads = 0;
+    const original = cloud.read.bind(cloud);
+    cloud.read = async (id) => {
+      reads++;
+      return original(id);
+    };
+    await desktop.sync.syncNow();
+    await phone.sync.syncNow();
+    assert.equal(reads, 0);
+    const before = createBackup(phone.db, config).data,
+      file = [...cloud.files.values()].find((f) =>
+        f.name.startsWith("batch-"),
+      )!;
+    file.content = "changed remote bytes";
+    file.version = "2";
+    await assert.rejects(
+      () => phone.sync.syncNow(),
+      /immutable|authentication|JSON/,
+    );
+    assert.ok(reads > 0);
+    assert.deepEqual(createBackup(phone.db, config).data, before);
+  } finally {
+    desktop.db.close();
+    phone.db.close();
+  }
+});
+
+test("connection metadata cannot silently fork a dataset into a copied Drive folder", async () => {
+  const cloud = new Cloud(),
+    { desktop, phone, connection, secret } = await pair(cloud),
+    fresh = device(cloud);
+  try {
+    const folder = "copied-folder";
+    await cloud.createFolder(folder, "Copied");
+    for (const file of [...cloud.files.values()].filter((f) =>
+      f.parents.includes(connection.folderId),
+    ))
+      cloud.files.set("copied-" + file.id, {
+        ...file,
+        id: "copied-" + file.id,
+        parents: [folder],
+      });
+    await assert.rejects(
+      () => fresh.sync.previewJoin({ ...connection, folderId: folder }, secret),
+      /folder/,
+    );
+    assert.equal(replicaStatus(fresh.db).enrolled, false);
+  } finally {
+    desktop.db.close();
+    phone.db.close();
+    fresh.db.close();
+  }
+});
+
+test("record conflict mode cannot be bypassed through joining another dataset or publishing a replacement", async () => {
+  const cloud = new Cloud(),
+    { desktop, phone } = await pair(cloud),
+    other = device(cloud);
+  try {
+    const id = fixture.data.accounts[0].id;
+    desktop.db
+      .prepare("UPDATE accounts SET institution='Desktop conflict' WHERE id=?")
+      .run(id);
+    phone.db
+      .prepare("UPDATE accounts SET institution='Phone conflict' WHERE id=?")
+      .run(id);
+    await desktop.sync.syncNow();
+    await phone.sync.syncNow();
+    const target = await other.sync.prepareEnrollment();
+    await other.sync.confirmEnrollment(target.token, target.secret.slice(-8));
+    await assert.rejects(
+      () => phone.sync.previewJoin(target.connection, target.secret),
+      /Resolve.*conflict/,
+    );
+    await assert.rejects(
+      () => phone.sync.prepareReplacement("local"),
+      /Resolve.*conflict/,
+    );
+    assert.equal(replicaStatus(phone.db).blocked, true);
+  } finally {
+    desktop.db.close();
+    phone.db.close();
+    other.db.close();
+  }
+});
+
+test("a network failure cannot disguise or bypass a pending generation decision", async () => {
+  const cloud = new Cloud(),
+    { desktop, phone } = await pair(cloud);
+  try {
+    const p = await desktop.sync.prepareReplacement("local");
+    await desktop.sync.publishReplacement(p.token, true);
+    await phone.sync.syncNow();
+    cloud.list = async () => {
+      throw new Error("offline");
+    };
+    await assert.rejects(() => phone.sync.syncNow(), /offline/);
+    assert.equal(phone.sync.status().phase, "replacement-required");
+    await assert.rejects(
+      () => phone.sync.resolve(phone.sync.resolution().token, []),
+      /generation|replacement/,
+    );
+  } finally {
+    desktop.db.close();
+    phone.db.close();
+  }
+});
+
+test("cancelled setup publishes nothing and removes its unused key; secrets stay outside SQL", async () => {
+  const cloud = new Cloud(),
+    desktop = device(cloud, true);
+  try {
+    const p = await desktop.sync.prepareEnrollment();
+    for (const row of desktop.db
+      .prepare(
+        "SELECT name FROM sqlite_master WHERE type='table' AND name LIKE 'sync_%'",
+      )
+      .all() as { name: string }[]) {
+      const text = JSON.stringify(
+        desktop.db.prepare("SELECT * FROM " + row.name).all(),
+      );
+      assert.ok(!text.includes(p.secret));
+      assert.ok(!text.includes(p.secret.slice(4)));
+    }
+    await desktop.sync.cancelSetup(p.token);
+    assert.equal(desktop.keys.keys.size, 0);
+    assert.equal(cloud.files.size, 0);
+    assert.equal(desktop.sync.status().phase, "not-connected");
+  } finally {
+    desktop.db.close();
+  }
+});
+
+test("key recovery validates the retained fingerprint offline without changing financial data", async () => {
+  const cloud = new Cloud(),
+    { desktop, phone, secret } = await pair(cloud);
+  try {
+    const before = createBackup(phone.db, config).data;
+    phone.keys.keys.clear();
+    await assert.rejects(() => phone.sync.syncNow(), /secret is missing/);
+    await assert.rejects(
+      () => phone.sync.restoreKey("FL1-" + "0".repeat(64)),
+      /does not match/,
+    );
+    cloud.list = async () => {
+      throw new Error("offline");
+    };
+    await phone.sync.restoreKey(secret);
+    assert.equal(phone.keys.keys.size, 1);
+    assert.deepEqual(createBackup(phone.db, config).data, before);
+  } finally {
+    desktop.db.close();
+    phone.db.close();
+  }
+});
+
+test("restart exposes an interrupted exchange as retryable instead of remaining stuck in syncing", async () => {
+  const cloud = new Cloud(),
+    { desktop, phone } = await pair(cloud);
+  try {
+    desktop.db
+      .prepare("UPDATE sync_properties SET value_json=? WHERE name=?")
+      .run(
+        JSON.stringify({
+          phase: "syncing",
+          message: "In progress",
+          lastSyncAt: null,
+          lastError: null,
+        }),
+        "progress",
+      );
+    const restarted = desktop.restart();
+    assert.equal(restarted.status().phase, "pending");
+    assert.match(restarted.status().message, /interrupted/);
+    await restarted.syncNow();
+    assert.equal(restarted.status().phase, "up-to-date");
+  } finally {
+    desktop.db.close();
+    phone.db.close();
+  }
+});
+
+test("repeated setup previews release unused keys, including after a coordinator restart", async () => {
+  const cloud = new Cloud(),
+    desktop = device(cloud, true),
+    phone = device(cloud);
+  try {
+    const old = await desktop.sync.prepareEnrollment();
+    const p = await desktop.restart().prepareEnrollment();
+    assert.ok((await desktop.keys.getKey(old.connection.datasetId)) === null);
+    assert.equal(desktop.keys.keys.size, 1);
+    await desktop.sync.confirmEnrollment(p.token, p.secret.slice(-8));
+    await phone.sync.previewJoin(p.connection, p.secret);
+    const second = await phone.restart().previewJoin(p.connection, p.secret);
+    await phone.sync.cancelSetup(second.token);
+    assert.equal(phone.keys.keys.size, 0);
+    assert.equal(replicaStatus(phone.db).enrolled, false);
+  } finally {
+    desktop.db.close();
+    phone.db.close();
+  }
+});
+
+test("an offline edit versus deletion keeps the last valid views until the whole-record choice is applied", async () => {
+  const cloud = new Cloud(),
+    { desktop, phone } = await pair(cloud);
+  try {
+    desktop.db.exec(
+      "INSERT INTO accounts(id,name,institution,kind,holds_cash) VALUES('disposable','Disposable','Original','bank',1)",
+    );
+    await desktop.sync.syncNow();
+    await phone.sync.syncNow();
+    desktop.db.exec("DELETE FROM accounts WHERE id='disposable'");
+    phone.db.exec(
+      "UPDATE accounts SET institution='Offline edit' WHERE id='disposable'",
+    );
+    await desktop.sync.syncNow();
+    await phone.sync.syncNow();
+    const conflict = phone.sync.resolution();
+    const record = conflict.conflicts.find(
+      (c) => c.record.table === "accounts" && c.record.key[0] === "disposable",
+    )!;
+    assert.ok(record.versions.some((v) => v.rows === null));
+    assert.ok(
+      record.versions.some((v) => v.rows?.[0].institution === "Offline edit"),
+    );
+    assert.equal(
+      (
+        phone.db
+          .prepare("SELECT institution FROM accounts WHERE id='disposable'")
+          .get() as { institution: string }
+      ).institution,
+      "Offline edit",
+    );
+    await phone.sync.resolve(conflict.token, [
+      { table: "accounts", key: ["disposable"], rows: null },
+    ]);
+    await phone.sync.syncNow();
+    await desktop.sync.syncNow();
+    assert.equal(
+      phone.db.prepare("SELECT * FROM accounts WHERE id='disposable'").get(),
+      undefined,
+    );
+    assert.equal(
+      desktop.db.prepare("SELECT * FROM accounts WHERE id='disposable'").get(),
+      undefined,
+    );
+    assert.equal(desktop.sync.status().blocked, false);
+  } finally {
+    desktop.db.close();
+    phone.db.close();
+  }
+});
+
+for (const boundary of ["batch-", "publication-"])
+  test(`uncertain ${boundary} upload survives closing and reopening SQLite with exact retained bytes`, async () => {
+    const dir = mkdtempSync(join(tmpdir(), "financial-sync-restart-")),
+      path = join(dir, "desktop.sqlite");
+    const cloud = new Cloud(),
+      desktop = device(cloud, true, path),
+      phone = device(cloud);
+    let reopened: ReturnType<typeof device> | undefined,
+      closed = false;
+    try {
+      const p = await desktop.sync.prepareEnrollment();
+      await desktop.sync.confirmEnrollment(p.token, p.secret.slice(-8));
+      const preview = await phone.sync.previewJoin(p.connection, p.secret);
+      await phone.sync.confirmJoin(preview.token, true);
+      desktop.db
+        .prepare(
+          "UPDATE accounts SET institution='Retained after restart' WHERE id=?",
+        )
+        .run(fixture.data.accounts[0].id);
+      cloud.afterCreate = (name) => {
+        if (name.startsWith(boundary)) throw new Error("uncertain response");
+      };
+      await assert.rejects(() => desktop.sync.syncNow(), /uncertain response/);
+      const retained = [...cloud.files.values()]
+        .filter((f) => f.name.startsWith(boundary))
+        .map((f) => ({ id: f.id, content: f.content }));
+      assert.ok(retained.length);
+      desktop.db.close();
+      closed = true;
+      cloud.afterCreate = null;
+      reopened = device(cloud, false, path, desktop.keys);
+      await reopened.sync.syncNow();
+      await phone.sync.syncNow();
+      assert.equal(
+        (
+          phone.db
+            .prepare("SELECT institution FROM accounts WHERE id=?")
+            .get(fixture.data.accounts[0].id) as { institution: string }
+        ).institution,
+        "Retained after restart",
+      );
+      for (const f of retained)
+        assert.equal(cloud.files.get(f.id)!.content, f.content);
+      assert.equal(reopened.sync.status().phase, "up-to-date");
+      const names = [...cloud.files.values()].map((f) => f.name);
+      assert.equal(new Set(names).size, names.length);
+    } finally {
+      if (!closed) desktop.db.close();
+      reopened?.db.close();
+      phone.db.close();
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+test("a published frontier with a previously unseen missing parent cannot partially apply", async () => {
+  const cloud = new Cloud(),
+    { desktop, phone } = await pair(cloud);
+  try {
+    const before = createBackup(phone.db, config).data,
+      known = new Set(cloud.files.keys());
+    desktop.db
+      .prepare("UPDATE accounts SET institution='Unseen edit' WHERE id=?")
+      .run(fixture.data.accounts[0].id);
+    await desktop.sync.syncNow();
+    const missing = [...cloud.files.values()].find(
+      (f) => !known.has(f.id) && f.name.startsWith("batch-"),
+    )!;
+    cloud.files.delete(missing.id);
+    await assert.rejects(() => phone.sync.syncNow(), /incomplete|missing/);
+    assert.deepEqual(createBackup(phone.db, config).data, before);
+    assert.equal(phone.sync.status().phase, "failed");
+  } finally {
+    desktop.db.close();
+    phone.db.close();
+  }
+});
+
+test("a later generation cannot turn an unresolved record conflict into permission to replace data", async () => {
+  const cloud = new Cloud(),
+    { desktop, phone, connection, secret } = await pair(cloud),
+    third = device(cloud);
+  try {
+    const join = await third.sync.previewJoin(connection, secret);
+    await third.sync.confirmJoin(join.token, true);
+    const id = fixture.data.accounts[0].id;
+    desktop.db
+      .prepare("UPDATE accounts SET institution='Desktop' WHERE id=?")
+      .run(id);
+    phone.db
+      .prepare("UPDATE accounts SET institution='Phone' WHERE id=?")
+      .run(id);
+    await desktop.sync.syncNow();
+    await phone.sync.syncNow();
+    assert.equal(phone.sync.resolution().kind, "records");
+    const p = await third.sync.prepareReplacement("local");
+    await third.sync.publishReplacement(p.token, true);
+    await phone.sync.syncNow();
+    assert.equal(phone.sync.resolution().kind, "records");
+    await assert.rejects(
+      () => phone.sync.prepareReplacement("local"),
+      /Resolve.*conflict/,
+    );
+    const conflict = phone.sync.resolution();
+    const version = conflict.conflicts.find(
+      (c) => c.record.table === "accounts",
+    )!.versions[0];
+    await phone.sync.resolve(conflict.token, [
+      { table: "accounts", key: [id], rows: version.rows },
+    ]);
+    await phone.sync.syncNow();
+    assert.equal(phone.sync.resolution().kind, "generation");
+  } finally {
+    desktop.db.close();
+    phone.db.close();
+    third.db.close();
+  }
+});
