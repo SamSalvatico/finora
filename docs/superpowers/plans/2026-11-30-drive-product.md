@@ -97,3 +97,5 @@
 - Task 2 rulings: use versioned author/sequence identities to distinguish identical edits by different devices; use immutable publication markers to keep segmented operations whole; distinguish the local request epoch from the shared synchronization generation. The executor ledger records each reason and cost.
 
 - Task 2 partial checkpoint: format-2 author/sequence batches, authenticated generation/publication documents and validated atomic apply are implemented. Stale/invalid/interrupted apply retains data, queued edits, conflict state and recovery. All 289 tests and both types passed. The coordinator, enrollment and application composition remain pending.
+
+- Compaction handoff: `docs/superpowers/handoffs/2026-11-30-drive-product.md`. Task 2 coordinator work is uncommitted and covered by 19 focused tests. Fresh full verification passed 309/309 Node/API tests and both type checks. Tasks 3–5 and the financial product UI/APK remain pending.
