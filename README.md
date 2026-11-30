@@ -190,3 +190,9 @@ Copy `apps/api/.env.sample` to `apps/api/.env`, then set `EODHD_API_KEY` before 
 On Fetch prices, select a date and instruments, fetch their exact-date daily closing prices, and review results before saving. Weekends, market holidays and closes not yet published return no price. Existing different observations require explicit replacement; failed rows do not prevent saving successful rows.
 
 `EODHD_MIN_PRICE_DATE_GAP_DAYS` sets the minimum calendar-day distance between the requested date and the last successfully fetched price date for an instrument (default 7). For example, after a successful November 20 fetch, November 14–26 are blocked, and November 13 and 27 are allowed. Waiting does not change these dates. The exact retained result can be reviewed again without another request; a failed request can be retried. Enter other prices manually. Changing the ticker, exchange or quotation convention clears the confirmation and retained result.
+
+## Offline Android companion
+
+The Expo companion in `apps/mobile` stores financial records in local SQLite. It reads and edits offline, imports and exports complete JSON backups, and fetches EODHD quotes directly with a separate device-local credential.
+
+Run `pnpm mobile:start` for development or `pnpm mobile:apk` for a signed ARM64 APK. The APK contains its JavaScript and needs no desktop server. See [build, installation, verification and Pixel checks](docs/android-offline.md). Encrypted Drive synchronization remains a later stage.

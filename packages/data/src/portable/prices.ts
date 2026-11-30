@@ -15,15 +15,19 @@ export async function fetchPrices(db: Database, ids: string[], date: string, gap
  parseDate(date, true);
  if (date > new Date().toLocaleDateString("en-CA")) throw new DomainError("Future dates are not allowed");
  if (!Number.isSafeInteger(gap) || gap < 0) throw new DomainError("Invalid price date spacing configuration");
+ const generation = datasetGeneration(db), instruments = listRecords(db,"instruments");
  const previous = locks.get(db) ?? Promise.resolve(); let release!: () => void;
  const next = new Promise<void>(resolve => { release = resolve; }); locks.set(db, next);
  await previous;
  try {
-  const generation = datasetGeneration(db);
-  const instruments = listRecords(db,"instruments"), rows: FetchRow[] = [];
+  if (datasetGeneration(db) !== generation) throw new DomainError("Dataset replaced; fetch again",409);
+  const rows: FetchRow[] = [];
   const providerRequests = new Map<string, Promise<{date:string;quote:string}>>();
   for (const id of [...new Set(ids)]) {
+   if (datasetGeneration(db) !== generation) { rows.push({instrumentId:id,status:"failed",message:"Dataset replaced; fetch again"}); continue; }
    const instrument = instruments.find(x => x.id === id);
+   const currentListing = listRecords(db,"instruments").find(x => x.id === id);
+   if (instrument && (!currentListing || currentListing.eodhdTicker !== instrument.eodhdTicker || currentListing.eodhdExchange !== instrument.eodhdExchange || currentListing.quotation !== instrument.quotation || !currentListing.eodhdQuotationConfirmed)) { rows.push({instrumentId:id,status:"failed",message:"Instrument configuration changed; fetch again"}); continue; }
    if (!instrument?.eodhdTicker || !instrument.eodhdExchange) { rows.push({instrumentId:id,status:"failed",message:"Ticker and exchange are required"}); continue; }
    if (!instrument.eodhdQuotationConfirmed) { rows.push({instrumentId:id,status:"failed",message:"Confirm the listing quotation convention in instrument settings"}); continue; }
    const saved = db.prepare("SELECT * FROM eodhd_results WHERE instrument_id=?").get(id) as Cached | undefined;
@@ -80,9 +84,11 @@ export async function eodhdProvider(key: string, ticker: string, exchange: strin
   let response: Response;
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(),15000);
-  try { response = await fetch(url,{signal:controller.signal}); } catch { throw new Error("EODHD could not be reached"); } finally { clearTimeout(timeout); }
-  if (!response.ok) throw new Error(`EODHD request failed (HTTP ${response.status})`);
-  try { return await response.json(); } catch { throw new Error("EODHD returned invalid data"); }
+  try {
+    try { response = await fetch(url,{signal:controller.signal}); } catch { throw new Error("EODHD could not be reached"); }
+    if (!response.ok) throw new Error(`EODHD request failed (HTTP ${response.status})`);
+    try { return await response.json(); } catch { throw new Error(controller.signal.aborted?"EODHD could not be reached":"EODHD returned invalid data"); }
+  } finally { clearTimeout(timeout); }
  };
  const listing = await get(`exchange-symbol-list/${encodeURIComponent(exchange)}`,{symbols:ticker});
  const item = Array.isArray(listing) ? listing.find((x: any) => typeof x.Code === "string" && x.Code.toUpperCase() === ticker.toUpperCase()) : undefined;

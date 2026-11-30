@@ -152,3 +152,50 @@ test('newer native database schema is rejected without resetting data',()=>{
   const native=new NativeDatabase(path);native.exec('PRAGMA user_version=999; CREATE TABLE future_record(value TEXT); INSERT INTO future_record VALUES(\'preserve\')');native.close();
   try{assert.throws(()=>mobile(path),/newer schema/);const verify=new NativeDatabase(path);assert.deepEqual(verify.prepare('SELECT * FROM future_record').all(),[{value:'preserve'}]);verify.close();}finally{rmSync(dir,{recursive:true,force:true});}
 });
+
+test('queued quote requests keep their origin generation while waiting for another fetch',async()=>{
+  const {fetchPrices}=await import('@financial-life/data/portable/prices');const db=mobile();
+  try{
+    const {instrument}=seed(db);mutateRecord(db,'instruments',[instrument.id],{eodhdTicker:'BOND',eodhdExchange:'MI',eodhdQuotationConfirmed:true});
+    let release!:(value:{date:string;quote:string})=>void;
+    const pending=new Promise<{date:string;quote:string}>(resolve=>{release=resolve;});
+    const first=fetchPrices(db,[instrument.id],'2026-10-20',7,()=>pending);
+    await Promise.resolve();
+    const second=fetchPrices(db,[instrument.id],'2026-10-21',7,async()=>({date:'2026-10-21',quote:'101'}));
+    const b=backups.createBackup(db,config),p=backups.previewRestore(db,b,config);backups.restoreBackup(db,b,config,p.token,'queued-restore');
+    release({date:'2026-10-20',quote:'100'});await first;await second.catch(()=>[]);
+    assert.equal(backups.createBackup(db,config).data.eodhd_results.length,0);
+  }finally{db.close();}
+});
+
+test('portable histories and full backups do not require ES2023 array copying methods',()=>{
+  const saved=Array.prototype.toSorted;
+  try{
+    delete (Array.prototype as any).toSorted;
+    const db=mobile();try{seed(db);assert.doesNotThrow(()=>backups.createBackup(db,config));}finally{db.close();}
+  }finally{Array.prototype.toSorted=saved;}
+});
+
+test('queued quote request cannot silently switch to a newly confirmed listing',async()=>{
+  const {fetchPrices}=await import('@financial-life/data/portable/prices');const db=mobile();
+  try{
+    const {instrument}=seed(db);mutateRecord(db,'instruments',[instrument.id],{eodhdTicker:'OLD',eodhdExchange:'MI',eodhdQuotationConfirmed:true});
+    let release!:(value:{date:string;quote:string})=>void;const waiting=new Promise<{date:string;quote:string}>(resolve=>{release=resolve;});
+    const first=fetchPrices(db,[instrument.id],'2026-10-20',7,()=>waiting);await Promise.resolve();
+    let requests=0;const second=fetchPrices(db,[instrument.id],'2026-10-21',7,async()=>{requests++;return {date:'2026-10-21',quote:'101'};});
+    mutateRecord(db,'instruments',[instrument.id],{eodhdTicker:'NEW',eodhdQuotationConfirmed:true});
+    release({date:'2026-10-20',quote:'100'});await first;await second;
+    assert.equal(requests,0);assert.equal(backups.createBackup(db,config).data.eodhd_results.length,0);
+  }finally{db.close();}
+});
+test('a stale multi-instrument fetch stops before making further provider requests',async()=>{
+  const {fetchPrices}=await import('@financial-life/data/portable/prices');const db=mobile();
+  try{
+    const {instrument}=seed(db);mutateRecord(db,'instruments',[instrument.id],{eodhdTicker:'ONE',eodhdExchange:'MI',eodhdQuotationConfirmed:true});
+    const other=createMetadata(db,'instruments',{name:'Second',assetType:'stock',exposure:'equity',quotation:'per-unit',eodhdTicker:'TWO',eodhdExchange:'MI',eodhdQuotationConfirmed:true});
+    let release!:(value:{date:string;quote:string})=>void;const waiting=new Promise<{date:string;quote:string}>(resolve=>{release=resolve;});let requests=0;
+    const fetching=fetchPrices(db,[instrument.id,other.id],'2026-10-20',7,async()=>{requests++;return waiting;});await Promise.resolve();
+    const b=backups.createBackup(db,config),p=backups.previewRestore(db,b,config);backups.restoreBackup(db,b,config,p.token,'batch-replacement');
+    release({date:'2026-10-20',quote:'100'});await fetching;assert.equal(requests,1);
+  }finally{db.close();}
+});

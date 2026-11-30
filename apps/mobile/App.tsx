@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { BackHandler, StatusBar, useColorScheme, useWindowDimensions, View } from 'react-native';
-import { Appbar, BottomNavigation, Drawer, PaperProvider, Text, Button } from 'react-native-paper';
+import { Appbar, BottomNavigation, Drawer, PaperProvider, Text, Button, useTheme } from 'react-native-paper';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import type { Database } from '@financial-life/data/database';
@@ -15,6 +15,7 @@ import { Transfer } from './src/screens/Transfer';
 import { ErrorMessage, styles } from './src/components';
 const routes=[{key:'overview',title:'Overview',focusedIcon:'chart-box-outline'},{key:'records',title:'Records',focusedIcon:'format-list-bulleted'},{key:'prices',title:'Prices',focusedIcon:'tag-outline'},{key:'transfer',title:'Transfer',focusedIcon:'file-swap-outline'}];
 function Companion(){
+  const theme=useTheme();
   const [startup,setStartup]=useState<{db?:Database;error?:string}>({}),[index,setIndex]=useState(0),[revision,setRevision]=useState(0),[edit,setEdit]=useState<EditRequest|null>(null);
   const insets=useSafeAreaInsets(),expanded=useWindowDimensions().width>=840;
   useEffect(()=>{try{setStartup({db:openLocalDatabase('financial-life.sqlite')});}catch(e){setStartup({error:ErrorMessage(e)});}},[]);
@@ -22,8 +23,10 @@ function Companion(){
   const db=startup.db;
   if(!db)return <View style={[styles.page,{paddingTop:insets.top+24}]}><Text variant="headlineMedium">Financial Life</Text><Text accessibilityRole="alert">{startup.error??'Opening local records…'}</Text>{startup.error&&<Button onPress={()=>{try{setStartup({db:openLocalDatabase('financial-life.sqlite')});}catch(e){setStartup({error:ErrorMessage(e)});}}}>Retry opening database</Button>}</View>;
   const changed=()=>setRevision(v=>v+1),config=readConfiguration(db);
-  if(edit)return <View style={{flex:1,paddingBottom:insets.bottom}}><Editor db={db} request={edit} onClose={()=>setEdit(null)} onSaved={()=>{setEdit(null);changed();}}/></View>;
-  return <View style={styles.grow}>
+
+  return <View style={[styles.grow,{backgroundColor:theme.colors.background}]}>
+    {edit&&<View style={{flex:1,paddingBottom:insets.bottom}}><Editor db={db} request={edit} onClose={()=>setEdit(null)} onSaved={()=>{setEdit(null);changed();}}/></View>}
+    <View style={[styles.grow,edit?{display:'none'}:undefined]}>
     <Appbar.Header elevated={false}><Appbar.Content title="Financial Life" subtitle="Local records"/></Appbar.Header>
     <View style={{flex:1,flexDirection:'row'}}>
       {expanded&&<View style={{width:200,paddingTop:16}}>{routes.map((route,i)=><Drawer.Item key={route.key} label={route.title} icon={route.focusedIcon} active={index===i} onPress={()=>setIndex(i)}/>)}</View>}
@@ -35,6 +38,7 @@ function Companion(){
       </View>
     </View>
     {!expanded&&<BottomNavigation.Bar navigationState={{index,routes}} onTabPress={({route})=>setIndex(routes.indexOf(route))} safeAreaInsets={{bottom:insets.bottom}} renderIcon={({route,color})=><MaterialCommunityIcons name={route.focusedIcon as any} size={24} color={color}/>}/>}
+    </View>
   </View>;
 }
 export default function App(){const dark=useColorScheme()==='dark';return <SafeAreaProvider><PaperProvider theme={ledgerTheme(dark)} settings={{icon:props=><MaterialCommunityIcons {...props} name={props.name as any}/>}}><StatusBar barStyle={dark?'light-content':'dark-content'}/><Companion/></PaperProvider></SafeAreaProvider>;}

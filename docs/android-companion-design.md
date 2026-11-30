@@ -1,6 +1,6 @@
 # Android companion design
 
-Status: consolidated design. The workspace stage is implemented; mobile and synchronization remain later stages with separate detailed plans.
+Status: consolidated design. The workspace and offline mobile implementation are complete. Mobile physical-device verification remains open; encrypted synchronization is a later stage.
 
 ## Purpose and scope
 

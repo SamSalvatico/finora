@@ -3,7 +3,7 @@ import { Text, Divider } from 'react-native-paper';
 import type { Database } from '@financial-life/data/database';
 import { holdingsAt } from '@financial-life/data/portable/reports';
 import { Decimal } from '@financial-life/domain/finance';
-import { exposureLabels } from '@financial-life/domain/contracts';
+import { allocationGroups } from '@financial-life/domain/allocation';
 import { today } from '../storage';
 import { Page, Section, Row, Notice, Field, money, styles } from '../components';
 export function Overview({db}:{db:Database}) {
@@ -11,9 +11,7 @@ export function Overview({db}:{db:Database}) {
   let report:ReturnType<typeof holdingsAt>;
   try {report=holdingsAt(db,date,{includeCash:true});}
   catch {return <Page><Field label="Valuation date (YYYY-MM-DD)" value={date} onChange={setDate}/><Notice error>Enter a valid valuation date.</Notice></Page>;}
-  const allocation=new Map<string,InstanceType<typeof Decimal>>();
-  for(const h of report.holdings)if(h.value!==null){const label=exposureLabels[h.exposure];allocation.set(label,(allocation.get(label)??new Decimal(0)).plus(h.value));}
-  if(report.cashValue!==null)allocation.set('Cash',new Decimal(report.cashValue));
+  const allocation=allocationGroups(report,'exposure');
   return <Page>
     <Field label="Valuation date (YYYY-MM-DD)" value={date} onChange={setDate}/>
     <Text variant="headlineSmall" accessibilityRole="header">Tracked financial assets</Text>
@@ -35,14 +33,16 @@ export function Overview({db}:{db:Database}) {
       {report.holdings.map(h=><Row key={h.accountId+h.instrumentId} title={h.instrumentName} detail={h.accountName}>
         <Text selectable>Quantity: {h.quantity}{h.quotation==='percentage'?' nominal':''}</Text>
         <Text>Value: {money(h.value)} · Remaining cost: {money(h.remainingCost)}</Text>
-        <Text selectable>Average cost: {h.averageCost??'Unknown'} · {h.quotation==='percentage'?'Price as % of nominal':'Price per unit'}</Text>
+        <Text>Average cost per {h.quotation==='percentage'?'nominal unit':'unit'}: {money(h.averageCost)}</Text>
         <Text>Unrealized profit/loss: {money(h.unrealizedProfitLoss)}</Text>
-        <Text selectable>Saved price: {h.quote??'Unknown'} · {h.priceDate??'No price date'}</Text>
+        <Text selectable>Saved price: {h.quote??'Unknown'}{h.quote===null?'':h.quotation==='percentage'?'% of nominal':' EUR per unit'} · {h.priceDate??'No price date'}</Text>
       </Row>)}
     </Section>
     <Section title="Allocation">
       {!report.complete&&<Notice>Allocation percentages are unavailable until every value is known.</Notice>}
-      {[...allocation].map(([label,value])=><Row key={label} title={label} detail={`${money(value.toString())} · ${report.complete&&report.total&&new Decimal(report.total).gt(0)?value.div(report.total).mul(100).toFixed(1)+'%':'Percentage unavailable'}`}/>)}
+      {allocation.map(group=><Row key={group.id} title={group.label} detail={`${money(group.value)} · ${group.percentage===null?'Percentage unavailable':new Decimal(group.percentage).toFixed(1)+'%'}`}>
+        {group.value===null&&<Notice>Known subtotal: {money(group.knownSubtotal)}</Notice>}
+      </Row>)}
     </Section>
   </Page>;
 }

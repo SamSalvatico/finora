@@ -1,0 +1,34 @@
+## android-native-run
+
+PASS: actual Expo SQLite matches desktop financial report and all 20 portable tables
+PASS: offline CRUD, weighted cost, negative cash, sale validation, nested rollback, duplicate retry
+PASS: Android SecureStore works and credentials stay outside financial backups
+PASS: edited native export retains complete desktop evidence
+PASS: restore retry does not rotate recovery
+ALL_NATIVE_CHECKS_PASSED
+
+## android-native-crash-prepare
+
+PASS: actual Expo SQLite matches desktop financial report and all 20 portable tables
+PASS: offline CRUD, weighted cost, negative cash, sale validation, nested rollback, duplicate retry
+PASS: Android SecureStore works and credentials stay outside financial backups
+PASS: edited native export retains complete desktop evidence
+PASS: restore retry does not rotate recovery
+READY_TO_KILL: uncommitted replacement and recovery mutation
+
+## android-native-crash-recover
+
+PASS: force-stop rollback, previous dataset, recovery and not-applied receipt survive process death
+ALL_NATIVE_CHECKS_PASSED
+
+## Standalone UI and build
+PASS: Android document picker selected fictional desktop backup and showed complete counts.
+PASS: explicit replacement checkbox enabled Replace local dataset; imported totals matched desktop fixture.
+PASS: dirty instrument Back displayed discard confirmation; discard preserved original record and Instruments selection.
+PASS: cached quote review showed listing, date, percentage convention, existing/fetched quotes and a separate Save action.
+PASS: airplane-mode force-stop/restart retained the imported financial dataset.
+PASS: final APK upgrade retained the imported financial dataset.
+PASS: current mobile sources match delivery APK Metro source map; no Node-only data or native verification sources are included.
+PASS: final dark theme at font scale 1.3 shows average cost in EUR per nominal unit and saved quote as a percentage of nominal.
+Original emulator settings: night mode no; font scale 1.0; airplane mode off. Settings restored after verification.
+Unperformed: physical Pixel 8 Pro / Android 17 checks and live EODHD service with an owner's credential.

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { BackHandler, View } from 'react-native';
-import { Appbar, Button, Checkbox, Text } from 'react-native-paper';
+import { Appbar, Button, Checkbox, Text, useTheme } from 'react-native-paper';
 import * as Crypto from 'expo-crypto';
 import type { Database } from '@financial-life/data/database';
 import { createMetadata, listRecords, mutateRecord, saveBatch, saveManualTransaction } from '@financial-life/data/portable/records';
@@ -10,7 +10,8 @@ import { assetTypes, exposuresByAssetType, exposureLabels } from '@financial-lif
 import { Page, Field, Choice, Notice, confirm, ErrorMessage, styles } from '../components';
 import { today } from '../storage';
 import type { EditRequest } from './Records';
-type Form=Record<string,string|boolean>;
+import { updateForm } from '../forms';
+import type { Form } from '../forms';
 function initialForm({kind,row}:EditRequest):Form {
   const defaults:Form=kind==='accounts'?{name:'',institution:'',kind:'broker',holdsCash:true,trackingStart:'',trackingEnd:''}:kind==='instruments'?{name:'',isin:'',assetType:'etf',exposure:'unspecified',quotation:'per-unit',market:'',defaultBrokerId:'',eodhdTicker:'',eodhdExchange:'',eodhdQuotationConfirmed:false}:kind==='cash'?{accountId:'',date:today(),balance:''}:{accountId:'',instrumentId:'',date:today(),action:'buy',quantity:'',quote:'',fee:'0',actualTotal:'',note:'',transactionRef:'',cashAdjustment:false};
   return {...defaults,...Object.fromEntries(Object.entries(row??{}).map(([key,value])=>[key,value??'']))} as Form;
@@ -18,12 +19,13 @@ function initialForm({kind,row}:EditRequest):Form {
 export function Editor({db,request,onClose,onSaved}:{db:Database;request:EditRequest;onClose:()=>void;onSaved:()=>void}) {
   const [initial]=useState(()=>initialForm(request)),[form,setForm]=useState(initial),[error,setError]=useState(''),[busy,setBusy]=useState(false);
   const [saveId]=useState(Crypto.randomUUID),[generation]=useState(()=>datasetGeneration(db));const submitting=useRef(false);
+  const theme=useTheme();
   const {kind,row}=request;const accounts=listRecords(db,'accounts'),instruments=listRecords(db,'instruments');
   const title=kind==='cash'?'cash snapshot':kind==='transactions'?'transaction':kind==='accounts'?'account':'instrument';
   const dirty=JSON.stringify(initial)!==JSON.stringify(form);
   function close(){if(dirty)confirm('Discard changes?','Your unsaved changes will be lost.',onClose);else onClose();}
   useEffect(()=>{const sub=BackHandler.addEventListener('hardwareBackPress',()=>{close();return true;});return()=>sub.remove();},[dirty]);
-  const set=(key:string,value:string|boolean)=>setForm(f=>({...f,[key]:value}));
+  const set=(key:string,value:string|boolean)=>setForm(f=>updateForm(f,key,value));
   const field=(key:string,label:string,decimal=false)=><Field key={key} label={label} value={String(form[key]??'')} decimal={decimal} onChange={value=>set(key,value)}/>;
   const choice=(key:string,label:string,options:{value:string;label:string}[])=><Choice label={label} value={String(form[key])} options={options} onChange={value=>set(key,value)}/>;
   const check=(key:string,label:string)=><Checkbox.Item label={label} status={form[key]?'checked':'unchecked'} onPress={()=>set(key,!form[key])} style={{minHeight:48}}/>;
@@ -76,6 +78,6 @@ export function Editor({db,request,onClose,onSaved}:{db:Database;request:EditReq
     {error&&<Notice error>{error}</Notice>}
     <Button mode="contained" onPress={()=>apply()} disabled={busy} loading={busy} contentStyle={{minHeight:48}}>Save {title}</Button>
     <Button mode="outlined" onPress={close} disabled={busy} contentStyle={{minHeight:48}}>Cancel</Button>
-    {row&&<Button textColor="#ba1a1a" onPress={()=>confirm('Delete '+title+'?','This removes the record. Financial history and dependency checks must still pass.',()=>apply(true),true)} disabled={busy} contentStyle={{minHeight:48}}>Delete {title}</Button>}
+    {row&&<Button textColor={theme.colors.error} onPress={()=>confirm('Delete '+title+'?','This removes the record. Financial history and dependency checks must still pass.',()=>apply(true),true)} disabled={busy} contentStyle={{minHeight:48}}>Delete {title}</Button>}
   </Page></View>;
 }

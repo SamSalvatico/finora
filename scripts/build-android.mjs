@@ -15,7 +15,7 @@ else{
   if(existsSync(keystore))throw new Error('Signing configuration is missing. Recover .android-signing.json before rebuilding.');
   signing={password:randomBytes(32).toString('hex')};writeFileSync(signingPath,JSON.stringify(signing),{mode:0o600});
 }
-env.FL_STORE_PASSWORD=signing.password;env.FL_KEYSTORE=keystore;
+env.FL_STORE_PASSWORD=signing.password;env.FL_KEYSTORE=keystore;env.FL_NATIVE_CHECKS=check?'1':'0';
 if(!existsSync(keystore))run('keytool',['-genkeypair','-keystore',keystore,'-alias','financial-life','-keyalg','RSA','-keysize','3072','-validity','10000','-storepass:env','FL_STORE_PASSWORD','-keypass:env','FL_STORE_PASSWORD','-dname','CN=Financial Life Personal Android']);
 run('pnpm',['exec','expo','prebuild','--platform','android','--no-install']);
 const gradlePath=resolve(app,'android/app/build.gradle');let gradle=readFileSync(gradlePath,'utf8');
@@ -30,7 +30,16 @@ if(!gradle.includes('FL_KEYSTORE')){
   gradle=gradle.replace(/(release\s*\{[\s\S]*?)signingConfig signingConfigs.debug/,'$1signingConfig signingConfigs.personal');
 }
 // Check APKs use a separate application ID and cannot open personal app storage.
-gradle=gradle.replace(/applicationId 'app.financiallife.companion(?:.checks)?'/,`applicationId 'app.financiallife.companion${check?'.checks':''}'`);
+gradle=gradle.replace(/applicationId 'app.financiallife.companion(?:.checks)?'/,"applicationId 'app.financiallife.companion'");
+if(!gradle.includes('FL_NATIVE_CHECKS'))gradle=gradle.replace("applicationId 'app.financiallife.companion'", "applicationId 'app.financiallife.companion'\n        applicationIdSuffix (System.getenv('FL_NATIVE_CHECKS') == '1' ? '.checks' : '')");
+// Environment-only entry switching must invalidate Gradle's cached Hermes bundle.
+if(!gradle.includes('financialLifeChecks'))gradle+=`
+tasks.configureEach { task ->
+    if (task.name == 'createBundleReleaseJsAndAssets') {
+        task.inputs.property('financialLifeChecks', providers.environmentVariable('EXPO_PUBLIC_NATIVE_CHECKS').orElse('0'))
+    }
+}
+`;
 writeFileSync(gradlePath,gradle);
 run('./gradlew',[':app:assembleRelease','-PreactNativeArchitectures=arm64-v8a','--console=plain','--max-workers=4'],resolve(app,'android'));
 const destination=resolve(app,'artifacts');mkdirSync(destination,{recursive:true});

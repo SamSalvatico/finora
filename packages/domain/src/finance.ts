@@ -82,7 +82,7 @@ export function replayHolding(
 ): HoldingState {
   return transactions
     .filter((t) => t.date <= asOf)
-    .toSorted(
+    .slice().sort(
       (a, b) =>
         a.date.localeCompare(b.date) ||
         a.withinDayOrder - b.withinDayOrder ||

@@ -45,7 +45,7 @@ function forecast(db:Database,p:BondPayment,accountId:string,today:string,receip
  const row:BondForecast={id:p.id+':'+accountId,paymentId:p.id,instrumentId:p.instrumentId,accountId,date:p.date,paymentType:p.paymentType,basis:p.basis,referenceDate,effectiveDate,quantity,derivedQuantity,quantityOverride:receipt?.quantityOverride??null,overridden:receipt?.quantityOverride!=null,gross:new Decimal(quantity).isZero()?'0':p.amount===null?null:new Decimal(quantity).times(p.amount).div(p.basis==='percentage'?100:1).toString(),status,note:receipt?.note??'',needsReview:false,links:valid};
  row.needsReview=Boolean(receipt&&(receipt.needsReview||links.length!==valid.length||receipt.fingerprint!==fingerprint(p,row,valid,all)));return row;
 }
-function fingerprint(p:BondPayment,row:BondForecast,links:ActualLink[],all:BondActual[]){return JSON.stringify([p.date,p.paymentType,p.amount,p.basis,p.referenceDate??null,row.quantity,row.quantityOverride,links.toSorted((a,b)=>actualKey(a).localeCompare(actualKey(b))).map(l=>[actualKey(l),Boolean(l.combined),all.find(a=>actualKey(a)===actualKey(l))])]);}
+function fingerprint(p:BondPayment,row:BondForecast,links:ActualLink[],all:BondActual[]){return JSON.stringify([p.date,p.paymentType,p.amount,p.basis,p.referenceDate??null,row.quantity,row.quantityOverride,links.slice().sort((a,b)=>actualKey(a).localeCompare(actualKey(b))).map(l=>[actualKey(l),Boolean(l.combined),all.find(a=>actualKey(a)===actualKey(l))])]);}
 export function saveBondReceipt(db:Database,paymentId:string,accountId:string,input:BondReceiptInput,today=new Date().toISOString().slice(0,10)){
  return db.transaction(()=>{
   const p=listBondPayments(db).find(p=>p.id===paymentId);if(!p)return fail('Scheduled payment not found',404);

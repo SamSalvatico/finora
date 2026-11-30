@@ -19,7 +19,7 @@ export function Prices({db,config,onChanged}:{db:Database;config:BackupConfigura
   const instruments=listRecords(db,'instruments');
   async function run(action:()=>Promise<void>|void){if(busy)return;setBusy(true);setError('');setMessage('');try{await action();}catch(e){setError(ErrorMessage(e));}finally{setBusy(false);}}
   function invalidate(){setReview(null);setRows([]);}
-  const prices=listRecords(db,'prices').filter(p=>p.instrumentId===manualInstrument).toReversed();
+  const prices=listRecords(db,'prices').filter(p=>p.instrumentId===manualInstrument).slice().reverse();
   return <Page>
     <Text variant="headlineSmall" accessibilityRole="header">Saved prices</Text>
     <Notice>Fetch quotes directly from EODHD. A fetch updates quote history but does not save a price observation. Review each quote before saving.</Notice>
@@ -28,8 +28,8 @@ export function Prices({db,config,onChanged}:{db:Database;config:BackupConfigura
       {instruments.length===0&&<Notice>Add instruments in Records, including pricing listings and quotation confirmation.</Notice>}
       {instruments.map(i=><Checkbox.Item key={i.id} label={`${i.name} · ${i.eodhdTicker&&i.eodhdExchange?i.eodhdTicker+'.'+i.eodhdExchange:'No pricing listing'}`} status={selected.includes(i.id)?'checked':'unchecked'} disabled={busy} onPress={()=>{setSelected(ids=>ids.includes(i.id)?ids.filter(id=>id!==i.id):[...ids,i.id]);invalidate();}}/>)}
       <Button mode="contained" disabled={busy||!selected.length} loading={busy} onPress={()=>run(async()=>{
-        invalidate();const stored=await SecureStore.getItemAsync(credentialKey);
-        const fetched=await fetchPrices(db,selected,date,config.priceDateGapDays,(ticker,exchange,day)=>eodhdProvider(stored??'',ticker,exchange,day));setRows(fetched);
+        invalidate();
+        const fetched=await fetchPrices(db,selected,date,config.priceDateGapDays,async(ticker,exchange,day)=>eodhdProvider(await SecureStore.getItemAsync(credentialKey)??'',ticker,exchange,day));setRows(fetched);
         const successful=fetched.filter(r=>r.status==='success'||r.status==='reused').map(r=>r.instrumentId);
         if(successful.length){setReview(reviewPrices(db,date,successful));setSaveId(Crypto.randomUUID());}
       })} contentStyle={{minHeight:48}}>Fetch and review quotes</Button>
