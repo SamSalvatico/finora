@@ -63,3 +63,7 @@ The normal package's Google registration and physical-device flow require owner 
 6. Check Android dark theme, enlarged text, keyboard, system Back, and file sharing on the Pixel.
 
 These checks exercise the financial interface. The completed probe cancellation and revocation checks do not need to be repeated. Do not enroll personal records until the owner chooses to do so.
+
+## Requested future simplification
+
+The owner requested [one-click setup and sync from desktop or Android](drive-sync-simplification-request.md). This is a future change. The setup instructions above describe the current implementation.
