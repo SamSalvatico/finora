@@ -24,5 +24,8 @@
     "packages",
     "tests",
     "playwright.config.ts"
+  ],
+  "exclude": [
+    "apps/mobile"
   ]
 }

@@ -13,7 +13,11 @@
     "build": "pnpm --filter @financial-life/web build",
     "start": "pnpm --filter @financial-life/api start",
     "test": "node --test tests/*.test.ts",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "mobile:start": "pnpm --filter @financial-life/mobile start",
+    "mobile:typecheck": "pnpm --filter @financial-life/mobile typecheck",
+    "mobile:bundle": "pnpm --filter @financial-life/mobile bundle",
+    "mobile:apk": "pnpm --filter @financial-life/mobile apk"
   },
   "devDependencies": {
     "@financial-life/domain": "workspace:*",

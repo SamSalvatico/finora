@@ -10,3 +10,11 @@ test-results/
 .env
 .env.*
 !.env.sample
+
+# Generated native projects and local Android signing material
+apps/mobile/.expo/
+apps/mobile/android/
+apps/mobile/ios/
+apps/mobile/artifacts/
+*.keystore
+*.jks

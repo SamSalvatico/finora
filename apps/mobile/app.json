@@ -1,0 +1,26 @@
+{
+  "expo": {
+    "name": "Financial Life",
+    "slug": "financial-life-companion",
+    "version": "0.1.0",
+    "platforms": [
+      "android"
+    ],
+    "userInterfaceStyle": "automatic",
+    "updates": {
+      "enabled": false
+    },
+    "android": {
+      "package": "app.financiallife.companion",
+      "versionCode": 1,
+      "allowBackup": false,
+      "predictiveBackGestureEnabled": true
+    },
+    "plugins": [
+      "expo-sqlite",
+      "expo-secure-store",
+      "expo-document-picker",
+      "expo-sharing"
+    ]
+  }
+}
