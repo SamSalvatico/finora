@@ -56,7 +56,7 @@ A manual JSON restore is separate. After a restore, Sync requires an explicit ch
 The normal package's Google registration and physical-device flow require owner participation. Emulator evidence cannot establish native Google authorization for the owner's normal package.
 
 1. After registration, install the delivered APK on the Pixel. Confirm the offline records remain readable before connection.
-2. Use an isolated fictional desktop database for the first financial-app connection. Confirm the 20-table preview, explicit replacement, and recovery export on the normal app.
+2. Use an isolated fictional desktop database for the first financial-app connection. If the phone has records, first export its complete JSON backup and retain it privately. Confirm the 20-table preview, explicit replacement, and recovery export on the normal app.
 3. Make independent fictional edits on both devices. Sync each device, then sync the first device again. Confirm convergence.
 4. Make conflicting edits to one complete record. Sync both. Confirm read-only financial browsing, blocked saves/imports/quote saves, and persistence after force-stop/reopen.
 5. Resolve the record, sync both devices, and confirm ordinary editing returns. Confirm recovery export and a disconnected Sync now preserve records and pending changes.

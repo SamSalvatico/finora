@@ -72,21 +72,21 @@
 
 **Files:** Desktop Settings/sync components, mobile Sync screen and app navigation, shared presentation contracts, Google setup guide/wizard, relevant browser tests.
 
-- [ ] Use Impeccable with the existing design system. Show explicit Sync now, accurate pending/failed/conflicted/success state, recovery-secret retention confirmation and complete-record conflict comparisons.
-- [ ] Require explicit recovery-copy choices before replacing existing device data. Separate manual JSON transfer from synchronization and generation replacement.
-- [ ] Retain failed drafts and reject stale resolution/enrollment requests. Keep all financial views readable while disabling ordinary writes across navigation.
-- [ ] Add the normal Android package OAuth registration instructions using the existing signing certificate; do not reuse the probe package identity.
-- [ ] Verify enrollment, conflict resolution, errors, restart and export in browser/native UI. Check light/dark themes and enlarged Android text. Expected: no clipped controls or misleading success state.
-- [ ] Run browser tests, both types and production build. Expected: all pass. Commit and sync.
+- [x] Use Impeccable with the existing design system. Show explicit Sync now, accurate pending/failed/conflicted/success state, recovery-secret retention confirmation and complete-record conflict comparisons.
+- [x] Require explicit recovery-copy choices before replacing existing device data. Separate manual JSON transfer from synchronization and generation replacement.
+- [x] Retain failed drafts and reject stale resolution/enrollment requests. Keep all financial views readable while disabling ordinary writes across navigation.
+- [x] Add the normal Android package OAuth registration instructions using the existing signing certificate; do not reuse the probe package identity.
+- [x] Verify enrollment, conflict resolution, errors, restart and export in browser/native UI. Check light/dark themes and enlarged Android text. Expected: no clipped controls or misleading success state.
+- [x] Run browser tests, both types and production build. Expected: all pass. Commit and sync.
 
 ## Task 5: Native verification and delivery
 
-- [ ] Exercise two isolated replicas with the complete fictional 20-table fixture, financial parity, desktop/mobile backup round trips and process stops at capture/freeze/upload/apply boundaries.
-- [ ] Verify persistent read-only conflicts, recovery copies, replacement generations and absent credentials in exports/logs.
-- [ ] Run `pnpm test`, `pnpm test:e2e`, both type checks, frozen installation, Expo checks, web build and signed ARM64 APK build. Expected: all pass.
-- [ ] Obtain a fresh whole-change review, fix material findings with regression checks, and run the relevant suite again.
-- [ ] Produce the manually installable financial APK, retain signing identity and document its checksum. Report any normal-package Google/physical-device checks that require the owner.
-- [ ] Commit and sync. Leave the branch reviewable without pushing or merging.
+- [x] Exercise two isolated replicas with the complete fictional 20-table fixture, financial parity, desktop/mobile backup round trips and process stops at capture/freeze/upload/apply boundaries.
+- [x] Verify persistent read-only conflicts, recovery copies, replacement generations and absent credentials in exports/logs.
+- [x] Run `pnpm test`, `pnpm test:e2e`, both type checks, frozen installation, Expo checks, web build and signed ARM64 APK build. Expected: all pass.
+- [x] Obtain a fresh whole-change review, fix material findings with regression checks, and run the relevant suite again.
+- [x] Produce the manually installable financial APK, retain signing identity and document its checksum. Report any normal-package Google/physical-device checks that require the owner.
+- [x] Commit and sync. Leave the branch reviewable without pushing or merging.
 
 ## Execution record
 
@@ -103,3 +103,5 @@
 - Task 2 completion: shared coordination, enrollment, recovery, full-record conflict resolution, immutable publications and replacement generations are implemented. Repeated setup cleanup and conflict precedence regressions passed RED→GREEN. All 25 coordinator tests, 315 Node/API tests and both type checks passed. File-backed reopen retries retain exact ciphertext and Drive IDs. Platform adapters and app composition follow in Task 3.
 
 - Task 3: production Keychain and SecureStore adapters, lazy authorization, app coordinator composition, dedicated API control routes, persistent read-only entry guards and staged monthly-review reads are implemented. A real disposable Keychain check, 328 Node/API tests, both type checks and the production Android bundle passed. UI disabling and normal-package OAuth/device checks follow in Tasks 4–5.
+
+- Tasks 4–5 delivery: desktop and Android Sync interfaces, conflict controls and recovery management are complete. See [delivery verification](../reports/2026-11-30-drive-product.md) and [owner setup](../../google-drive-product-setup.md). The report distinguishes local/emulator evidence from normal-package OAuth and physical Pixel checks that require the owner.

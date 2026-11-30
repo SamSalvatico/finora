@@ -1,5 +1,9 @@
 # Financial Drive sync handoff
 
+## Delivery checkpoint
+
+Tasks 4–5 implementation and automated/emulator verification are complete. The signed financial APK, final test results, review corrections, and remaining owner steps are recorded in [the delivery report](../reports/2026-11-30-drive-product.md). The older checkpoints below are historical. No personal dataset was enrolled.
+
 ## Current resume checkpoint after continuation
 
 Task 2 is complete in `b4070f7`. Task 3 is implemented in the subsequent platform integration commit. Resume **Task 4**, using the product plan and executor ledger. The older sections below describe the compaction checkpoint and remain useful history; their statements that Tasks 2–3 are unfinished are superseded here.

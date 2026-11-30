@@ -33,7 +33,7 @@ Use `@financial-life/domain/<module>`, `@financial-life/data/backups`, and `@fin
 
 Run commands from the repository root. `pnpm --filter @financial-life/api start` and `pnpm --filter @financial-life/web build` also work directly. Relative `FINANCIAL_LIFE_DB` paths resolve from the repository root. The UI still loads root `.env` settings and builds into `dist/client`.
 
-The [Android setup guide](docs/android-offline.md) covers the offline app. The [Drive setup guide](docs/drive-sync-setup.md) covers Google Cloud configuration and the separate authorization probe. Financial synchronization remains inactive until the required live desktop/phone check passes.
+The [Android setup guide](docs/android-offline.md) covers the offline app. The [Drive setup guide](docs/drive-sync-setup.md) covers Google Cloud configuration and the separate authorization probe. The cross-client probe is complete. Use the [financial sync setup guide](docs/google-drive-product-setup.md) for manual Sync now, normal-package Android registration, recovery controls, and remaining owner checks.
 
 ## Enter history
 
@@ -197,4 +197,4 @@ On Fetch prices, select a date and instruments, fetch their exact-date daily clo
 
 The Expo companion in `apps/mobile` stores financial records in local SQLite. It reads and edits offline, imports and exports complete JSON backups, and fetches EODHD quotes directly with a separate device-local credential.
 
-Run `pnpm mobile:start` for development or `pnpm mobile:apk` for a signed ARM64 APK. The APK contains its JavaScript and needs no desktop server. See [build, installation, verification and Pixel checks](docs/android-offline.md). Encrypted Drive synchronization remains a later stage.
+Run `pnpm mobile:start` for development or `pnpm mobile:apk` for a signed ARM64 APK. The APK contains its JavaScript and needs no desktop server. See [build, installation, verification and Pixel checks](docs/android-offline.md). Open **Sync** for encrypted, owner-triggered synchronization with desktop. See [sync verification and delivery](docs/superpowers/reports/2026-11-30-drive-product.md).
