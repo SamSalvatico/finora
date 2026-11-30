@@ -143,7 +143,7 @@ test("metadata and corrections work with keyboard, Escape, reorder and delete co
   ).toBeFocused();
   await row.getByRole("button", { name: "Edit", exact: true }).press("Enter");
   await page.getByLabel("Quote", { exact: true }).fill("6");
-  await page.getByLabel("Note", { exact: true }).press("Enter");
+  await page.getByLabel("Quote", { exact: true }).press("Enter");
   await expect(row).toContainText("6");
   page.once("dialog", (dialog) => dialog.dismiss());
   await row.getByRole("button", { name: "Delete", exact: true }).press("Enter");

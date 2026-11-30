@@ -210,3 +210,13 @@ Use the existing short background transition only when reduced motion is not req
 - Don’t use success styling to imply that observations are recent.
 - Don’t add an arbitrary stale-data threshold.
 - Don’t change mobile layouts or breakpoints during desktop refinements.
+
+## Desktop refinement conventions
+
+Above the existing 850px breakpoint, transaction editors group trade details and amounts. Reference and note use a named disclosure. Saved-record and metadata tables pin row actions during horizontal scrolling. Numeric headings and sort controls share the value edge. Instrument identity receives a wider column and keeps its full name.
+
+Desktop Reports combine applied scope, observation dates, and completeness guidance above the figures. The history chart precedes period comparison. Import places file selection and preview before a named column-guide disclosure. Mobile keeps its existing composition and breakpoint.
+
+Editable dates retain direct typing and their existing parsers. A calendar button opens the native date picker. Alt+Down opens it from the text field without adding a tab stop to repeated entry. Format guidance remains visible. Optional dates can stay empty. Paste review also accepts YYYY-MM-DD. Automatic pricing retains YYYY-MM-DD input and API dates. There are no editable datetime fields.
+
+The wordmark intentionally remains 1.3rem. It is an identity-specific exception to the type ramp, retained from the established Calm Ledger design.

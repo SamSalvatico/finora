@@ -84,7 +84,7 @@ test("pricing fetch errors retain selection and allow a retry with dated source 
   await page.getByRole("button", { name: "Automatic pricing", exact: true }).click();
   const picker = page.getByRole("checkbox", { name: /Retry pricing ETF/ });
   await picker.check();
-  await page.getByLabel("Price date").fill("2026-11-20");
+  await page.getByLabel("Price date", { exact: true }).fill("2026-11-20");
   await page.getByRole("button", { name: "Fetch prices", exact: true }).click();
   await expect(page.getByRole("alert")).toContainText("Provider is unavailable");
   await expect(picker).toBeChecked();

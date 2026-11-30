@@ -247,8 +247,8 @@ test("instrument exposure options follow asset type and survive saving and editi
   await page.getByRole("button", { name: "Reports", exact: true }).click();
   await page.getByLabel("Report account").selectOption(account.id);
   await page.getByLabel("Report asset type").selectOption("stock");
-  await page.getByLabel("From date",{exact:true}).fill("01/01/2026");
-  await page.getByLabel("To date",{exact:true}).fill("02/01/2026");
+  await page.getByLabel("From date", { exact: true }).fill("01/01/2026");
+  await page.getByLabel("To date", { exact: true }).fill("02/01/2026");
   await page.getByRole("button", { name: "Update reports", exact: true }).click();
   await page.locator('details[data-report="holdings"] > summary').click();
   await expect(page.getByRole("table", { name: "Dated holdings" })).toContainText("Classified stock");

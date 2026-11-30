@@ -2,6 +2,8 @@ import type { ReturnReport } from "../shared/returns.ts";
 import { InvestmentReturnReport } from "./InvestmentReturnReport.tsx";
 import type { RealizedReport as RealizedReportData } from "../shared/realized.ts";
 import { RealizedReport } from "./RealizedReport.tsx";
+import { DateInput } from "./DateInput.tsx";
+import { useDesktop } from "./useDesktop.ts";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import type {
   Account,
@@ -34,6 +36,7 @@ export function Reports({
   accounts: Account[];
   revision: number;
 }) {
+  const desktop = useDesktop();
   const [initialRange] = useState(() => reportRange("12months", new Date()));
   const [from, setFrom] = useState(displayDate(initialRange.from)),
     [to, setTo] = useState(displayDate(initialRange.to)),
@@ -119,6 +122,60 @@ export function Reports({
   const cashView = useTableView(cashDefinition, report?.cash ?? []);
   const wealthView = useTableView(wealthDefinition, series);
   const sourceDates = report ? report.sources.map(source => source.date).filter((date): date is string => !!date).sort() : [];
+  const periodComparison = (comparison && (
+  <>
+    <h2>Period comparison</h2>
+    <p>
+      Wealth change includes new savings; it is not investment return.
+    </p>
+    <dl className="comparison">
+      <div>
+        <dt>Starting value · {displayDate(comparison.from)}</dt>
+        <dd>{money(comparison.startingValue)}</dd>
+      </div>
+      <div>
+        <dt>Ending value · {displayDate(comparison.to)}</dt>
+        <dd>{money(comparison.endingValue)}</dd>
+      </div>
+      <div>
+        <dt>Absolute wealth change</dt>
+        <dd>{money(comparison.absoluteChange)}</dd>
+      </div>
+      <div>
+        <dt>Percentage wealth change</dt>
+        <dd>
+          {comparison.percentageChange === null
+            ? "Unavailable"
+            : formatNumber(comparison.percentageChange) + "%"}
+        </dd>
+      </div>
+    </dl>
+    {comparison.reason && (
+      <div className="notice">
+        <p>
+          {comparison.absoluteChange === null
+            ? "Full wealth change is unavailable. Required observations are missing at the dates below."
+            : `${comparison.reason}. Percentage change is unavailable.`}
+        </p>
+        {[
+          { label: "Start date", date: comparison.from, id: "comparison-start" },
+          { label: "End date", date: comparison.to, id: "comparison-end" },
+        ].map(({ label, date, id }) => {
+          const point = series.find((point) => point.date === date);
+          return point && point.missing.length > 0 ? (
+            <section key={id} aria-labelledby={id}>
+              <h3 id={id}>{label} · {displayDate(date)}</h3>
+              <ul>
+                {point.missing.map((reason) => <li key={reason}>{reason}</li>)}
+              </ul>
+              <p>Add observations dated on or before {displayDate(date)}.</p>
+            </section>
+          ) : null;
+        })}
+      </div>
+    )}
+  </>
+));
   return (
     <section>
       <h1>Reports</h1>
@@ -135,11 +192,11 @@ export function Reports({
       >
         <label className="field-date">
           From date
-          <input aria-describedby="report-date-help" value={from} onChange={(e) => setFrom(e.target.value)} />
+          <DateInput label="From date" aria-describedby="report-date-help" value={from} onChange={setFrom} />
         </label>
         <label className="field-date">
           To date
-          <input aria-describedby="report-date-help" value={to} onChange={(e) => setTo(e.target.value)} />
+          <DateInput label="To date" aria-describedby="report-date-help" value={to} onChange={setTo} />
         </label>
         <label>
           Report account
@@ -181,7 +238,7 @@ export function Reports({
         <button type="button" disabled={loading} onClick={() => void load("year")}>This year</button>
         <button type="button" disabled={loading} onClick={() => void load("history")}>All recorded history</button>
       </div>
-      <p id="report-date-help" className="field-help">Enter dates as DD/MM/YYYY. Update reports to apply the selected filters.</p>
+      <p id="report-date-help" className="field-help">Update reports to apply the selected filters.</p>
       {error && (
         <p className="error-list" role="alert">
           {error}
@@ -197,6 +254,19 @@ export function Reports({
       )}
       {report && (
         <div aria-busy={loading} className={loading ? "report-pending" : ""}>
+          {desktop ? <div className="report-summary">
+            <div className="section-heading">
+              <h2>Holdings at {displayDate(report.date)}</h2>
+              <p data-testid="valuation-status" className={report.complete ? "complete" : "incomplete"}>
+                {report.complete ? "Complete recorded valuation" : "Incomplete recorded valuation"}
+              </p>
+            </div>
+            <p className="field-help">Applied filters: {appliedScope}</p>
+            <p className="field-help"><strong>Observation dates:</strong> {sourceDates.length
+              ? `${displayDate(sourceDates[0])}${sourceDates[0] !== sourceDates.at(-1) ? ` – ${displayDate(sourceDates.at(-1)!)}` : ""}`
+              : "No price or cash observations in this selection."} · Source dates appear in the tables below.</p>
+            <p className="field-help">Completeness means required recorded values are available. It does not measure observation age.</p>
+          </div> : <>
           <div className="section-heading">
             <h2>Holdings at {displayDate(report.date)}</h2>
             <p
@@ -215,6 +285,7 @@ export function Reports({
               : "No price or cash observations in this selection."}</p>
             <p className="field-help">Completeness means the required recorded values are available. It does not measure observation age. Source dates appear in the tables below.</p>
           </div>
+          </>}
           <div className="totals">
             <p>
               <span>
@@ -243,66 +314,16 @@ export function Reports({
               ))}
             </div>
           )}
-          {comparison && (
-            <>
-              <h2>Period comparison</h2>
-              <p>
-                Wealth change includes new savings; it is not investment return.
-              </p>
-              <dl className="comparison">
-                <div>
-                  <dt>Starting value · {displayDate(comparison.from)}</dt>
-                  <dd>{money(comparison.startingValue)}</dd>
-                </div>
-                <div>
-                  <dt>Ending value · {displayDate(comparison.to)}</dt>
-                  <dd>{money(comparison.endingValue)}</dd>
-                </div>
-                <div>
-                  <dt>Absolute wealth change</dt>
-                  <dd>{money(comparison.absoluteChange)}</dd>
-                </div>
-                <div>
-                  <dt>Percentage wealth change</dt>
-                  <dd>
-                    {comparison.percentageChange === null
-                      ? "Unavailable"
-                      : formatNumber(comparison.percentageChange) + "%"}
-                  </dd>
-                </div>
-              </dl>
-              {comparison.reason && (
-                <div className="notice">
-                  <p>
-                    {comparison.absoluteChange === null
-                      ? "Full wealth change is unavailable. Required observations are missing at the dates below."
-                      : `${comparison.reason}. Percentage change is unavailable.`}
-                  </p>
-                  {[
-                    { label: "Start date", date: comparison.from, id: "comparison-start" },
-                    { label: "End date", date: comparison.to, id: "comparison-end" },
-                  ].map(({ label, date, id }) => {
-                    const point = series.find((point) => point.date === date);
-                    return point && point.missing.length > 0 ? (
-                      <section key={id} aria-labelledby={id}>
-                        <h3 id={id}>{label} · {displayDate(date)}</h3>
-                        <ul>
-                          {point.missing.map((reason) => <li key={reason}>{reason}</li>)}
-                        </ul>
-                        <p>Add observations dated on or before {displayDate(date)}.</p>
-                      </section>
-                    ) : null;
-                  })}
-                </div>
-              )}
-            </>
-          )}
+          {desktop && comparison?.reason && <p className="notice">
+            {comparison.absoluteChange === null ? "Period wealth change is unavailable because required observations are missing." : `${comparison.reason}. Percentage wealth change is unavailable.`} See Period comparison below for details.
+          </p>}
+          {!desktop && periodComparison}
           <ReportSection id="history" title="Asset history" initialOpen context={`${comparison ? displayDate(comparison.from) : ""} – ${displayDate(report.date)} · ${series.filter(point => point.complete).length}/${series.length} complete dates`}>
-            <h3>Financial assets over time</h3>
-            <p>End-of-day step values. Gaps mean a required observation is missing. Source dates appear in Holdings and source observations.</p>
-            <p>Cash uses the latest end-of-day snapshot plus selected later transaction adjustments.</p>
+            {!desktop && <h3>Financial assets over time</h3>}
+            {desktop ? <p>End-of-day step values. Gaps mean a required observation is missing. Cash uses the latest end-of-day snapshot plus selected later transaction adjustments.</p> : <><p>End-of-day step values. Gaps mean a required observation is missing. Source dates appear in Holdings and source observations.</p><p>Cash uses the latest end-of-day snapshot plus selected later transaction adjustments.</p></>}
             <HistoryChart series={series} />
           </ReportSection>
+          {desktop && periodComparison}
           <ReportSection id="allocation" title="Allocation and concentration" context={`${displayDate(report.date)} · ${report.complete ? money(report.total) : "Incomplete valuation"}`}>
             <AllocationReport report={report} />
           </ReportSection>
@@ -416,9 +437,9 @@ export function Reports({
                   {wealthView.rows.map((point) => (
                     <tr key={point.date}>
                       <td>{displayDate(point.date)}</td>
-                      <td>{money(point.investmentValue)}</td>
-                      <td>{money(point.cashValue)}</td>
-                      <td>
+                      <td className="desktop-numeric">{money(point.investmentValue)}</td>
+                      <td className="desktop-numeric">{money(point.cashValue)}</td>
+                      <td className="desktop-numeric">
                         {point.complete
                           ? money(point.total)
                           : "Incomplete · known subtotal " +

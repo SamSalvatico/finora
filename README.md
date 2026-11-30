@@ -2,6 +2,8 @@
 
 A local, single-user tracker for manually recorded investment history and independent bank/broker cash snapshots. All amounts are EUR.
 
+See [Planned features](docs/planned-features.md) for the feature tracker and questions for future discovery sessions.
+
 ## Run locally
 
 Requires Node 26.13+ and npm. From this directory:

@@ -1,3 +1,4 @@
+import { DateInput } from "./DateInput.tsx";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type {
   Account,
@@ -296,6 +297,11 @@ export function Paste({
                               (e) => e.row === row.row && e.field === field,
                             )}
                           />
+                        ) : field === "date" ? (
+                          <DateInput label={`Row ${row.row} Date`} value={row.cells.date} allowISO
+                            aria-invalid={errors.some(error => error.row === row.row && error.field === "date")}
+                            onChange={value => editCell(index, "date", value)}
+                            onKeyDown={event => { if (event.key === "Enter") { event.preventDefault(); void review(); } }} />
                         ) : (
                           <input
                             aria-label={`Row ${row.row} ${labels[field]}`}

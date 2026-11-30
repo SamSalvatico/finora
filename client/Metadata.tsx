@@ -1,3 +1,5 @@
+import { useDesktop } from "./useDesktop.ts";
+import { DateInput } from "./DateInput.tsx";
 import { useEffect, useRef, useState } from "react";
 import { assetTypes, exposureLabels, exposuresByAssetType } from "../shared/contracts.ts";
 import type { Account, Instrument, AssetType, Exposure, Price, CashSnapshot, Transaction } from "../shared/contracts.ts";
@@ -26,6 +28,7 @@ export function Metadata({
   active: boolean;
   loaded: boolean;
 }) {
+  const desktop = useDesktop();
   const today = new Date().toLocaleDateString("en-CA");
   const [observations, setObservations] = useState<{
     snapshots: Record<string, string>;
@@ -257,23 +260,13 @@ export function Metadata({
             </p>
             <label className="field-date">
               Tracking start
-              <input
-                placeholder="DD/MM/YYYY · optional"
-                value={account.trackingStart}
-                onChange={(e) =>
-                  setAccount({ ...account, trackingStart: e.target.value })
-                }
-              />
+              <DateInput label="Tracking start" value={account.trackingStart} placeholder="Optional"
+                onChange={value => setAccount({ ...account, trackingStart: value })} />
             </label>
             <label className="field-date">
               Tracking end
-              <input
-                placeholder="DD/MM/YYYY · optional"
-                value={account.trackingEnd}
-                onChange={(e) =>
-                  setAccount({ ...account, trackingEnd: e.target.value })
-                }
-              />
+              <DateInput label="Tracking end" value={account.trackingEnd} placeholder="Optional"
+                onChange={value => setAccount({ ...account, trackingEnd: value })} />
             </label>
             <div className="form-actions">
               <button className="primary" disabled={busy}>
@@ -298,7 +291,7 @@ export function Metadata({
                 <SortHeader field={accountDefinition.fields.find(field => field.id === "holdsCash")!} view={accountView}>Holds cash</SortHeader>
                 <SortHeader field={accountDefinition.fields.find(field => field.id === "trackingStart")!} view={accountView}>Tracking dates</SortHeader>
                 <SortHeader field={accountDefinition.fields.find(field => field.id === "latestSnapshot")!} view={accountView}>Latest snapshot</SortHeader>
-                <th>Actions</th>
+                <th className="row-action-cell">Actions</th>
               </tr>
             </thead>
             <tbody>
@@ -318,7 +311,7 @@ export function Metadata({
                     – {a.trackingEnd ? displayDate(a.trackingEnd) : "Open end"}
                   </td>
                   <td>{a.holdsCash ? observationDate(observations?.snapshots[a.id], "No snapshot", !a.trackingEnd || a.trackingEnd > today) : "Not applicable"}</td>
-                  <td>
+                  <td className="row-action-cell">
                     <div className="row-actions">
                       <button
                         onClick={(e) => {
@@ -509,7 +502,7 @@ export function Metadata({
                 <SortHeader field={instrumentDefinition.fields.find(field => field.id === "defaultBrokerId")!} view={instrumentView}>Default broker</SortHeader>
                 <SortHeader field={instrumentDefinition.fields.find(field => field.id === "quotation")!} view={instrumentView}>Quotation</SortHeader>
                 <SortHeader field={instrumentDefinition.fields.find(field => field.id === "latestPrice")!} view={instrumentView}>Latest price</SortHeader>
-                <th>Actions</th>
+                <th className="row-action-cell">Actions</th>
               </tr>
             </thead>
             <tbody>
@@ -525,11 +518,11 @@ export function Metadata({
                   <td>{i.assetType}</td>
                   <td>{exposureLabels[i.exposure]}</td>
                   <td>{accounts.find((a) => a.id === i.defaultBrokerId)?.name ?? "Not assigned"}</td>
-                  <td>{i.quotation}</td>
+                  <td>{i.quotation === "percentage" ? "Percentage of nominal" : "EUR per unit"}</td>
                   <td>{observationDate(observations?.prices[i.id], "No price", !observations?.fullySold.has(i.id))}</td>
-                  <td>
+                  <td className="row-action-cell">
                     <div className="row-actions">
-                      <button
+                      <button aria-label="Edit instrument"
                         onClick={(e) => {
                           instrumentEditor.show(e.currentTarget);
                           const { id, ...fields } = i;
@@ -537,10 +530,10 @@ export function Metadata({
                           setInstrument({ ...fields, isin: i.isin ?? "", defaultBrokerId: i.defaultBrokerId ?? "", market: i.market ?? "", eodhdTicker: i.eodhdTicker ?? "", eodhdExchange: i.eodhdExchange ?? "" });
                         }}
                       >
-                        Edit instrument
+                        {desktop ? "Edit" : "Edit instrument"}
                       </button>
-                      <button onClick={() => void remove("instruments", i.id)}>
-                        Delete instrument
+                      <button aria-label="Delete instrument" onClick={() => void remove("instruments", i.id)}>
+                        {desktop ? "Delete" : "Delete instrument"}
                       </button>
                     </div>
                   </td>

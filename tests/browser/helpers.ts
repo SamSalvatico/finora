@@ -39,4 +39,6 @@ export async function fillTransaction(page: Page, a: string, i: string) {
   await page.getByLabel("Quantity or nominal amount").fill("10");
   await page.getByLabel("Quote", { exact: true }).fill("5");
   await page.getByLabel("Fee", { exact: true }).fill("7");
+  const optional = page.getByText("Reference and note (optional)", { exact: true });
+  if (await optional.isVisible() && !(await page.getByLabel("Note", { exact: true }).isVisible())) await optional.click();
 }

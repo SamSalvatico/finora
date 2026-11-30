@@ -1,3 +1,4 @@
+import { DateInput } from "./DateInput.tsx";
 import { createContext, useContext, useId, useState, type ReactNode, type Dispatch, type SetStateAction } from "react";
 import { displayDate } from "../shared/input.ts";
 import { emptyTableState, updateTableFilter, queryRows, cycleTableSort, resetTableFilters, hasTableFilters } from "./table-query.ts";
@@ -59,11 +60,16 @@ function FilterInput<Row>({ definition, field, view }: { definition: TableDefini
     {range && <div className="table-filter-range">
       {(["min", "max"] as const).map(bound => <label key={bound} className="field">
         {bound === "min" ? "From / minimum" : "To / maximum"}
+        {field.type === "date" ? <DateInput label={label + (bound === "min" ? " minimum" : " maximum")} value={draft[bound] ?? ""}
+          disabled={draft.mode === "missing" || draft.mode === "present"}
+          aria-invalid={!!error} aria-describedby={error ? id + "-error" : undefined}
+          onChange={value => view.setFilter(field.id, { ...draft, mode: "range", [bound]: value })} /> : (
         <input aria-label={label + (bound === "min" ? " minimum" : " maximum")} value={draft[bound] ?? ""}
-          placeholder={field.type === "date" ? "DD/MM/YYYY" : "No limit"} inputMode={field.type === "decimal" ? "decimal" : undefined}
+          placeholder="No limit" inputMode={field.type === "decimal" ? "decimal" : undefined}
           disabled={draft.mode === "missing" || draft.mode === "present"}
           aria-invalid={!!error} aria-describedby={error ? id + "-error" : undefined}
           onChange={event => view.setFilter(field.id, { ...draft, mode: "range", [bound]: event.target.value })} />
+        )}
       </label>)}
     </div>}
     {field.type === "choice" && <>
@@ -107,7 +113,7 @@ export function TableControls<Row>({ definition, view, reportOnly = false }: { d
 
 export function SortHeader<Row>({ field, view, children, className }: { field: TableField<Row>; view: TableView<Row>; children: ReactNode; className?: string }) {
   const direction = view.state.sort?.field === field.id ? view.state.sort.direction : null;
-  return <th scope="col" className={className} aria-sort={direction ? direction === "asc" ? "ascending" : "descending" : undefined}>
+  return <th scope="col" className={[className, field.type === "decimal" ? "numeric-header" : ""].filter(Boolean).join(" ")} aria-sort={direction ? direction === "asc" ? "ascending" : "descending" : undefined}>
     {field.sortable === false ? children : <button type="button" className="table-sort" title={"Sort by " + field.label} onClick={() => view.toggleSort(field.id)}>{children}{direction && <span aria-hidden="true">{direction === "asc" ? "Asc" : "Desc"}</span>}</button>}
   </th>;
 }

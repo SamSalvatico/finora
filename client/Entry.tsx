@@ -1,3 +1,4 @@
+import { DateInput } from "./DateInput.tsx";
 import { useEffect, useRef, useState } from "react";
 import type {
   Account,
@@ -10,6 +11,7 @@ import type {
   RowError,
 } from "../shared/contracts.ts";
 import { displayDate, draftToRow } from "../shared/input.ts";
+import { useDesktop } from "./useDesktop.ts";
 import { Picker } from "./Picker.tsx";
 import { request, write, RequestError, formatNumber, money } from "./api.ts";
 import { useRecordEditor } from "./useRecordEditor.ts";
@@ -24,6 +26,7 @@ export type EntryState = {
   priorDraft: Record<string, string>;
   editorOpen?: boolean;
   saveAttempt?: { signature: string; id: string };
+  optionalOpen?: boolean;
 };
 const today = () => {
   const d = new Date();
@@ -86,6 +89,8 @@ export function Entry({
   const account = accounts.find(a => a.id === draft.accountId);
   const eligibleCash = account?.kind === "broker" && account.holdsCash;
   const retainedAdjustment = editing && "cashAdjustment" in editing && editing.cashAdjustment && "accountId" in editing && editing.accountId === draft.accountId;
+  const [optionalOpen, setOptionalOpen] = useState(initialState?.optionalOpen ?? !!(draft.transactionRef || draft.note));
+  const desktop = useDesktop();
   const definition = entryTable(kind, accounts, instruments);
   const tableView = useTableView(definition, records);
   const [loaded, setLoaded] = useState(false);
@@ -93,8 +98,8 @@ export function Entry({
   const saving = useRef(false),
     priorDraft = useRef(initialState?.priorDraft ?? draft);
   useEffect(() => {
-    onStateChange?.({ draft, editing, errors, priorDraft: priorDraft.current, editorOpen: editor.isOpen, saveAttempt: saveAttempt.current });
-  }, [draft, editing, errors, editor.isOpen]);
+    onStateChange?.({ draft, editing, errors, priorDraft: priorDraft.current, editorOpen: editor.isOpen, optionalOpen, saveAttempt: saveAttempt.current });
+  }, [draft, editing, errors, editor.isOpen, optionalOpen]);
   const singular =
     kind === "transactions"
       ? "transaction"
@@ -162,7 +167,10 @@ export function Entry({
     }, 150);
     return () => { live = false; clearTimeout(timer); };
   }, [kind, draft, editing, revision]);
-  const focus = (field = "date") => editor.show(undefined, field);
+  const focus = (field = "date") => {
+    if (["transactionRef", "note"].includes(field)) setOptionalOpen(true);
+    editor.show(undefined, field);
+  };
   const showError = (next: RowError[]) => {
     setErrors(next);
     const first = fields.find((field) => next.some((e) => e.field === field));
@@ -256,6 +264,7 @@ export function Entry({
     if (saving.current || locked) return;
     priorDraft.current = draft;
     setEditing(row);
+    setOptionalOpen("note" in row && !!(row.note || row.transactionRef));
     setDraft({
       ...blank(),
       ...Object.fromEntries(
@@ -314,6 +323,83 @@ export function Entry({
       showError((e as RequestError).errors);
     }
   }
+  function renderField(field: string) {
+    return (field === "accountId" || field === "instrumentId" ? (
+      <Picker
+        key={reset + "-" + field + (field === "accountId" ? "-" + accountReset : "")}
+        label={labels[field]}
+        valueId={draft[field]}
+        options={
+          field === "accountId"
+            ? accounts.map((a) => ({
+                ...a,
+                detail: a.institution,
+              }))
+            : instruments.map((i) => ({
+                ...i,
+                detail: i.assetType.toUpperCase() + " · " + (i.quotation === "percentage" ? "Percentage of nominal" : "EUR per unit"),
+              }))
+        }
+        invalid={errors.some((e) => e.field === field)}
+        onChange={(id) => {
+          const brokerId = kind === "transactions" && field === "instrumentId" && !editing
+            ? instruments.find((i) => i.id === id)?.defaultBrokerId
+            : null;
+          setDraft((d) => ({ ...d, [field]: id, ...(brokerId ? { accountId: brokerId } : {}) }));
+          if (brokerId) setAccountReset((n) => n + 1);
+        }}
+      />
+    ) : field === "action" ? (
+      <select
+        name="action"
+        aria-label="Action"
+        value={draft.action}
+        onChange={(e) =>
+          setDraft((d) => ({ ...d, action: e.target.value }))
+        }
+      >
+        <option value="buy">Buy</option>
+        <option value="sell">Sell</option>
+        <option value="redemption">Redemption</option>
+      </select>
+    ) : field === "date" ? (
+      <DateInput label={labels.date} name="date" value={draft.date}
+        aria-invalid={errors.some(error => error.field === "date")}
+        onChange={value => setDraft(draft => ({ ...draft, date: value }))} />
+    ) : (
+      <input
+        name={field}
+        aria-label={labels[field]}
+        aria-invalid={errors.some((e) => e.field === field)}
+        value={draft[field]}
+        placeholder={field === "actualTotal" ? "Optional" : undefined}
+        inputMode={
+          [
+            "quantity",
+            "quote",
+            "fee",
+            "actualTotal",
+            "balance",
+          ].includes(field)
+            ? "decimal"
+            : undefined
+        }
+        aria-describedby={["quantity", "quote", "actualTotal"].includes(field) ? kind + "-amount-help" : undefined}
+        autoComplete="off"
+        onChange={(e) =>
+          setDraft((d) => ({ ...d, [field]: e.target.value }))
+        }
+      />
+    ));
+  }
+  function fieldGroup(title: string, names: string[], className = "") {
+    return <fieldset className={"form-group entry-fields " + className}>
+      <legend>{title}</legend>
+      {names.map(field => <label className={"field entry-field-" + field} key={field}>
+        {labels[field]}{renderField(field)}
+      </label>)}
+    </fieldset>;
+  }
   return (
     <section>
       <div className="section-heading">
@@ -327,7 +413,7 @@ export function Entry({
           </h1>
           <p>
             {kind === "transactions"
-              ? "Record purchases and disposals. Each new transaction also fills a missing price for its instrument and date."
+              ? "Record purchases and disposals. New transactions fill missing instrument prices for the transaction date."
               : kind === "prices"
                 ? "Record or edit dated prices. New transactions fill missing prices using their quotes; existing prices are preserved."
                 : "Record bank and broker balances independently of investment transactions."}
@@ -373,7 +459,7 @@ export function Entry({
       <div ref={editor.panelRef} id={kind + "-editor"} hidden={!editor.isOpen} className="entry-panel">
         <div className="toolbar">
           <h2>{editing ? "Edit " + singular : "New " + singular}</h2>
-          <span>Tab / Shift+Tab to navigate · Enter to save</span>
+          <span>Tab / Shift+Tab to navigate · Alt+Down for calendar · Enter to save</span>
         </div>
         <form
           onSubmit={(e) => {
@@ -381,13 +467,23 @@ export function Entry({
             void save((e.nativeEvent as SubmitEvent).submitter?.getAttribute("value") === "another");
           }}
           onKeyDown={(e) => {
-            if (e.key === "Enter" && !(e.target instanceof HTMLButtonElement)) {
+            if (e.key === "Enter" && (e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement)) {
               e.preventDefault();
               void save();
             }
             if (e.key === "Escape") cancel();
           }}
         >
+          {desktop ? <div className="entry-groups">
+            {kind === "transactions" ? <>
+              {fieldGroup("Trade details", fields.slice(0, 4), "entry-identity")}
+              {fieldGroup("Amounts", fields.slice(4, 8), "entry-amounts")}
+            </> : fieldGroup("Observation", fields, "entry-observation")}
+            {kind === "transactions" && <details className="entry-optional" open={optionalOpen} onToggle={event => setOptionalOpen(event.currentTarget.open)}>
+              <summary>Reference and note (optional)</summary>
+              {fieldGroup("Record details", fields.slice(8))}
+            </details>}
+          </div> : (
           <div className="table-scroll">
             <table className="entry-table">
               <thead>
@@ -401,88 +497,22 @@ export function Entry({
                 <tr>
                   {fields.map((field) => (
                     <td key={field}>
-                      {field === "accountId" || field === "instrumentId" ? (
-                        <Picker
-                          key={reset + "-" + field + (field === "accountId" ? "-" + accountReset : "")}
-                          label={labels[field]}
-                          valueId={draft[field]}
-                          options={
-                            field === "accountId"
-                              ? accounts.map((a) => ({
-                                  ...a,
-                                  detail: a.institution,
-                                }))
-                              : instruments.map((i) => ({
-                                  ...i,
-                                  detail: i.assetType + " · " + i.quotation,
-                                }))
-                          }
-                          invalid={errors.some((e) => e.field === field)}
-                          onChange={(id) => {
-                            const brokerId = kind === "transactions" && field === "instrumentId" && !editing
-                              ? instruments.find((i) => i.id === id)?.defaultBrokerId
-                              : null;
-                            setDraft((d) => ({ ...d, [field]: id, ...(brokerId ? { accountId: brokerId } : {}) }));
-                            if (brokerId) setAccountReset((n) => n + 1);
-                          }}
-                        />
-                      ) : field === "action" ? (
-                        <select
-                          name="action"
-                          aria-label="Action"
-                          value={draft.action}
-                          onChange={(e) =>
-                            setDraft((d) => ({ ...d, action: e.target.value }))
-                          }
-                        >
-                          <option value="buy">Buy</option>
-                          <option value="sell">Sell</option>
-                          <option value="redemption">Redemption</option>
-                        </select>
-                      ) : (
-                        <input
-                          name={field}
-                          aria-label={labels[field]}
-                          aria-invalid={errors.some((e) => e.field === field)}
-                          value={draft[field]}
-                          placeholder={
-                            field === "date"
-                              ? "DD/MM/YYYY"
-                              : field === "actualTotal"
-                                ? "Optional"
-                                : undefined
-                          }
-                          inputMode={
-                            [
-                              "quantity",
-                              "quote",
-                              "fee",
-                              "actualTotal",
-                              "balance",
-                            ].includes(field)
-                              ? "decimal"
-                              : undefined
-                          }
-                          autoComplete="off"
-                          onChange={(e) =>
-                            setDraft((d) => ({ ...d, [field]: e.target.value }))
-                          }
-                        />
-                      )}
+                      {renderField(field)}
                     </td>
                   ))}
                 </tr>
               </tbody>
             </table>
           </div>
+          )}
           {draft.instrumentId && kind !== "cash" && (
-            <p className="field-help">
+            <p className="field-help" id={kind + "-amount-help"}>
               {instruments.find((i) => i.id === draft.instrumentId)
                 ?.quotation === "percentage"
                 ? "Quantity is nominal amount. Quote is a percentage of nominal."
                 : "Quote is EUR per unit."}
-              {kind === "transactions" && draft.actualTotal.trim()
-                ? " Actual settlement overrides the calculated total and already includes the fee."
+              {kind === "transactions"
+                ? " Total paid or received is optional. Enter the actual settlement including the fee to override the calculated total."
                 : ""}
             </p>
           )}
@@ -534,7 +564,7 @@ export function Entry({
       {kind === "transactions" && tableView.active && <p className="field-help">Reset filters and restore default order to change transaction sequence.</p>}
       {records.length ? (
         <div className="table-scroll">
-          <table aria-label={"Saved " + kind}>
+          <table className={"saved-table saved-" + kind} aria-label={"Saved " + kind}>
             <thead>
               <tr>
                 <SortHeader field={definition.fields.find(field => field.id === "date")!} view={tableView}>Date</SortHeader>
@@ -556,7 +586,7 @@ export function Entry({
                   </>
                 )}
                 {kind === "transactions" && <th>Cash adjustment</th>}
-                <th>Actions</th>
+                <th className="row-action-cell">Actions</th>
               </tr>
             </thead>
             <tbody>
@@ -575,7 +605,7 @@ export function Entry({
                   )}
                   {"action" in row && (
                     <>
-                      <td>{row.withinDayOrder}</td>
+                      <td className="desktop-numeric">{row.withinDayOrder}</td>
                       <td>{row.action}</td>
                       <td className="numeric">{formatNumber(row.quantity)}</td>
                     </>
@@ -593,7 +623,7 @@ export function Entry({
                     </>
                   )}
                   {"action" in row && <td>{row.cashAdjustment ? "Enabled" : "None"}</td>}
-                  <td>
+                  <td className="row-action-cell">
                     <div className="row-actions">
                       <button onClick={(e) => edit(row, e.currentTarget)}>Edit</button>
                       <button onClick={() => void remove(row)}>Delete</button>

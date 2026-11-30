@@ -1,7 +1,8 @@
+import { useDesktop } from "./useDesktop.ts";
 import { useState } from "react";
 import {
   ResponsiveContainer, LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip,
-  Legend, BarChart, Bar, Cell, ReferenceLine,
+  Legend, BarChart, Bar, Cell, ReferenceLine, Text,
 } from "recharts";
 import type { HoldingsReport, WealthPoint } from "../shared/contracts.ts";
 import { displayDate } from "../shared/input.ts";
@@ -48,14 +49,19 @@ function SignedBars({ rows, profitLoss = false }: {
   rows: { id: string; label: string; amount: string | null; partial: boolean }[];
   profitLoss?: boolean;
 }) {
+  const desktop = useDesktop();
+  const labelWidth = desktop ? 220 : 150;
+  const rowHeight = desktop ? Math.max(44, ...rows.map(row => Math.ceil(row.label.length / 24) * 16 + 16)) : 38;
   const data = rows.map(row => ({ ...row, plot: row.amount === null ? null : Number(row.amount) }));
   return <div className="table-scroll" aria-hidden="true">
-    <div className="grouped-chart" style={{ height: Math.max(150, rows.length * 38 + 45) }}>
+    <div className="grouped-chart" style={{ height: Math.max(150, rows.length * rowHeight + 45) }}>
       <ResponsiveContainer width="100%" height="100%" minWidth={0}>
         <BarChart data={data} layout="vertical" margin={{ top: 8, right: 24, bottom: 8, left: 0 }} accessibilityLayer={false}>
           <CartesianGrid horizontal={false} stroke="var(--border)" />
           <XAxis type="number" tickFormatter={formatNumber} />
-          <YAxis type="category" dataKey="label" width={150} tick={{ fontSize: 12 }} />
+          <YAxis type="category" dataKey="label" width={labelWidth} tick={desktop ? ({ x, y, payload }) =>
+            <Text x={Number(x) - 8} y={Number(y)} width={labelWidth - 16} textAnchor="end" verticalAnchor="middle" style={{ fontSize: 12, fill: "var(--muted)" }}>{payload.value}</Text>
+            : { fontSize: 12 }} interval={desktop ? 0 : undefined} />
           <Tooltip content={({ active, payload }) => {
             const row = payload?.[0]?.payload as (typeof data)[number] | undefined;
             return active && row ? <div className="chart-tooltip"><strong>{row.label}</strong><p>{money(row.amount)}{row.partial ? " · known subtotal, incomplete" : ""}</p></div> : null;

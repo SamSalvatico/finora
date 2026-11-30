@@ -1,7 +1,8 @@
+import { DateInput } from "./DateInput.tsx";
 import { useEffect, useRef, useState } from "react";
 import type { Instrument } from "../shared/contracts.ts";
 import { request, write, RequestError } from "./api.ts";
-import { displayDate } from "../shared/input.ts";
+import { displayDate, parseDate } from "../shared/input.ts";
 
 type Lookup = { instrumentId:string; status:string; quote?:string; message?:string };
 type Row = { instrumentId:string; name:string; ticker:string; exchange:string; date:string; quote:string; existing:string|null; action:string; quotation:string };
@@ -23,9 +24,9 @@ export function Eodhd({instruments,onSaved,onConfigure}:{instruments:Instrument[
   setOperation("fetch");
   setBusy(true); setMessage(""); setReview(null); setSelected([]); setResults([]);
   try {
-   const rows = await write<Lookup[]>("/api/eodhd/fetch",{date,ids}); setResults(rows);
+   const rows = await write<Lookup[]>("/api/eodhd/fetch",{date:parseDate(date,true),ids}); setResults(rows);
    const successes = rows.filter(r=>r.status === "success" || r.status === "reused").map(r=>r.instrumentId);
-   if (successes.length) { const preview = await write<Review>("/api/eodhd/review",{date,ids:successes}); setReview(preview); setSelected(preview.rows.filter(r=>r.action === "create").map(r=>r.instrumentId)); }
+   if (successes.length) { const preview = await write<Review>("/api/eodhd/review",{date:parseDate(date,true),ids:successes}); setReview(preview); setSelected(preview.rows.filter(r=>r.action === "create").map(r=>r.instrumentId)); }
   } catch(e) { setMessageState("error"); setMessage((e as Error).message); } finally { setBusy(false); }
  }
  async function save() {
@@ -34,23 +35,23 @@ export function Eodhd({instruments,onSaved,onConfigure}:{instruments:Instrument[
   try {
    const selectionKey = JSON.stringify([date,selected]);
    if (saveAttempt.current?.key === selectionKey) {
-    const result = await write<{saved:number}>("/api/eodhd/commit",{date,ids:selected,token:saveAttempt.current.token,saveId:saveAttempt.current.id});
+    const result = await write<{saved:number}>("/api/eodhd/commit",{date:parseDate(date,true),ids:selected,token:saveAttempt.current.token,saveId:saveAttempt.current.id});
     saveAttempt.current = null; setMessageState("success"); setMessage(`Saved ${result.saved} price observations.`); setSelected([]); onSaved(); return;
    }
-   const fresh = await write<Review>("/api/eodhd/review",{date,ids:selected});
+   const fresh = await write<Review>("/api/eodhd/review",{date:parseDate(date,true),ids:selected});
    const shown = selected.map(id => review!.rows.find(row=>row.instrumentId === id));
    if (JSON.stringify(fresh.rows) !== JSON.stringify(shown)) { setReview(fresh); setSelected([]); setMessageState("warning"); setMessage("Prices or instrument details changed. Review the updated values before saving."); return; }
    saveAttempt.current = {key:selectionKey,id:crypto.randomUUID(),token:fresh.token};
-   const result = await write<{saved:number}>("/api/eodhd/commit",{date,ids:selected,token:fresh.token,saveId:saveAttempt.current.id});
+   const result = await write<{saved:number}>("/api/eodhd/commit",{date:parseDate(date,true),ids:selected,token:fresh.token,saveId:saveAttempt.current.id});
    saveAttempt.current = null;
    setMessageState("success"); setMessage(`Saved ${result.saved} price observations.`); setSelected([]); onSaved();
   } catch(e) { if (!(e instanceof RequestError) || e.code !== "network") saveAttempt.current = null; setMessageState("error"); setMessage((e as Error).message); } finally { setBusy(false); }
  }
- return <section><h1>Fetch prices</h1><p>Retrieve daily closing prices for the selected date and review them before saving.</p>
+ return <section><h1>Automatic pricing</h1><p>Retrieve daily closing prices for the selected date and review them before saving.</p>
  {checking && <p role="status" className="loading">Checking the pricing connection…</p>}
  {connectionError && <div className="error-list" role="alert"><p>{connectionError}</p><button type="button" disabled={checking} onClick={()=>void checkConnection()}>Retry connection check</button></div>}
  {configured === false && <div className="unavailable"><strong>EODHD API key is not configured.</strong><p>Set EODHD_API_KEY in the local server environment, restart the server, then check the connection.</p><button type="button" disabled={checking} onClick={()=>void checkConnection()}>Check connection</button></div>}
- <label className="field field-date">Price date <input aria-describedby="price-date-help" disabled={busy} type="date" value={date} max={new Date().toLocaleDateString("en-CA")} onChange={e=>{setDate(e.target.value);setResults([]);setReview(null);setSelected([]);setMessage("");}} /></label>
+ <label className="field field-date">Price date <DateInput label="Price date" iso aria-describedby="price-date-help" disabled={busy} value={date} max={new Date().toLocaleDateString("en-CA")} onChange={value=>{setDate(value);setResults([]);setReview(null);setSelected([]);setMessage("");}} /></label>
  <p className="field-help" id="price-date-help">Use a completed trading day for the instrument’s exchange.</p>
  {eligible.length ? <>
  <div className="form-actions flush-actions"><button disabled={busy} type="button" onClick={()=>setIds(eligible.map(i=>i.id))}>Select all</button><button disabled={busy || !ids.length} type="button" onClick={()=>setIds([])}>Deselect all</button><span className="field-help">{ids.filter(id=>eligible.some(i=>i.id===id)).length} of {eligible.length} selected</span></div>
@@ -58,6 +59,6 @@ export function Eodhd({instruments,onSaved,onConfigure}:{instruments:Instrument[
  <div className="form-actions flush-actions"><button className="primary" disabled={busy || checking || !configured || !ids.some(id=>eligible.some(i=>i.id===id)) || !date} onClick={()=>void fetchSelected()}>Fetch prices</button><button type="button" disabled={busy} onClick={onConfigure}>Configure instruments</button></div>
  </> : <div className="empty"><strong>No instruments are ready for automatic pricing.</strong><p>Add an EODHD ticker and exchange under the instrument’s EODHD provider settings. Confirm its quotation convention before fetching.</p><button type="button" onClick={onConfigure}>Configure instruments</button></div>}
  {busy && <p role="status" className="loading">{operation === "save" ? "Checking and saving selected prices…" : "Fetching and checking closing prices…"}</p>}
- {results.length > 0 && <><h2>Preview</h2><p className="field-help">Review the source date and price for each instrument before saving. Existing prices require an explicit replacement choice.</p><div className="table-scroll"><table><thead><tr><th>Instrument</th><th>Result</th><th>Source date</th><th>Existing price</th><th>Fetched price</th><th>Save</th></tr></thead><tbody>{results.map(r=>{const row=review?.rows.find(x=>x.instrumentId===r.instrumentId);const instrument=instruments.find(i=>i.id===r.instrumentId);return <tr key={r.instrumentId}><td>{instrument?.name}<small>{instrument?.eodhdTicker}.{instrument?.eodhdExchange}</small></td><td><span className={r.status === "success" || r.status === "reused" ? "complete" : "incomplete"}>{r.message ?? (row ? `${r.status}: ${row.action}` : r.status)}</span></td><td>{row ? displayDate(row.date) : "Unavailable"}</td><td className="numeric">{row?.existing ?? "—"}</td><td className="numeric">{row?.quote ?? "—"}</td><td>{row && row.action !== "skip" && <label className="checkbox"><input disabled={busy} type="checkbox" checked={selected.includes(row.instrumentId)} onChange={()=>toggle(row.instrumentId,selected,setSelected)} /> {row.action === "replace" ? "Replace existing price" : "Save price"}</label>}</td></tr>;})}</tbody></table></div><div className="form-actions flush-actions"><button className="primary" disabled={busy || !selected.length} onClick={()=>void save()}>Save selected prices</button></div></>}
+ {results.length > 0 && <><h2>Preview</h2><p className="field-help">Review the source date and price for each instrument before saving. Existing prices require an explicit replacement choice.</p><div className="table-scroll"><table><thead><tr><th>Instrument</th><th>Result</th><th>Source date</th><th className="numeric">Existing price</th><th className="numeric">Fetched price</th><th>Save</th></tr></thead><tbody>{results.map(r=>{const row=review?.rows.find(x=>x.instrumentId===r.instrumentId);const instrument=instruments.find(i=>i.id===r.instrumentId);return <tr key={r.instrumentId}><td>{instrument?.name}<small>{instrument?.eodhdTicker}.{instrument?.eodhdExchange}</small></td><td><span className={r.status === "success" || r.status === "reused" ? "complete" : "incomplete"}>{r.message ?? (row ? `${r.status}: ${row.action}` : r.status)}</span></td><td>{row ? displayDate(row.date) : "Unavailable"}</td><td className="numeric">{row?.existing ?? "—"}</td><td className="numeric">{row?.quote ?? "—"}</td><td>{row && row.action !== "skip" && <label className="checkbox"><input disabled={busy} type="checkbox" checked={selected.includes(row.instrumentId)} onChange={()=>toggle(row.instrumentId,selected,setSelected)} /> {row.action === "replace" ? "Replace existing price" : "Save price"}</label>}</td></tr>;})}</tbody></table></div><div className="form-actions flush-actions"><button className="primary" disabled={busy || !selected.length} onClick={()=>void save()}>Save selected prices</button></div></>}
  {message && <p role={messageState === "error" ? "alert" : "status"} className={messageState === "error" ? "error-list" : messageState === "warning" ? "notice" : "success"}>{message}{messageState === "error" && " Your selection is kept. Check the message above, correct any settings, then retry."}</p>}</section>;
 }

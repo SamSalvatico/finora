@@ -9,7 +9,7 @@ test("automatic pricing starts unselected and asks before replacing an existing 
  await page.route("**/api/eodhd/commit", route=>{ commits++; return route.fulfill({json:{saved:1}}); });
  await page.goto("/"); await page.getByRole("button",{name:"Automatic pricing"}).click();
  const picker=page.getByRole("checkbox",{name:/EOD sample/}); await expect(picker).not.toBeChecked();
- await page.getByLabel("Price date").fill("2026-11-20"); await page.getByRole("button",{name:"Select all",exact:true}).click(); await expect(picker).toBeChecked();
+ await page.getByLabel("Price date", { exact: true }).fill("2026-11-20"); await page.getByRole("button",{name:"Select all",exact:true}).click(); await expect(picker).toBeChecked();
  await page.getByRole("button",{name:"Fetch prices",exact:true}).click();
  await expect(page.getByText("10",{exact:true})).toBeVisible();
  const replace=page.getByRole("checkbox",{name:"Replace existing price"}); await expect(replace).not.toBeChecked();
@@ -22,7 +22,7 @@ test("automatic pricing defaults to the previous local calendar day", async ({pa
  await page.clock.setFixedTime(new Date(2027, 0, 1, 12));
  await page.goto("/");
  await page.getByRole("button",{name:"Automatic pricing"}).click();
- await expect(page.getByLabel("Price date")).toHaveValue("2026-12-31");
- await page.getByLabel("Price date").fill("2027-01-01");
- await expect(page.getByLabel("Price date")).toHaveValue("2027-01-01");
+ await expect(page.getByLabel("Price date", { exact: true })).toHaveValue("2026-12-31");
+ await page.getByLabel("Price date", { exact: true }).fill("2027-01-01");
+ await expect(page.getByLabel("Price date", { exact: true })).toHaveValue("2027-01-01");
 });

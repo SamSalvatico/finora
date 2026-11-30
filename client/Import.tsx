@@ -1,3 +1,4 @@
+import { useDesktop } from "./useDesktop.ts";
 import { useEffect, useRef, useState } from "react";
 import { csvTemplate, importFormats } from "../shared/imports.ts";
 import type { ImportKind, ImportChoices, ImportPreview, ImportCommitRequest, ImportResult } from "../shared/imports.ts";
@@ -8,6 +9,7 @@ export function Import({ onSaved, onPendingChange }: { onSaved: () => void; onPe
  const generation = useRef(0), saving = useRef(false), frozen = useRef<ImportCommitRequest | null>(null), identity = useRef(crypto.randomUUID()), fileInput = useRef<HTMLInputElement>(null);
  const alertRef = useRef<HTMLDivElement>(null);
  useEffect(() => { if (error || preview?.errors.length) alertRef.current?.focus(); }, [error, preview]);
+ const desktop = useDesktop();
  const format = importFormats[kind];
  function reset() { generation.current++; setBusy(false); setLoaded(false); setCsv(""); setFileName(""); setPreview(null); setChoices({}); setError(""); setStatus(""); frozen.current = null; identity.current = crypto.randomUUID(); if (fileInput.current) fileInput.current.value = ""; }
  async function upload(file?: File) {
@@ -44,16 +46,21 @@ export function Import({ onSaved, onPendingChange }: { onSaved: () => void; onPe
   } finally { saving.current = false; setBusy(false); onPendingChange?.(false); }
  }
  function download() { const url = URL.createObjectURL(new Blob([csvTemplate(kind)], { type: "text/csv;charset=utf-8" })); const a = document.createElement("a"); a.href = url; a.download = `${kind}-template.csv`; a.click(); URL.revokeObjectURL(url); }
+ const columnGuide = <>
+  {!desktop && <h2>{format.label} column guide</h2>}
+  <p>Use exact headers. Dates use YYYY-MM-DD; numbers use dot decimals without thousands separators. Blank currency means EUR.</p>
+  {format.help.map(text => <p className="field-help" key={text}>{text}</p>)}
+  <div className="table-scroll"><table aria-label="CSV column guide"><thead><tr><th>Column</th><th>Meaning</th><th>Required</th><th>Format</th><th>When blank</th><th>Example</th></tr></thead><tbody>{format.columns.map(column => <tr key={column.header}><td><code>{column.header}</code></td><td>{column.description}</td><td>{column.required ? "Required" : "Optional"}</td><td>{column.format}</td><td>{column.blank}</td><td>{column.example}</td></tr>)}</tbody></table></div>
+ </>;
  return <section>
   <h1>Import CSV</h1>
   <p>Import accounts and instruments first, then transactions, investment income, cash snapshots and prices. Each file can contain up to 300 data rows. Existing data is never overwritten.</p>
   <label className="field field-short">CSV type <select aria-label="CSV type" value={kind} onChange={e => { reset(); setKind(e.target.value as ImportKind); setBusy(false); }}>{(Object.keys(importFormats) as ImportKind[]).map(k => <option key={k} value={k}>{importFormats[k].label}</option>)}</select></label>
-  <h2>{format.label} column guide</h2>
-  <p>Use exact headers. Dates use YYYY-MM-DD; numbers use dot decimals without thousands separators. Blank currency means EUR.</p>
-  {format.help.map(text => <p className="field-help" key={text}>{text}</p>)}
-  <div className="table-scroll"><table aria-label="CSV column guide"><thead><tr><th>Column</th><th>Meaning</th><th>Required</th><th>Format</th><th>When blank</th><th>Example</th></tr></thead><tbody>{format.columns.map(column => <tr key={column.header}><td><code>{column.header}</code></td><td>{column.description}</td><td>{column.required ? "Required" : "Optional"}</td><td>{column.format}</td><td>{column.blank}</td><td>{column.example}</td></tr>)}</tbody></table></div>
+  {!desktop && columnGuide}
+
   <div className="form-actions import-source"><button type="button" onClick={download}>Download template</button><label className="field">CSV file <input aria-describedby="csv-file-help" ref={fileInput} type="file" accept=".csv,text/csv" onChange={e => void upload(e.target.files?.[0])} /></label><button className={preview?.canSave ? undefined : "primary"} type="button" disabled={!loaded || busy || !!frozen.current} onClick={() => void review(choices, true)}>Preview</button></div>
   <p className="field-help" id="csv-file-help">Choose a CSV file, preview its rows, then save the reviewed import.</p>
+  {desktop && <details className="column-guide"><summary>{format.label} CSV column guide and formats</summary>{columnGuide}</details>}
   <p role="status" className={busy ? "loading" : "success"}>{busy ? (saving.current ? "Saving the reviewed import…" : "Preparing the import preview…") : status}</p>
   {fileName && <p className="field-help">Selected: {fileName}</p>}
   {error && <div ref={alertRef} role="alert" className="error-list" tabIndex={-1}>{error}</div>}

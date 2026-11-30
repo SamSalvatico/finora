@@ -918,3 +918,129 @@ input[aria-invalid="true"]:hover {
 
 .restore-preview table { min-width: 0; width: 100%; }
 .restore-preview th { white-space: normal; }
+
+/* Desktop refinement keeps the existing 850px mobile rules intact. */
+@media (min-width: 851px) {
+  .entry-groups { display: grid; gap: var(--space-5); padding: var(--space-4); }
+  .entry-fields { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--space-3); }
+  .entry-identity { grid-template-columns: minmax(11.25rem, 0.9fr) minmax(0, 1fr) minmax(0, 1.5fr) minmax(7rem, 0.7fr); }
+  .entry-field-quantity { font-size: var(--text-label); }
+  .entry-optional .entry-fields { grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); padding-top: var(--space-3); }
+  .entry-optional legend { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .entry-optional > summary { padding: 0; font-size: var(--text-small); }
+  .entry-fields input, .entry-fields select { min-width: 0; }
+  th.numeric .table-sort, th.numeric-header .table-sort { justify-content: flex-end; }
+  th.numeric, th.numeric-header { width: 9rem; }
+  th.numeric-header, .desktop-numeric { text-align: right; font-variant-numeric: tabular-nums; }
+  .saved-table { table-layout: auto; }
+  .saved-table th:first-child { width: 8rem; }
+  .saved-table th:last-child { width: 8rem; }
+  .saved-transactions { min-width: 85rem; }
+  .saved-transactions th:nth-child(2) { width: 10rem; }
+  .saved-transactions th:nth-child(3) { width: 16rem; }
+  .saved-transactions th:nth-child(4) { width: 4.5rem; }
+  .saved-transactions th:nth-child(5) { width: 7rem; }
+  .saved-transactions th:nth-child(6) { width: 11rem; }
+  .saved-transactions th:nth-child(7), .saved-transactions th:nth-child(8) { width: 7rem; }
+  .saved-transactions th:nth-child(9) { width: 11rem; }
+  .saved-transactions th:nth-child(10) { width: 12rem; }
+  .saved-transactions th:last-child { width: 9rem; }
+  .saved-table td { overflow-wrap: anywhere; }
+  .saved-table .record-name { min-width: 12rem; }
+  .row-action-cell { position: sticky; right: 0; background: var(--surface); border-left: 1px solid var(--border); z-index: 1; }
+  th.row-action-cell { background: var(--surface-subtle); z-index: 2; }
+  tr:hover .row-action-cell { background: var(--hover); }
+  .saved-transactions .row-actions { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-2); }
+  table[aria-label="Instruments"] { table-layout: fixed; min-width: 70rem; }
+  table[aria-label="Instruments"] th:first-child { width: 20rem; }
+  table[aria-label="Instruments"] th:nth-child(2), table[aria-label="Instruments"] th:nth-child(3) { width: 6rem; }
+  table[aria-label="Instruments"] th:nth-child(4) { width: 5.5rem; }
+  table[aria-label="Instruments"] th:nth-child(5) { width: 8rem; }
+  table[aria-label="Instruments"] th:nth-child(6) { width: 9rem; }
+  table[aria-label="Instruments"] th:nth-child(7) { width: 10rem; }
+  table[aria-label="Instruments"] th:nth-child(8) { width: 9rem; }
+  table[aria-label="Instruments"] th:last-child { width: 8rem; }
+  table[aria-label="Instruments"] td { overflow-wrap: anywhere; }
+  table[aria-label="Accounts"] { min-width: 60rem; }
+  table[aria-label="Accounts"] th:last-child { width: 14rem; }
+}
+
+@media (min-width: 851px) {
+  main { padding: var(--space-5) var(--space-6) var(--space-7); }
+  nav { padding-block: var(--space-5); }
+  .section-heading { margin-bottom: var(--space-4); }
+  .section-heading p { margin-bottom: 0; }
+  .record-heading { margin: var(--space-5) 0 var(--space-3); }
+  .entry-panel { margin: var(--space-3) 0 var(--space-4); }
+  .toolbar { padding: var(--space-3) var(--space-4); }
+  .table-controls { margin: var(--space-3) 0; }
+  .table-filter-disclosure { margin-top: var(--space-2); }
+  .table-filter-disclosure > summary { padding-block: var(--space-2); }
+  .table-filter-grid { margin-top: var(--space-3); gap: var(--space-4); }
+  th, td { padding: var(--space-3); }
+  .form-actions { gap: var(--space-2); }
+  .field, .stack-form label, .report-filters label { gap: var(--space-1); }
+  .record-editor { margin-bottom: var(--space-4); }
+  .report-filters { gap: var(--space-3); padding: var(--space-3) 0; margin-bottom: var(--space-3); }
+  .report-shortcuts { margin: 0 0 var(--space-2); }
+  .report-summary { margin-top: var(--space-5); }
+  .report-summary .section-heading { margin-bottom: var(--space-2); align-items: baseline; }
+  .report-summary h2 { margin: 0; }
+  .report-summary p { margin: var(--space-1) 0; max-width: none; }
+  .totals { gap: var(--space-6); padding: var(--space-3) 0 var(--space-4); margin-bottom: var(--space-4); }
+  .report-section > summary { padding-block: var(--space-3); }
+  .chart { margin: var(--space-3) 0; padding: var(--space-2) 0; }
+  .report-section-content > p { margin-bottom: var(--space-3); }
+  .comparison { margin-block: var(--space-3) var(--space-5); }
+  .comparison dd { margin: var(--space-1) 0; }
+  .column-guide { border-block: 1px solid var(--border); margin-block: var(--space-3) var(--space-4); }
+  .column-guide > summary { font-size: var(--text-small); font-weight: var(--weight-label); }
+  .column-guide p { margin-block: var(--space-2); }
+  .import-source { padding-block: var(--space-3); }
+  .import-source .field { flex-grow: 0; }
+}
+
+.date-control { display: grid; gap: var(--space-1); min-width: 0; font-weight: 400; }
+.date-input-row { display: flex; align-items: stretch; position: relative; min-width: 0; }
+.date-input-row > input:first-child { flex: 1; min-width: 0; width: 100%; border-top-right-radius: 0; border-bottom-right-radius: 0; }
+.calendar-button { display: grid; place-items: center; flex: 0 0 2.25rem; padding: var(--space-2); border-left: 0; border-top-left-radius: 0; border-bottom-left-radius: 0; }
+.date-format { font-size: var(--text-caption); color: var(--muted); line-height: 1.3; }
+.date-native { position: absolute; right: 0; bottom: 0; width: 2.25rem; height: 100%; opacity: 0; pointer-events: none; }
+.date-fallback { position: relative; }
+.entry-table .date-control, .paste-panel .date-control { min-width: 11.25rem; }
+@media (min-width: 851px) {
+  .table-filter-range:has(.date-control) { display: grid; grid-template-columns: 1fr; }
+}
+
+@media (min-width: 851px) {
+  table[aria-label="Dated holdings"] { min-width: 80rem; table-layout: auto; }
+  table[aria-label="Dated holdings"] th:first-child { width: 20rem; }
+  table[aria-label="Dated holdings"] th:last-child { width: 9rem; }
+  table[aria-label="Cash valuations"], table[aria-label="Wealth observations"],
+  table[aria-label="Allocation values"], table[aria-label="Instrument unrealized profit/loss"] { table-layout: auto; }
+  table[aria-label="Cash valuations"] th:nth-child(2) { width: 12rem; }
+  table[aria-label="Cash valuations"] th:last-child { width: 12rem; }
+  table[aria-label="Wealth observations"] { min-width: 62rem; }
+  table[aria-label="Wealth observations"] th:first-child { width: 8rem; }
+  table[aria-label="Wealth observations"] th:nth-child(4) { width: 18rem; }
+  table[aria-label="Wealth observations"] th:last-child { width: 20rem; }
+  table[aria-label="Wealth observations"] td.desktop-numeric { white-space: normal; }
+  table[aria-label="Allocation values"] th.numeric,
+  table[aria-label="Instrument unrealized profit/loss"] th.numeric { width: 15rem; }
+  table[aria-label="Dated holdings"] td:first-child { overflow-wrap: anywhere; }
+}
+@media (min-width: 851px) {
+  .entry-fields { align-items: start; }
+}
+
+@media (min-width: 851px) {
+  .entry-observation { grid-template-columns: 11.25rem minmax(12rem, 1fr) 12rem; max-width: 52rem; }
+}
+@media (min-width: 851px) {
+  .saved-table td:first-child { white-space: nowrap; }
+  .report-filters { align-items: start; }
+  .report-filters > button { margin-top: calc(var(--text-label) * var(--leading-body) + var(--space-1)); }
+  .report-filters > .checkbox { margin-top: calc(var(--text-label) * var(--leading-body) + var(--space-1) + var(--space-2)); padding: 0; }
+  .totals { border-bottom: 0; margin-bottom: var(--space-3); }
+  main p { text-wrap: pretty; }
+}

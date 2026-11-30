@@ -5,6 +5,7 @@ test("instrument CSV previews and saves a default broker from its optional colum
  const { a } = await seed(request, "csv-default-broker");
  await page.goto("/"); await page.getByRole("button", { name: "Import", exact: true }).click();
  await page.getByLabel("CSV type").selectOption("instruments");
+ await page.locator(".column-guide > summary").click();
  const guide = page.getByRole("table", { name: "CSV column guide" }).getByRole("row").filter({ hasText: "default_broker" });
  await expect(guide).toContainText("Optional"); await expect(guide).toContainText("broker account name or ID");
  await page.getByLabel("CSV file").setInputFiles({ name: "instruments.csv", mimeType: "text/csv", buffer: Buffer.from(`name,asset_type,quotation,default_broker\nCSV assigned ETF,etf,per-unit,${a.id}`) });
@@ -21,6 +22,7 @@ test("instrument CSV previews and saves a default broker from its optional colum
 test("column guide describes each import and supplies a template", async ({ page }) => {
  await page.goto("/"); await page.getByRole("button", { name: "Import", exact: true }).click();
  await page.getByLabel("CSV type", { exact: true }).selectOption("instruments");
+ await page.locator(".column-guide > summary").click();
  const guide = page.getByRole("table", { name: "CSV column guide" });
  await expect(guide.getByRole("row").filter({ hasText: "quotation" })).toContainText("per-unit");
  await expect(guide.getByRole("row").filter({ hasText: "quotation" })).toContainText("percentage");
@@ -116,6 +118,7 @@ test("each CSV type shows its complete column guide and correct template", async
  const expected: Record<string, string[]> = { accounts: ["name","institution","kind","id","tracking_start","tracking_end"], instruments: ["name","asset_type","quotation","id","isin","exposure","default_broker","market","eodhd_ticker","eodhd_exchange"], cash: ["date","account","balance","currency"], transactions: ["date","account","instrument","action","quantity","quote","fee","actual_total","note","transaction_ref","currency"], prices: ["date","instrument","quote","currency"] };
  for (const [kind, headers] of Object.entries(expected)) {
   await page.getByLabel("CSV type").selectOption(kind);
+  if (!(await page.getByRole("table", { name: "CSV column guide" }).isVisible())) await page.locator(".column-guide > summary").click();
   const rows = page.getByRole("table", { name: "CSV column guide" }).locator("tbody tr"); await expect(rows).toHaveCount(headers.length);
   for (let index = 0; index < headers.length; index++) { await expect(rows.nth(index).locator("td").first()).toHaveText(headers[index]); await expect(rows.nth(index).locator("td")).toHaveCount(6); }
   const pending = page.waitForEvent("download"); await page.getByRole("button", { name: "Download template" }).click(); const download = await pending;

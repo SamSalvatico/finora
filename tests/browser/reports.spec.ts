@@ -9,8 +9,8 @@ test("report sections share applied filters and retain disclosure state", async 
   expect((await request.post("/api/cash", { data: { accountId: a.id, date: "2026-01-01", balance: "-5" } })).ok()).toBeTruthy();
   await page.goto("/");
   await page.getByRole("button", { name: "Reports", exact: true }).click();
-  await expect(page.getByLabel("From date",{exact:true})).toHaveValue("27/11/2025");
-  await expect(page.getByLabel("To date",{exact:true})).toHaveValue("27/11/2026");
+  await expect(page.getByLabel("From date", { exact: true })).toHaveValue("27/11/2025");
+  await expect(page.getByLabel("To date", { exact: true })).toHaveValue("27/11/2026");
   await page.getByLabel("Report account").selectOption(a.id);
   await page.getByRole("button", { name: "Update reports" }).click();
   const history = page.locator('details[data-report="history"]');
@@ -30,7 +30,7 @@ test("report sections share applied filters and retain disclosure state", async 
   await page.getByLabel("Allocation grouping").selectOption("account");
   await expect(page.getByRole("table", { name: "Allocation values" })).toContainText("25.00 EUR");
   await page.getByRole("button", { name: "This year", exact: true }).click();
-  await expect(page.getByLabel("From date",{exact:true})).toHaveValue("01/01/2026");
+  await expect(page.getByLabel("From date", { exact: true })).toHaveValue("01/01/2026");
   await expect(allocation).toHaveAttribute("open", "");
   await expect(pnl).toHaveAttribute("open", "");
   await expect(holdings).not.toHaveAttribute("open");
@@ -40,10 +40,10 @@ test("report sections share applied filters and retain disclosure state", async 
   await expect(page.locator(".totals strong").first()).toHaveText("25.00 EUR");
   await expect(page.getByTestId("valuation-status")).toBeVisible();
   await page.getByRole("button", { name: "This month", exact: true }).click();
-  await expect(page.getByLabel("From date",{exact:true})).toHaveValue("01/11/2026");
+  await expect(page.getByLabel("From date", { exact: true })).toHaveValue("01/11/2026");
   await expect(history).not.toHaveAttribute("open");
   await page.getByRole("button", { name: "Last 12 months", exact: true }).click();
-  await expect(page.getByLabel("From date",{exact:true})).toHaveValue("27/11/2025");
+  await expect(page.getByLabel("From date", { exact: true })).toHaveValue("27/11/2025");
   for (const section of [history, allocation, pnl, holdings]) await section.locator(":scope > summary").click();
   await page.getByLabel("Allocation grouping").selectOption("exposure");
   const recordedQuote = page.getByRole("table", { name: "Dated holdings" }).getByRole("row").filter({ hasText: i.name }).getByRole("cell").nth(6);
@@ -63,8 +63,8 @@ test("missing cash leaves investment profit/loss available and warnings visible 
   await page.goto("/");
   await page.getByRole("button", { name: "Reports", exact: true }).click();
   await page.getByLabel("Report account").selectOption(a.id);
-  await page.getByLabel("From date",{exact:true}).fill("01/01/2024");
-  await page.getByLabel("To date",{exact:true}).fill("03/01/2024");
+  await page.getByLabel("From date", { exact: true }).fill("01/01/2024");
+  await page.getByLabel("To date", { exact: true }).fill("03/01/2024");
   await page.getByRole("button", { name: "Update reports" }).click();
   await page.locator('details[data-report="history"] > summary').click();
   await expect(page.getByRole("region", { name: "Start date · 01/01/2024" })).toBeVisible();
@@ -87,8 +87,8 @@ test("period comparison identifies missing observations at each date until resol
   await page.getByRole("button", { name: "Reports", exact: true }).click();
   await page.locator('details[data-report="holdings"] > summary').click();
   await page.getByLabel("Report account").selectOption(a.id);
-  await page.getByLabel("From date",{exact:true}).fill("01/01/2024");
-  await page.getByLabel("To date",{exact:true}).fill("03/01/2024");
+  await page.getByLabel("From date", { exact: true }).fill("01/01/2024");
+  await page.getByLabel("To date", { exact: true }).fill("03/01/2024");
   await page.getByRole("button", { name: "Update reports" }).click();
 
   const start = page.getByRole("region", { name: "Start date · 01/01/2024" });
@@ -116,7 +116,7 @@ test("period comparison identifies missing observations at each date until resol
   await expect(start).toContainText(`Missing price: ${i.name} in ${a.name}`);
   await expect(start).toContainText(`Missing cash snapshot: ${a.name}`);
 
-  await page.getByLabel("From date",{exact:true}).fill("03/01/2024");
+  await page.getByLabel("From date", { exact: true }).fill("03/01/2024");
   await expect(start).toBeVisible();
   await page.getByRole("button", { name: "Update reports" }).click();
   await expect(page.getByRole("heading", { name: "Holdings at 03/01/2024" })).toBeVisible();
@@ -137,8 +137,8 @@ test("period comparison distinguishes a missing end price from a zero starting v
   await page.locator('details[data-report="holdings"] > summary').click();
   await page.getByLabel("Report account").selectOption(a.id);
   await page.getByLabel("Include cash").uncheck();
-  await page.getByLabel("From date",{exact:true}).fill("01/01/2024");
-  await page.getByLabel("To date",{exact:true}).fill("03/01/2024");
+  await page.getByLabel("From date", { exact: true }).fill("01/01/2024");
+  await page.getByLabel("To date", { exact: true }).fill("03/01/2024");
   await page.getByRole("button", { name: "Update reports" }).click();
   await expect(page.getByRole("region", { name: /Start date ·/ })).toHaveCount(0);
   const end = page.getByRole("region", { name: "End date · 03/01/2024" });
@@ -175,8 +175,8 @@ test("financial tables round displayed values while editing and saving retain ex
   await page.locator('details[data-report="holdings"] > summary').click();
   await page.getByLabel("Report account").selectOption(a.id);
   await page.getByLabel("Include cash").uncheck();
-  await page.getByLabel("From date",{exact:true}).fill("01/01/2024");
-  await page.getByLabel("To date",{exact:true}).fill("02/01/2024");
+  await page.getByLabel("From date", { exact: true }).fill("01/01/2024");
+  await page.getByLabel("To date", { exact: true }).fill("02/01/2024");
   await page.getByRole("button", { name: "Update reports" }).click();
   const holding = page.getByRole("table", { name: "Dated holdings" }).getByRole("row").filter({ hasText: i.name });
   await expect(holding.getByRole("cell").nth(1)).toHaveText("3.12");
@@ -203,8 +203,8 @@ test("reports show exact P&L, missing observations, and updated historical value
   await page.goto("/");
   await page.getByRole("button", { name: "Reports", exact: true }).click();
   await page.locator('details[data-report="holdings"] > summary').click();
-  await page.getByLabel("From date",{exact:true}).fill("01/03/2024");
-  await page.getByLabel("To date",{exact:true}).fill("02/03/2024");
+  await page.getByLabel("From date", { exact: true }).fill("01/03/2024");
+  await page.getByLabel("To date", { exact: true }).fill("02/03/2024");
   await page.getByLabel("Report account").selectOption(a.id);
   await page.getByRole("button", { name: "Update reports" }).click();
   await expect(
@@ -249,8 +249,8 @@ test("cash details and totals change together only when report filters are appli
   await page.goto("/");
   await page.getByRole("button", { name: "Reports", exact: true }).click();
   await page.locator('details[data-report="holdings"] > summary').click();
-  await page.getByLabel("From date",{exact:true}).fill("01/01/2024");
-  await page.getByLabel("To date",{exact:true}).fill("02/01/2024");
+  await page.getByLabel("From date", { exact: true }).fill("01/01/2024");
+  await page.getByLabel("To date", { exact: true }).fill("02/01/2024");
   await page.getByLabel("Report account").selectOption(a.id);
   await page.getByRole("button", { name: "Update reports" }).click();
   await expect(page.locator(".totals strong").first()).toHaveText("100.00 EUR");
@@ -291,14 +291,14 @@ test("report dates use the range end and all history reveals cash changes", asyn
   await page.locator('details[data-report="holdings"] > summary').click();
   await expect(page.getByLabel("Holdings date")).toHaveCount(0);
   await page.getByLabel("Report account").selectOption(a.id);
-  await page.getByLabel("From date",{exact:true}).fill("01/11/2026");
-  await page.getByLabel("To date",{exact:true}).fill("27/11/2026");
+  await page.getByLabel("From date", { exact: true }).fill("01/11/2026");
+  await page.getByLabel("To date", { exact: true }).fill("27/11/2026");
   await page.getByRole("button", { name: "Update reports" }).click();
   await expect(page.getByRole("heading", { name: "Holdings at 27/11/2026" })).toBeVisible();
   await expect(page.locator(".totals strong").first()).toHaveText("15.00 EUR");
   await page.getByRole("button", { name: "All recorded history", exact: true }).click();
-  await expect(page.getByLabel("From date",{exact:true})).toHaveValue("28/05/2026");
-  await expect(page.getByLabel("To date",{exact:true})).toHaveValue("27/11/2026");
+  await expect(page.getByLabel("From date", { exact: true })).toHaveValue("28/05/2026");
+  await expect(page.getByLabel("To date", { exact: true })).toHaveValue("27/11/2026");
   await page.getByRole("heading", { name: "Reports", exact: true }).scrollIntoViewIfNeeded();
   await page.setViewportSize({ width: 390, height: 844 });
   await page.getByRole("heading", { name: "Reports", exact: true }).scrollIntoViewIfNeeded();
@@ -309,7 +309,7 @@ test("report dates use the range end and all history reveals cash changes", asyn
   }
   await expect(page.getByText("Cash uses the latest end-of-day snapshot plus selected later transaction adjustments.")).toBeVisible();
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.getByLabel("To date",{exact:true}).fill("04/08/2026");
+  await page.getByLabel("To date", { exact: true }).fill("04/08/2026");
   await page.getByRole("button", { name: "Update reports" }).click();
   await expect(page.getByRole("heading", { name: "Holdings at 04/08/2026" })).toBeVisible();
   await expect(page.locator(".totals strong").first()).toHaveText("20.00 EUR");
@@ -337,8 +337,8 @@ test("a broker can opt out of cash while remaining in all-account reports", asyn
   }
   await page.getByRole("button", { name: "Reports", exact: true }).click();
   await page.locator('details[data-report="holdings"] > summary').click();
-  await page.getByLabel("From date",{exact:true}).fill("01/11/2026");
-  await page.getByLabel("To date",{exact:true}).fill("27/11/2026");
+  await page.getByLabel("From date", { exact: true }).fill("01/11/2026");
+  await page.getByLabel("To date", { exact: true }).fill("27/11/2026");
   await page.getByRole("button", { name: "Update reports" }).click();
   await expect(page.getByText("Missing cash snapshot: " + a.name, { exact: true })).toHaveCount(0);
   await expect(page.getByRole("table", { name: "Dated holdings" })).toContainText(i.name);
