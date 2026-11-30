@@ -1,8 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { openDatabase } from "../server/db.ts";
-import { listRecords, saveBatch } from "../server/records.ts";
-import { previewImport } from "../server/imports.ts";
+import { openDatabase } from "@financial-life/data/node/db";
+import { listRecords, saveBatch } from "@financial-life/data/node/records";
+import { previewImport } from "@financial-life/data/node/imports";
 import { seedImportDatabase } from "./fixtures/imports.ts";
 
 test("cash preview is read-only and normalizes a new row", t => {

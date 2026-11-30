@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { purchaseCost, replayHolding } from "../server/finance.ts";
+import { purchaseCost, replayHolding } from "@financial-life/domain/finance";
 import { history, transaction as tx } from "./fixtures/history.ts";
 test("weighted average includes purchase fees and ignores disposal proceeds", () => {
   assert.equal(purchaseCost(history[0], "per-unit"), "57");

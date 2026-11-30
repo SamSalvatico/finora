@@ -1,0 +1,200 @@
+import { Review } from './Review.tsx';
+import { Calendar } from "./Calendar.tsx";
+import { Income } from "./Income.tsx";
+import { useEffect, useState, useRef, lazy, Suspense } from "react";
+import type { Account, Instrument, EntryKind } from "@financial-life/domain/contracts";
+import { request, setDatasetGeneration } from "./api.ts";
+import { Entry, type EntryState } from "./Entry.tsx";
+import { Metadata } from "./Metadata.tsx";
+import { Planning } from "./Planning.tsx";
+const Reports = lazy(() =>
+  import("./Reports.tsx").then((module) => ({ default: module.Reports })),
+);
+import { Paste } from "./Paste.tsx";
+import { Import } from "./Import.tsx";
+import { Eodhd } from "./Eodhd.tsx";
+import { TableStateProvider } from "./TableControls.tsx";
+import "./styles.css";
+import { flushSync } from 'react-dom';
+import { Settings } from './Settings.tsx';
+export function App(){
+ const [epoch,setEpoch]=useState<string|null>(null),[message,setMessage]=useState(''),[bootError,setBootError]=useState('');
+ async function refresh(){try{const status=await request<{generation:string}>('/api/backups/status');setDatasetGeneration(status.generation);setEpoch(status.generation);setBootError('');}catch(e){setBootError((e as Error).message);}}
+ useEffect(()=>{
+  const replaced=(event:Event)=>{const value=(event as CustomEvent<string>).detail;setDatasetGeneration(value);flushSync(()=>{setEpoch(value);setMessage('The dataset was replaced. Current data has been reloaded. Old unsaved forms and previews were cleared.');});};
+  const storage=(event:StorageEvent)=>{if(event.key==='financial-life-dataset-generation'&&event.newValue)replaced(new CustomEvent('dataset-replaced',{detail:event.newValue}));};
+  window.addEventListener('dataset-replaced',replaced);window.addEventListener('storage',storage);
+  const check=()=>{void request('/api/backups/status').catch(()=>{});};
+  window.addEventListener('focus',check);const timer=window.setInterval(check,5000);void refresh();
+  return()=>{window.removeEventListener('dataset-replaced',replaced);window.removeEventListener('storage',storage);window.removeEventListener('focus',check);clearInterval(timer);};
+ },[]);
+ if(!epoch)return <main><h1>Financial Life</h1>{bootError?<><p role="alert">{bootError}</p><button onClick={()=>void refresh()}>Retry loading data</button></>:<p role="status">Loading saved data…</p>}</main>;
+ return <>{message&&<p className="notice" role="status">{message}</p>}<Workspace key={epoch}/></>;
+}
+function Workspace() {
+  const [view, setView] = useState<EntryKind | "review" | "calendar" | "income" | "reports" | "metadata" | "import" | "eodhd" | "planning" | "settings">(
+      localStorage.getItem('financial-life-restore-operation') ? "settings" : "transactions",
+    ),
+    [revision, setRevision] = useState(0),
+    [accounts, setAccounts] = useState<Account[]>([]),
+    [instruments, setInstruments] = useState<Instrument[]>([]),
+    [metadataLoaded, setMetadataLoaded] = useState(false),
+    [error, setError] = useState("");
+  useEffect(() => {
+    let live = true;
+    Promise.all([
+      request<Account[]>("/api/accounts"),
+      request<Instrument[]>("/api/instruments"),
+    ])
+      .then(([a, i]) => {
+        if (live) {
+          setAccounts(a);
+          setInstruments(i);
+          setMetadataLoaded(true);
+          setError("");
+        }
+      })
+      .catch((e) => {
+        if (live) setError(e.message);
+      });
+    return () => {
+      live = false;
+    };
+  }, [revision]);
+  const [pastes, setPastes] = useState<
+    Partial<Record<EntryKind, Record<string, string>>>
+  >({});
+  const [pending, setPending] = useState(false);
+  const drafts = useRef<Partial<Record<EntryKind, EntryState>>>({});
+  const changed = () => setRevision((n) => n + 1);
+  return (
+    <TableStateProvider>
+      <a className="skip-link" href="#main">
+        Skip to content
+      </a>
+      <header className="app-header">
+        <span className="wordmark">Financial Life</span>
+        <span>
+          Personal financial tracker{" "}
+          <span className="local-label">Local · EUR</span>
+        </span>
+      </header>
+      <fieldset disabled={pending} className="app-interactions">
+        <div className="app-layout">
+          <nav aria-label="Main navigation">
+            <p className="nav-label">Record history</p>
+            {(
+              [
+                ["transactions", "Transactions"],
+                ["prices", "Prices"],
+                ["income", "Investment income"],
+                ["calendar", "Calendar"],
+                ["eodhd", "Automatic pricing"],
+                ["cash", "Cash snapshots"],
+                ["reports", "Reports"],
+                ["planning", "Planning"],
+                ["review", "Review"],
+                ["metadata", "Accounts & instruments"],
+                ["import", "Import"],
+                ["settings", "Settings"],
+              ] as const
+            ).map(([key, label]) => (
+              <button
+                key={key}
+                aria-current={view === key ? "page" : undefined}
+                onClick={() => setView(key)}
+              >
+                {label}
+              </button>
+            ))}
+            <p className="nav-note">
+              Manual records.
+              <br />
+              Independent cash.
+              <br />
+              Dated observations.
+            </p>
+          </nav>
+          <main id="main">
+            {error && (
+              <p role="alert" className="error-list">
+                {error}
+              </p>
+            )}
+            {(["transactions", "prices", "cash"] as const)
+              .filter((kind) => pastes[kind])
+              .map((kind) => (
+                <div key={kind} hidden={view !== kind}>
+                  <Paste
+                    kind={kind}
+                    context={pastes[kind]!}
+                    accounts={accounts}
+                    instruments={instruments}
+                    onSaved={changed}
+                    onPendingChange={setPending}
+                    onClose={() =>
+                      setPastes((previous) => {
+                        const next = { ...previous };
+                        delete next[kind];
+                        return next;
+                      })
+                    }
+                  />
+                </div>
+              ))}
+            <div hidden={view !== "metadata"}>
+              <Metadata
+                revision={revision}
+                active={view === "metadata"}
+                loaded={metadataLoaded}
+                onPendingChange={setPending}
+                accounts={accounts}
+                instruments={instruments}
+                onSaved={changed}
+              />
+            </div>
+            <div hidden={view !== "import"}><Import onSaved={changed} onPendingChange={setPending} /></div>
+            <div hidden={view !== "eodhd"}><Eodhd instruments={instruments} onSaved={changed} onConfigure={() => {
+              setView("metadata");
+              requestAnimationFrame(() => document.getElementById("instrument-settings")?.focus());
+            }} /></div>
+            <div hidden={view !== "calendar"}><Calendar active={view === "calendar"} accounts={accounts} instruments={instruments} revision={revision} onSaved={changed} onPendingChange={setPending}/></div>
+            <div hidden={view !== "review"}><Review active={view === "review"} instruments={instruments} revision={revision} onSaved={changed} onPendingChange={setPending} onCorrect={setView}/></div>
+            {view === "settings" ? <Settings onPendingChange={setPending}/> : view === "review" || view === "calendar" ? null : view === "income" ? <Income accounts={accounts} instruments={instruments} revision={revision} onSaved={changed} onPendingChange={setPending}/> : view === "metadata" || view === "import" || view === "eodhd" ? null : view === "reports" ? (
+              <Suspense fallback={<p role="status" className="loading">Loading reports…</p>}>
+                <Reports accounts={accounts} revision={revision} />
+              </Suspense>
+            ) : view === "planning" ? (
+              <Planning accounts={accounts} revision={revision} loaded={metadataLoaded} onPendingChange={setPending} />
+            ) : (
+              <Entry
+                key={view}
+                kind={view}
+                locked={pending}
+                onPendingChange={setPending}
+                onPaste={(context) =>
+                  setPastes((previous) =>
+                    previous[view]
+                      ? previous
+                      : { ...previous, [view]: context },
+                  )
+                }
+                initialState={drafts.current[view]}
+                onStateChange={(state) => {
+                  drafts.current[view] = state;
+                }}
+                accounts={accounts}
+                instruments={instruments}
+                revision={revision}
+                onSaved={changed}
+              />
+            )}
+          </main>
+        </div>
+      </fieldset>
+      <footer>
+        All amounts in EUR. Recorded values may be older than the report date.
+      </footer>
+    </TableStateProvider>
+  );
+}

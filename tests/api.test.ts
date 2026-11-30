@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { openDatabase } from "../server/db.ts";
-import { buildApp } from "../server/app.ts";
+import { openDatabase } from "@financial-life/data/node/db";
+import { buildApp } from "../apps/api/src/app.ts";
 async function setup() {
   const db = openDatabase(":memory:");
   const app = buildApp({ db });

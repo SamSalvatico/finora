@@ -1,9 +1,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { openDatabase } from "../server/db.ts";
-import { holdingsAt, wealthSeries, comparePeriod } from "../server/reports.ts";
-import { createMetadata, saveBatch, mutateRecord } from "../server/records.ts";
-import { buildApp } from "../server/app.ts";
+import { openDatabase } from "@financial-life/data/node/db";
+import { holdingsAt, wealthSeries, comparePeriod } from "@financial-life/data/node/reports";
+import { createMetadata, saveBatch, mutateRecord } from "@financial-life/data/node/records";
+import { buildApp } from "../apps/api/src/app.ts";
 import { history } from "./fixtures/history.ts";
 const all = { includeCash: true };
 function setup() {

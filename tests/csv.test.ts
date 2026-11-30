@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { parseImportCsv } from "../server/csv.ts";
-import { csvTemplate, importFormats } from "../shared/imports.ts";
+import { parseImportCsv } from "@financial-life/data/node/csv";
+import { csvTemplate, importFormats } from "@financial-life/domain/imports";
 
 test("CSV accepts reordered headers, BOM, blank records and 300 records", () => {
   const p = parseImportCsv({ kind: "cash", csv: "\uFEFFbalance,account,date\r\n1.00,Broker,2024-01-01\r\n" });

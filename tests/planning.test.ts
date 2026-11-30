@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { Decimal } from "decimal.js";
-import { calculateAllocation, validateTargets, validateContribution } from "../shared/planning.ts";
+import { calculateAllocation, validateTargets, validateContribution } from "@financial-life/domain/planning";
 
 const scenarios = [
   { values: { equity: "6000", "government-bonds": "4000" }, targets: { equity: "50", "government-bonds": "50" }, budget: "2000", amounts: ["0.00", "2000.00"], deviations: ["0", "0"] },

@@ -1,8 +1,8 @@
 import { test, type TestContext } from 'node:test';
 import assert from 'node:assert/strict';
-import { openDatabase } from '../server/db.ts';
-import { buildApp } from '../server/app.ts';
-import { saveBatch, mutateRecord, listRecords } from '../server/records.ts';
+import { openDatabase } from '@financial-life/data/node/db';
+import { buildApp } from '../apps/api/src/app.ts';
+import { saveBatch, mutateRecord, listRecords } from '@financial-life/data/node/records';
 function setup(t:TestContext){
  const db=openDatabase(':memory:'),app=buildApp({db});t.after(async()=>{await app.close();db.close();});
  db.exec("INSERT INTO accounts(id,name,institution,kind) VALUES('a','Broker A','Bank','broker'),('b','Broker B','Bank','broker'); INSERT INTO instruments(id,name,asset_type,quotation) VALUES('i','Bond','bond','percentage'),('u','Unit Bond','bond','per-unit'),('j','Other','fund','per-unit')");
@@ -66,7 +66,7 @@ test('quantity corrections flag confirmed forecasts, preserve overrides and acco
  await post('/api/income/'+i.id,{amount:'0'},'PATCH');assert.equal((await calendar()).actualNet,'0');
 });
 test('F06 month review includes older unresolved events and deduplicates combined actual identities',async t=>{
- const {bondMonthlyReview}=await import('../server/bonds.ts');const {db,trade,payment,decision}=setup(t);trade();const old=await payment({date:'2026-10-01'}),coupon=await payment(),principal=await payment({paymentType:'principal',amount:'100'});const tx=trade({date:'2026-12-15',action:'redemption',actualTotal:'10150'});
+ const {bondMonthlyReview}=await import('@financial-life/data/node/bonds');const {db,trade,payment,decision}=setup(t);trade();const old=await payment({date:'2026-10-01'}),coupon=await payment(),principal=await payment({paymentType:'principal',amount:'100'});const tx=trade({date:'2026-12-15',action:'redemption',actualTotal:'10150'});
  for(const p of [coupon,principal])await decision(p.id,{links:[{kind:'redemption',id:tx.id,combined:true}]});
  const review=bondMonthlyReview(db,'2026-12','2026-12-20');assert.equal(review.rows.length,3);assert.equal(review.rows.find(r=>r.paymentId===old.id)?.status,'unconfirmed');assert.equal(review.actuals.length,1);assert.equal(review.actuals[0].amount,'10150');assert.deepEqual(review.actuals[0].components.toSorted(),[coupon.id+':a',principal.id+':a'].toSorted());
 });
@@ -116,9 +116,9 @@ test('schedules, receipt decisions, corrections and deletion leave F02 cash and 
  assert.deepEqual(await reports(),before);assert.deepEqual([listRecords(db,'transactions'),listRecords(db,'cash'),db.prepare('SELECT * FROM income').all(),db.prepare('SELECT * FROM cash_adjustments').all()],sources);
 });
 test('version7 upgrades through ordered F02-F05 migrations and retains schedules and receipt evidence after reopen',async t=>{
- const {default:Database}=await import('better-sqlite3');const {mkdtempSync,readFileSync,readdirSync,rmSync}=await import('node:fs');const {tmpdir}=await import('node:os');const {join}=await import('node:path');const {saveBondPayment,saveBondReceipt,bondCalendar}=await import('../server/bonds.ts');
+ const {default:Database}=await import('better-sqlite3');const {mkdtempSync,readFileSync,readdirSync,rmSync}=await import('node:fs');const {tmpdir}=await import('node:os');const {join}=await import('node:path');const {saveBondPayment,saveBondReceipt,bondCalendar}=await import('@financial-life/data/node/bonds');
  const directory=mkdtempSync(join(tmpdir(),'financial-life-f05-upgrade-')),path=join(directory,'data.sqlite');t.after(()=>rmSync(directory,{recursive:true,force:true}));
- let db=new Database(path);const migrations=new URL('../server/migrations/',import.meta.url);
+ let db=new Database(path);const migrations=new URL('./', import.meta.resolve('@financial-life/data/migrations/001-initial.sql'));
  for(const file of readdirSync(migrations).filter(file=>/^00[1-7]-/.test(file)).sort())db.exec(readFileSync(new URL(file,migrations),'utf8'));
  db.exec("PRAGMA user_version=7; INSERT INTO accounts(id,name,institution,kind) VALUES('a','Legacy Broker','Bank','broker'); INSERT INTO instruments(id,name,asset_type,quotation) VALUES('i','Legacy Bond','bond','percentage'); INSERT INTO transactions(id,account_id,instrument_id,date,within_day_order,action,quantity,quote,fee,actual_total) VALUES('legacy','a','i','2026-01-01',1,'buy','10000','97','0','9700.000000000000000001'); INSERT INTO cash_snapshots VALUES('a','2025-12-31','20000');");db.close();
  db=openDatabase(path);

@@ -1,8 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { openDatabase } from "../server/db.ts";
-import { createMetadata } from "../server/records.ts";
-import { fetchPrices } from "../server/eodhd.ts";
+import { openDatabase } from "@financial-life/data/node/db";
+import { createMetadata } from "@financial-life/data/node/records";
+import { fetchPrices } from "../apps/api/src/services/eodhd.ts";
 
 test("successful exact-date fetch is retained, spacing enforced, and failures remain retryable", async t => {
  const db = openDatabase(":memory:"); t.after(() => db.close());
@@ -20,7 +20,7 @@ test("successful exact-date fetch is retained, spacing enforced, and failures re
 });
 
 test("review shows existing price, saves selected changes atomically and rejects stale review", async t => {
- const { reviewPrices, commitPrices } = await import("../server/eodhd.ts");
+ const { reviewPrices, commitPrices } = await import("../apps/api/src/services/eodhd.ts");
  const db = openDatabase(":memory:"); t.after(() => db.close());
  const i = createMetadata(db,"instruments",{ name:"ETF",assetType:"etf",quotation:"per-unit",eodhdTicker:"TEST",eodhdExchange:"MI", eodhdQuotationConfirmed:true });
  db.prepare("INSERT INTO prices VALUES(?,?,?)").run(i.id,"2026-11-20","10");
@@ -36,7 +36,7 @@ test("review shows existing price, saves selected changes atomically and rejects
 });
 
 test("provider requires EUR listing metadata and an exact date closing price", async t => {
- const {eodhdProvider} = await import("../server/eodhd.ts");
+ const {eodhdProvider} = await import("../apps/api/src/services/eodhd.ts");
  const original = globalThis.fetch; t.after(() => {globalThis.fetch = original;});
  globalThis.fetch = async (input) => {
   const url = new URL(String(input));
@@ -60,7 +60,7 @@ test("duplicate listings share one request and concurrent nearby dates obey spac
 });
 
 test("EODHD lookup and review work through the local API without exposing the key", async t => {
- const { buildApp } = await import("../server/app.ts");
+ const { buildApp } = await import("../apps/api/src/app.ts");
  const db=openDatabase(":memory:"), app=buildApp({db});
  const oldKey=process.env.EODHD_API_KEY, oldFetch=globalThis.fetch; process.env.EODHD_API_KEY="private-key";
  t.after(async()=>{if(oldKey===undefined) delete process.env.EODHD_API_KEY; else process.env.EODHD_API_KEY=oldKey; globalThis.fetch=oldFetch; await app.close(); db.close();});

@@ -58,6 +58,10 @@ _Avoid_: Report export, statement file
 The retained local financial backup of the dataset before the most recent successful replacement restore.
 _Avoid_: Backup archive, merged dataset
 
+**Synchronized dataset**:
+The financial records, retained evidence, portable settings, and operational history shared across a person's connected Financial Life devices.
+_Avoid_: Financial backup, report export
+
 **Nominal amount**:
 The face amount of an investment used as its holding quantity when prices are quoted as a percentage of that amount.
 

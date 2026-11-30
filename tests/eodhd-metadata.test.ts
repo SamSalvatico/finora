@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { openDatabase } from "../server/db.ts";
-import { buildApp } from "../server/app.ts";
+import { openDatabase } from "@financial-life/data/node/db";
+import { buildApp } from "../apps/api/src/app.ts";
 
 test("instrument pricing listing and descriptive market can be saved, edited and cleared together", async t => {
  const db = openDatabase(":memory:"), app = buildApp({db}); t.after(async () => { await app.close(); db.close(); });
@@ -18,7 +18,7 @@ test("instrument pricing listing and descriptive market can be saved, edited and
 });
 
 test("instrument CSV imports listing fields and preserves them when omitted", async t => {
- const { previewImport, commitImport } = await import("../server/imports.ts");
+ const { previewImport, commitImport } = await import("@financial-life/data/node/imports");
  const db = openDatabase(":memory:"); t.after(() => db.close());
  const source = {kind:"instruments" as const,csv:"name,asset_type,quotation,market,eodhd_ticker,eodhd_exchange\nETF,etf,per-unit,Italy,VWCE,MI"};
  const p = previewImport(db,source); assert.equal(p.canSave,true);
@@ -32,7 +32,7 @@ test("instrument CSV imports listing fields and preserves them when omitted", as
 });
 
 test("quotation confirmation is required for retrieval and resets when the listing changes", async t => {
- const { fetchPrices } = await import("../server/eodhd.ts");
+ const { fetchPrices } = await import("../apps/api/src/services/eodhd.ts");
  const db = openDatabase(":memory:"), app=buildApp({db}); t.after(async()=>{await app.close();db.close();});
  const call=(method:"POST"|"PATCH",url:string,payload:object)=>app.inject({method,url,headers:{host:"localhost"},payload});
  const created=await call("POST","/api/instruments",{name:"ETF",assetType:"etf",quotation:"per-unit",eodhdTicker:"A",eodhdExchange:"MI"});
@@ -47,8 +47,8 @@ test("quotation confirmation is required for retrieval and resets when the listi
 });
 
 test("instrument CSV can configure existing instruments without clearing unspecified fields", async t => {
- const { previewImport, commitImport } = await import("../server/imports.ts");
- const { createMetadata,listRecords } = await import("../server/records.ts");
+ const { previewImport, commitImport } = await import("@financial-life/data/node/imports");
+ const { createMetadata,listRecords } = await import("@financial-life/data/node/records");
  const db=openDatabase(":memory:"); t.after(()=>db.close());
  const i=createMetadata(db,"instruments",{name:"ETF",assetType:"etf",quotation:"per-unit",market:"Italy"});
  const source={kind:"instruments" as const,csv:`name,asset_type,quotation,eodhd_ticker,eodhd_exchange\nETF,etf,per-unit,VWCE,MI`};

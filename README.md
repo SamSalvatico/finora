@@ -6,17 +6,32 @@ See [Planned features](docs/planned-features.md) for the feature tracker and que
 
 ## Run locally
 
-Requires Node 26.13+ and npm. From this directory:
+Requires Node 26.13+ and pnpm 12.18.0. From this directory:
 
 ```sh
-npm ci
-npm run build
-npm start
+pnpm install --frozen-lockfile
+pnpm build
+pnpm start
 ```
 
-Open **http://127.0.0.1:3000**. Stop with Ctrl+C; closing the browser or restarting the server retains records. For development, `npm run dev` runs Fastify and Vite together; open **http://127.0.0.1:5173**. Both bind to loopback. `PORT` changes the backend port and the development API proxy; Vite uses port 5173.
+Open **http://127.0.0.1:3000**. Stop with Ctrl+C; closing the browser or restarting the server retains records. For development, `pnpm dev` runs Fastify and Vite together; open **http://127.0.0.1:5173**. Both bind to loopback. `PORT` changes the backend port and the development API proxy; Vite uses port 5173.
 
-The SQLite database is **`data/financial-life.sqlite`**, resolved from the working directory, outside build output and ignored by Git. `FINANCIAL_LIFE_DB=/absolute/path/history.sqlite npm start` selects another file. Rebuilding never replaces the database. Incremental SQL migrations run transactionally at startup.
+The SQLite database is **`data/financial-life.sqlite`**, resolved from the repository root, including when starting from `apps/api`, outside build output and ignored by Git. `FINANCIAL_LIFE_DB=/absolute/path/history.sqlite pnpm start` selects another file. Rebuilding never replaces the database. Incremental SQL migrations run transactionally at startup.
+
+## Workspace structure
+
+| Path | Purpose |
+| --- | --- |
+| `apps/web` | React/Vite desktop interface |
+| `apps/api` | Fastify application, routes, configuration, and provider integration |
+| `packages/domain` | Platform-neutral financial rules, contracts, and calculations |
+| `packages/data` | Backup contracts, SQL migrations, and current Node persistence implementation |
+
+Use `@financial-life/domain/<module>` and `@financial-life/data/backups` for portable code. Existing database operations use explicit `@financial-life/data/node/<module>` imports. These Node entry points are not mobile-compatible; the Expo SQLite adapter is a later stage. Apps depend on shared packages; shared packages do not import apps.
+
+Run commands from the repository root. `pnpm --filter @financial-life/api start` and `pnpm --filter @financial-life/web build` also work directly. Relative `FINANCIAL_LIFE_DB` paths resolve from the repository root. The UI still loads root `.env` settings and builds into `dist/client`.
+
+The [Android work plan](docs/superpowers/plans/2026-11-30-android-companion.md) records later mobile and synchronization stages. `apps/mobile` and `packages/sync` will be created with their implementations.
 
 ## Enter history
 
@@ -30,7 +45,7 @@ Both tables show the latest cash snapshot or price date. A **Stale** badge marks
 
 The badge is hidden when an account's tracking end date is today or earlier, or an instrument has been fully sold or redeemed across all accounts. Remaining quantities use transactions dated today or earlier. Partial sales and repurchased holdings still show stale badges when their prices are old. Observation dates remain visible.
 
-Copy the root `.env.sample` to `.env` and set `VITE_STALE_AFTER_DAYS` (default 7). Use a whole number of days, including zero. Missing, blank or invalid values use 7. Restart development mode after a change; for production, rebuild the UI with `npm run build`. This setting belongs in the root `.env`, separate from `server/.env`. The active cutoff appears above the tables.
+Copy the root `.env.sample` to `.env` and set `VITE_STALE_AFTER_DAYS` (default 7). Use a whole number of days, including zero. Missing, blank or invalid values use 7. Restart development mode after a change; for production, rebuild the UI with `pnpm build`. This setting belongs in the root `.env`, separate from `apps/api/.env`. The active cutoff appears above the tables.
 
 In Transactions, Prices or Cash snapshots:
 
@@ -138,11 +153,11 @@ Only backup format 1 is supported; application versions can differ. Unsupported 
 ## Verify
 
 ```sh
-npm run typecheck
-npm test
-npm run build
-npx playwright install chromium
-npm run test:e2e
+pnpm typecheck
+pnpm test
+pnpm build
+pnpm exec playwright install chromium
+pnpm test:e2e
 ```
 
 Node tests cover decimal financial histories, input normalization, migrations/reopening, HTTP validation, corrections, atomic batches and report completeness. Browser checks use a separate temporary SQLite database and the production build. Playwright needs loopback/browser access; when using a nondefault `PLAYWRIGHT_BROWSERS_PATH`, set it for installation and test execution alike.
@@ -170,7 +185,7 @@ Instrument CSV files also accept an optional `default_broker` column containing 
 
 ## EODHD price imports
 
-Copy `server/.env.sample` to `server/.env`, then set `EODHD_API_KEY` before starting the app. The server loads this file at startup; values already set in the process environment take precedence. Restart the server after editing the file. Configure an instrument’s optional Market, EODHD ticker and EODHD exchange, then confirm that its quotation convention matches the provider listing. Market is descriptive and does not select an exchange. The app checks the listing currency is EUR; it does not convert currencies or quote units. Access to listings and history depends on your EODHD subscription. Each uncached lookup can use one listing-metadata call and one historical-price call; multiple instruments sharing a listing reuse the same lookup within a fetch.
+Copy `apps/api/.env.sample` to `apps/api/.env`, then set `EODHD_API_KEY` before starting the app. The server loads this file at startup. If it does not exist, the server uses the legacy `server/.env` file when present; values already set in the process environment take precedence. Restart the server after editing the file. Configure an instrument’s optional Market, EODHD ticker and EODHD exchange, then confirm that its quotation convention matches the provider listing. Market is descriptive and does not select an exchange. The app checks the listing currency is EUR; it does not convert currencies or quote units. Access to listings and history depends on your EODHD subscription. Each uncached lookup can use one listing-metadata call and one historical-price call; multiple instruments sharing a listing reuse the same lookup within a fetch.
 
 On Fetch prices, select a date and instruments, fetch their exact-date daily closing prices, and review results before saving. Weekends, market holidays and closes not yet published return no price. Existing different observations require explicit replacement; failed rows do not prevent saving successful rows.
 

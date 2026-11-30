@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import * as display from "../client/api.ts";
+import * as display from "../apps/web/src/api.ts";
 
 test("display numbers round to two decimals without losing precision for large amounts", () => {
   assert.equal(typeof display.formatNumber, "function");

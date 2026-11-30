@@ -1,8 +1,8 @@
 import { test, type TestContext } from 'node:test';
 import assert from 'node:assert/strict';
-import { openDatabase } from '../server/db.ts';
-import { buildApp } from '../server/app.ts';
-import { saveBatch, listRecords, mutateRecord } from '../server/records.ts';
+import { openDatabase } from '@financial-life/data/node/db';
+import { buildApp } from '../apps/api/src/app.ts';
+import { saveBatch, listRecords, mutateRecord } from '@financial-life/data/node/records';
 function setup(t: TestContext) {
  const db=openDatabase(':memory:'), app=buildApp({db}); t.after(async()=>{await app.close();db.close();});
  db.exec("INSERT INTO accounts(id,name,institution,kind) VALUES('a','Broker','Bank','broker'),('b','Other','Bank','broker'); INSERT INTO instruments(id,name,asset_type,quotation) VALUES('i','ETF','etf','per-unit'),('j','Bond','bond','percentage');");
@@ -134,7 +134,7 @@ test('F02 cash adjustment choices cannot change investment return and income nev
 test('version7 databases upgrade through cash and income migrations without inventing legacy cash links',async t=>{
  const {default:Database}=await import('better-sqlite3');const {mkdtempSync,readFileSync,readdirSync,rmSync}=await import('node:fs');const {tmpdir}=await import('node:os');const {join}=await import('node:path');
  const directory=mkdtempSync(join(tmpdir(),'financial-life-f03-upgrade-')),path=join(directory,'data.sqlite');t.after(()=>rmSync(directory,{recursive:true,force:true}));
- let db=new Database(path);const migrations=new URL('../server/migrations/',import.meta.url);
+ let db=new Database(path);const migrations=new URL('./', import.meta.resolve('@financial-life/data/migrations/001-initial.sql'));
  for(const file of readdirSync(migrations).filter(file=>/^00[1-7]-/.test(file)).sort())db.exec(readFileSync(new URL(file,migrations),'utf8'));
  db.exec("PRAGMA user_version=7; INSERT INTO accounts(id,name,institution,kind) VALUES('a','Broker','Bank','broker'); INSERT INTO instruments(id,name,asset_type,quotation) VALUES('i','ETF','etf','per-unit'); INSERT INTO transactions(id,account_id,instrument_id,date,within_day_order,action,quantity,quote,fee,actual_total) VALUES('legacy','a','i','2025-12-31',1,'buy','10','100','0','1000.000000000000000001'); INSERT INTO prices VALUES('i','2025-12-31','100'),('i','2026-12-31','110'); INSERT INTO cash_snapshots VALUES('a','2025-12-30','5000');");db.close();
  db=openDatabase(path);const app=buildApp({db});t.after(async()=>{await app.close();db.close();});assert.ok(Number(db.pragma('user_version',{simple:true}))>=9);

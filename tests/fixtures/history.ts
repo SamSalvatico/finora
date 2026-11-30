@@ -1,4 +1,4 @@
-import type { Transaction } from "../../shared/contracts.ts";
+import type { Transaction } from "@financial-life/domain/contracts";
 export function transaction(patch: Partial<Transaction> = {}): Transaction {
   return {
     id: "t1",

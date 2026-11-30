@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { UNAVAILABLE, emptyTableState, updateTableFilter, queryRows, cycleTableSort, resetTableFilters, hasTableFilters } from "../client/table-query.ts";
-import type { TableDefinition, TableState, TableValue } from "../client/table-query.ts";
+import { UNAVAILABLE, emptyTableState, updateTableFilter, queryRows, cycleTableSort, resetTableFilters, hasTableFilters } from "../apps/web/src/table-query.ts";
+import type { TableDefinition, TableState, TableValue } from "../apps/web/src/table-query.ts";
 
 type Row = { id: string; name: string; account: string | null; amount: TableValue; date: string };
 const definition: TableDefinition<Row> = {

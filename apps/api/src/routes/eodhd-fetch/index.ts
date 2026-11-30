@@ -1,7 +1,7 @@
 import type { FastifyInstance } from "fastify";
-import type { RouteOptions } from "../../../../../server/routes.ts";
-import { fetchPrices, eodhdProvider } from "../../../../../server/eodhd.ts";
-import { selectedBody } from "../../../../../server/route-schemas.ts";
+import type { RouteOptions } from "../../routes.ts";
+import { fetchPrices, eodhdProvider } from "../../services/eodhd.ts";
+import { selectedBody } from "../../route-schemas.ts";
 export default async function routes(app: FastifyInstance, { db }: RouteOptions) {
   app.post("/api/eodhd/fetch", { schema: { body: selectedBody } }, async request => {
     const {date,ids} = request.body as {date:string;ids:string[]};

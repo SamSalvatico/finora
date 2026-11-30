@@ -1,7 +1,7 @@
 import type { FastifyInstance, FastifyRequest } from 'fastify';
-import type { RouteOptions } from '../../../../server/routes.ts';
-import { datasetGeneration } from '../../../../server/backups.ts';
-import { DomainError } from '../../../../shared/contracts.ts';
+import type { RouteOptions } from '../routes.ts';
+import { datasetGeneration } from '@financial-life/data/node/backups';
+import { DomainError } from '@financial-life/domain/contracts';
 export default async function(app:FastifyInstance,{db}:RouteOptions){
  const generations=new WeakMap<FastifyRequest,string>(),active=new Set<FastifyRequest>();
  app.addHook('onRequest',async request=>{generations.set(request,datasetGeneration(db));});

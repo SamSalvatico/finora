@@ -2,10 +2,10 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import Database from "better-sqlite3";
 import { readFileSync } from "node:fs";
-import { openDatabase, migrate } from "../server/db.ts";
-import { buildApp } from "../server/app.ts";
-import { createMetadata, listRecords } from "../server/records.ts";
-import { previewImport, commitImport } from "../server/imports.ts";
+import { openDatabase, migrate } from "@financial-life/data/node/db";
+import { buildApp } from "../apps/api/src/app.ts";
+import { createMetadata, listRecords } from "@financial-life/data/node/records";
+import { previewImport, commitImport } from "@financial-life/data/node/imports";
 import { randomUUID } from "node:crypto";
 
 test("stock and exposure combinations are validated on create and edit", async t => {
@@ -55,7 +55,7 @@ test("instrument migration preserves linked history, identifiers and constraints
   try {
     db.pragma("foreign_keys = ON");
     for (const file of ["001-initial.sql", "002-transaction-references.sql", "003-import-receipts.sql", "004-account-cash.sql"])
-      db.exec(readFileSync(new URL(`../server/migrations/${file}`, import.meta.url), "utf8"));
+      db.exec(readFileSync(new URL(import.meta.resolve(`@financial-life/data/migrations/${file}`)), "utf8"));
     db.pragma("user_version = 4");
     db.exec(`INSERT INTO accounts(id,name,institution,kind) VALUES('a','Broker','Bank','broker');
       INSERT INTO instruments(id,name,isin,asset_type,quotation) VALUES('i','ETF','IE001','etf','per-unit');

@@ -3,9 +3,9 @@ import assert from "node:assert/strict";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { openDatabase } from "../server/db.ts";
-import { buildApp } from "../server/app.ts";
-import { createMetadata, saveBatch, mutateRecord } from "../server/records.ts";
+import { openDatabase } from "@financial-life/data/node/db";
+import { buildApp } from "../apps/api/src/app.ts";
+import { createMetadata, saveBatch, mutateRecord } from "@financial-life/data/node/records";
 
 function fixture(path = ":memory:") {
   const db = openDatabase(path);

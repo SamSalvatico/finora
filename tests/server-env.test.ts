@@ -4,7 +4,7 @@ import { mkdtempSync, writeFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import Fastify from "fastify";
-import { loadServerEnvironment } from "../server/env.ts";
+import { loadServerEnvironment } from "../apps/api/src/env.ts";
 
 test("server environment loads dotenv values while inherited variables take precedence", async t => {
  const dir = mkdtempSync(join(tmpdir(), "server-env-"));
@@ -20,8 +20,8 @@ test("server environment loads dotenv values while inherited variables take prec
 });
 
 test("server routes remain available after loading a missing optional dotenv file", async t => {
- const { createServer, buildApp } = await import("../server/app.ts");
- const { openDatabase } = await import("../server/db.ts");
+ const { createServer, buildApp } = await import("../apps/api/src/app.ts");
+ const { openDatabase } = await import("@financial-life/data/node/db");
  const app = createServer(), db = openDatabase(":memory:"); t.after(async()=>{await app.close();db.close();});
  await loadServerEnvironment(app, join(tmpdir(), "missing-financial-life-env"));
  buildApp({app,db});

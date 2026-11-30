@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { fullySoldInstruments, isStale, latestDates, staleAfterDays } from "../shared/freshness.ts";
-import type { Action } from "../shared/contracts.ts";
+import { fullySoldInstruments, isStale, latestDates, staleAfterDays } from "@financial-life/domain/freshness";
+import type { Action } from "@financial-life/domain/contracts";
 
 test("fully sold instruments have no remaining quantity as of today, with exact decimal quantities", () => {
   const row = (instrumentId: string, action: Action, quantity: string, date = "2026-11-01", accountId = "a") => ({ instrumentId, action, quantity, date, accountId });

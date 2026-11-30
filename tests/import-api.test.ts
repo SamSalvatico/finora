@@ -4,10 +4,10 @@ import { randomUUID } from "node:crypto";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { openDatabase } from "../server/db.ts";
-import { buildApp } from "../server/app.ts";
-import { listRecords, saveBatch } from "../server/records.ts";
-import { previewImport, commitImport } from "../server/imports.ts";
+import { openDatabase } from "@financial-life/data/node/db";
+import { buildApp } from "../apps/api/src/app.ts";
+import { listRecords, saveBatch } from "@financial-life/data/node/records";
+import { previewImport, commitImport } from "@financial-life/data/node/imports";
 import { seedImportDatabase } from "./fixtures/imports.ts";
 
 test("save receipt replays after reopen for reference-free transactions", () => {

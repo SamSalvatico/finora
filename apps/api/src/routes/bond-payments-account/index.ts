@@ -1,7 +1,7 @@
 import type { FastifyInstance } from 'fastify';
-import type { RouteOptions } from '../../../../../server/routes.ts';
-import type { BondReceiptInput } from '../../../../../shared/bonds.ts';
-import { saveBondReceipt } from '../../../../../server/bonds.ts';
+import type { RouteOptions } from '../../routes.ts';
+import type { BondReceiptInput } from '@financial-life/domain/bonds';
+import { saveBondReceipt } from '@financial-life/data/node/bonds';
 export default async function(app:FastifyInstance,{db}:RouteOptions){
  const body={type:'object',additionalProperties:false,required:['status'],properties:{
   status:{type:'string'},note:{type:'string'},quantityOverride:{anyOf:[{type:'string'},{type:'null'}]},

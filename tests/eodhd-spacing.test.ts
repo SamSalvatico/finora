@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { isAutomaticPriceDateAllowed } from "../server/eodhd-spacing.ts";
+import { isAutomaticPriceDateAllowed } from "@financial-life/domain/eodhd-spacing";
 
 test("automatic price dates are separated by at least seven calendar days", () => {
   for (const date of ["2026-11-13", "2026-11-27"]) assert.equal(isAutomaticPriceDateAllowed(date, "2026-11-20", 7), true);

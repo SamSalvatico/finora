@@ -4,7 +4,7 @@ Checked against npm metadata on 2026-11-26. These are stable `latest` releases w
 
 ## Runtime and package policy
 
-The local environment has Node 26.13.0, npm 11.20.0, and pnpm 12.18.0 on macOS arm64. Use npm with one application package and one committed lockfile. Use Node's native support for erasable TypeScript in backend development and tests, with separate TypeScript checking; Vite builds the React UI.
+The local environment has Node 26.13.0 and pnpm 12.18.0 on macOS arm64. Use pnpm workspaces with one committed pnpm-lock.yaml, exact direct dependency versions, and workspace:* local dependencies. Use Node's native support for erasable TypeScript in backend development and tests, with separate TypeScript checking; Vite builds the React UI.
 
 Use the latest stable versions compatible with the runtime and each other. Exclude alpha, beta, canary, and other prereleases even when newer. For example, Fastify `latest` is 5.12.8 while `next` points at 6.0.0-alpha.6. If implementation starts later, recheck metadata rather than treating this dated list as permanent.
 
@@ -59,3 +59,9 @@ Rechecked stable npm metadata before installation; the application/development v
 Final acceptance: `npm ci`, required peer resolution, `npm run typecheck`, 28 Node/API checks, production Vite build and 17 Chromium workflows passed. The lockfile contains no prerelease package versions. Reports are loaded separately from entry screens. Matching Playwright Chromium revision 1255 was installed in temporary storage for verification. Real production HTTP and SQLite persistence passed across server and fresh-browser restarts; no browser-profile storage is required.
 
 CSV imports use `csv-parse` 7.0.3, installed as an exact stable dependency on 2026-11-27.
+
+## Workspace migration — 2026-11-30
+
+The repository now uses pnpm 12.18.0 with apps/web, apps/api, packages/domain, and packages/data. The npm lockfile was imported before package ownership changed. The resulting application dependency names and versions match the original lockfile exactly; no application dependency was upgraded. pnpm-lock.yaml includes the pinned package manager and workspace resolution.
+
+A clean pnpm install --frozen-lockfile passed without dependency build-script permissions. SQLite uses the existing bundled native prebuild. Current commands and module ownership are documented in the root README. Expo and synchronization dependencies will be selected in their own stages.

@@ -3,11 +3,11 @@ import assert from "node:assert/strict";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { openDatabase } from "../server/db.ts";
-import { buildApp } from "../server/app.ts";
-import { createMetadata, listRecords } from "../server/records.ts";
+import { openDatabase } from "@financial-life/data/node/db";
+import { buildApp } from "../apps/api/src/app.ts";
+import { createMetadata, listRecords } from "@financial-life/data/node/records";
 import { randomUUID } from "node:crypto";
-import { previewImport, commitImport } from "../server/imports.ts";
+import { previewImport, commitImport } from "@financial-life/data/node/imports";
 
 test("instrument CSV assigns default brokers by name or ID and preserves blank assignments", t => {
   const db = openDatabase(":memory:"); t.after(() => db.close());

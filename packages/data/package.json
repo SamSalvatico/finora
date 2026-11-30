@@ -1,0 +1,22 @@
+{
+  "name": "@financial-life/data",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=26.13.0"
+  },
+  "exports": {
+    "./backups": "./src/backups.ts",
+    "./node/*": "./src/node/*.ts",
+    "./migrations/*": "./migrations/*"
+  },
+  "dependencies": {
+    "@financial-life/domain": "workspace:*",
+    "better-sqlite3": "13.2.0",
+    "csv-parse": "7.0.3"
+  },
+  "devDependencies": {
+    "@types/better-sqlite3": "9.6.0"
+  }
+}

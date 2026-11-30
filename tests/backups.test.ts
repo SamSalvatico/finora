@@ -1,9 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { openDatabase } from '../server/db.ts';
-import { buildApp } from '../server/app.ts';
-import { createBackup, previewRestore, restoreBackup, backupStatus, checksum, portableTables } from '../server/backups.ts';
-import { saveManualTransaction, mutateRecord } from '../server/records.ts';
+import { openDatabase } from '@financial-life/data/node/db';
+import { buildApp } from '../apps/api/src/app.ts';
+import { createBackup, previewRestore, restoreBackup, backupStatus, checksum, portableTables } from '@financial-life/data/node/backups';
+import { saveManualTransaction, mutateRecord } from '@financial-life/data/node/records';
 const config={staleDays:7,priceDateGapDays:7};
 function dataset(name='A') {const db=openDatabase(':memory:');db.prepare("INSERT INTO accounts(id,name,institution,kind) VALUES('a',?,'Bank','broker')").run(name);db.exec("INSERT INTO instruments(id,name,asset_type,quotation) VALUES('i','Fund','etf','per-unit')");saveManualTransaction(db,{accountId:'a',instrumentId:'i',date:'2026-10-01',action:'buy',quantity:'3.12345',quote:'10',fee:'0',actualTotal:'0',cashAdjustment:true,saveId:'saved'});return db;}
 function signed(value:any){const b=structuredClone(value);b.checksum=checksum(b);return b;}
@@ -25,11 +25,11 @@ test('disabled cash tracking, unavailable allocation scope and historical delete
 test('HTTP backup can exceed 1MiB and stale generation writes reject after restore',async()=>{
  const db=dataset(),app=buildApp({db});try{const insert=db.prepare('INSERT INTO prices VALUES(?,?,?)');db.transaction(()=>{for(let n=0;n<20000;n++){const date=new Date(Date.UTC(1950,0,n+1)).toISOString().slice(0,10);insert.run('i',date,'123.12345678901234567890');}})();const b=createBackup(db,config);assert.ok(JSON.stringify(b).length>1048576);const headers={host:'localhost'};const response=await app.inject({method:'POST',url:'/api/backups/preview',headers,payload:{backup:b,configuration:config}});assert.equal(response.statusCode,200,response.body);const generation=response.headers['x-dataset-generation'];const applied=await app.inject({method:'POST',url:'/api/backups/restore',headers,payload:{backup:b,configuration:config,token:response.json().token,operationId:'large',confirm:true}});assert.equal(applied.statusCode,200,applied.body);const stale=await app.inject({method:'POST',url:'/api/accounts',headers:{...headers,'x-dataset-generation':String(generation)},payload:{name:'Old form',institution:'Bank',kind:'bank'}});assert.equal(stale.statusCode,409,stale.body);}finally{await app.close();db.close();}
 });
-import { monthlyReview, saveReviewEvidence, decideReviewCheck, completeReviewAccount, completeMonthlyReview } from '../server/reviews.ts';
-import { emptyReviewEvidence } from '../shared/reviews.ts';
-import { previewImport, commitImport } from '../server/imports.ts';
-import { reviewPrices, commitPrices, fetchPrices } from '../server/eodhd.ts';
-import { saveBondPayment, saveBondReceipt } from '../server/bonds.ts';
+import { monthlyReview, saveReviewEvidence, decideReviewCheck, completeReviewAccount, completeMonthlyReview } from '@financial-life/data/node/reviews';
+import { emptyReviewEvidence } from '@financial-life/domain/reviews';
+import { previewImport, commitImport } from '@financial-life/data/node/imports';
+import { reviewPrices, commitPrices, fetchPrices } from '../apps/api/src/services/eodhd.ts';
+import { saveBondPayment, saveBondReceipt } from '@financial-life/data/node/bonds';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -48,7 +48,7 @@ test('pre-restore import and price previews cannot commit even after a content-i
  const db=dataset();try{db.exec("UPDATE instruments SET eodhd_ticker='FUND',eodhd_exchange='MI',eodhd_quotation_confirmed=1; INSERT INTO eodhd_results VALUES('i','FUND','MI','2026-10-30','15')");const imp={kind:'income' as const,csv:'date,account,instrument,payment_type,amount\n2026-10-30,a,i,dividend,5'},importPreview=previewImport(db,imp),pricePreview=reviewPrices(db,'2026-10-30',['i']);const b=createBackup(db,config),p=previewRestore(db,b,config);restoreBackup(db,b,config,p.token,'same-data');assert.throws(()=>commitImport(db,{...imp,importId:'old-import',reviewToken:importPreview.reviewToken}));assert.throws(()=>commitPrices(db,'2026-10-30',['i'],pricePreview.token,'old-price'));}finally{db.close();}
 });
 test('recovery survives restart; successful retry cannot rotate it; interrupted transaction leaves original data',()=>{
- const dir=mkdtempSync(join(tmpdir(),'backup-restart-')),path=join(dir,'db.sqlite');let db=openDatabase(path);const other=dataset('B');try{db.exec("INSERT INTO accounts(id,name,institution,kind) VALUES('a','A','Bank','bank')");const b=createBackup(other,config),p=previewRestore(db,b,config);restoreBackup(db,b,config,p.token,'durable');const recovery=backupStatus(db).recovery;db.close();db=openDatabase(path);assert.equal(backupStatus(db,'durable').operation?.status,'succeeded');restoreBackup(db,b,config,p.token,'durable');assert.deepEqual(backupStatus(db).recovery,recovery);db.close();const child=spawnSync(process.execPath,['--input-type=module','-e',`import {openDatabase} from './server/db.ts';const db=openDatabase(${JSON.stringify(path)});db.exec('BEGIN IMMEDIATE; DELETE FROM prices; DELETE FROM cash_adjustments; DELETE FROM transactions; DELETE FROM instruments; DELETE FROM accounts;');process.exit(17);`],{cwd:process.cwd()});assert.equal(child.status,17,child.stderr.toString());db=openDatabase(path);assert.equal(createBackup(db,config).data.accounts[0].name,'B');assert.deepEqual(backupStatus(db).recovery,recovery);}finally{if(db.open)db.close();other.close();rmSync(dir,{recursive:true,force:true});}
+ const dir=mkdtempSync(join(tmpdir(),'backup-restart-')),path=join(dir,'db.sqlite');let db=openDatabase(path);const other=dataset('B');try{db.exec("INSERT INTO accounts(id,name,institution,kind) VALUES('a','A','Bank','bank')");const b=createBackup(other,config),p=previewRestore(db,b,config);restoreBackup(db,b,config,p.token,'durable');const recovery=backupStatus(db).recovery;db.close();db=openDatabase(path);assert.equal(backupStatus(db,'durable').operation?.status,'succeeded');restoreBackup(db,b,config,p.token,'durable');assert.deepEqual(backupStatus(db).recovery,recovery);db.close();const child=spawnSync(process.execPath,['--input-type=module','-e',`import {openDatabase} from '@financial-life/data/node/db';const db=openDatabase(${JSON.stringify(path)});db.exec('BEGIN IMMEDIATE; DELETE FROM prices; DELETE FROM cash_adjustments; DELETE FROM transactions; DELETE FROM instruments; DELETE FROM accounts;');process.exit(17);`],{cwd:process.cwd()});assert.equal(child.status,17,child.stderr.toString());db=openDatabase(path);assert.equal(createBackup(db,config).data.accounts[0].name,'B');assert.deepEqual(backupStatus(db).recovery,recovery);}finally{if(db.open)db.close();other.close();rmSync(dir,{recursive:true,force:true});}
 });
 test('in-flight provider writes finish before replacement; restoration makes no provider request',async()=>{
  const db=dataset(),app=buildApp({db});try{db.exec("UPDATE instruments SET eodhd_ticker='FUND',eodhd_exchange='MI',eodhd_quotation_confirmed=1");let release!:()=>void;const waiting=new Promise<void>(r=>release=r);app.post('/api/test-pending',async()=>{await fetchPrices(db,['i'],'2026-10-30',7,async()=>{await waiting;return {date:'2026-10-30',quote:'10'};});return {};});const b=createBackup(db,config),p=previewRestore(db,b,config);const pending=app.inject({method:'POST',url:'/api/test-pending',headers:{host:'localhost'},payload:{}});await new Promise(r=>setTimeout(r,30));const r=await app.inject({method:'POST',url:'/api/backups/restore?retry=1',headers:{host:'localhost'},payload:{backup:b,configuration:config,token:p.token,operationId:'busy',confirm:true}});assert.equal(r.statusCode,409,r.body);assert.equal(r.json().code,'dataset_busy');release();await pending;assert.equal(createBackup(db,config).data.accounts[0].name,'A');}finally{await app.close();db.close();}
@@ -62,7 +62,7 @@ test('saved check decisions cannot claim no issues when retained checked evidenc
 test('process termination inside restore keeps B active, A recovery and a durable not-applied result',()=>{
  const dir=mkdtempSync(join(tmpdir(),'restore-crash-')),path=join(dir,'db.sqlite');let db=openDatabase(path);const a=dataset('A'),b=dataset('B'),c=dataset('C');try{
   let incoming=createBackup(a,config),p=previewRestore(db,incoming,config);restoreBackup(db,incoming,config,p.token,'initial-A');incoming=createBackup(b,config);p=previewRestore(db,incoming,config);restoreBackup(db,incoming,config,p.token,'A-to-B');const expectedRecovery=backupStatus(db).recovery;incoming=createBackup(c,config);p=previewRestore(db,incoming,config);db.close();
-  const code=`import {openDatabase} from './server/db.ts';import {restoreBackup} from './server/backups.ts';const db=openDatabase(${JSON.stringify(path)});db.function('interrupt_restore',()=>process.exit(19));db.exec("CREATE TRIGGER crash_restore BEFORE INSERT ON accounts BEGIN SELECT interrupt_restore(); END");restoreBackup(db,${JSON.stringify(incoming)},${JSON.stringify(config)},${JSON.stringify(p.token)},'interrupted-C');`;
+  const code=`import {openDatabase} from '@financial-life/data/node/db';import {restoreBackup} from '@financial-life/data/node/backups';const db=openDatabase(${JSON.stringify(path)});db.function('interrupt_restore',()=>process.exit(19));db.exec("CREATE TRIGGER crash_restore BEFORE INSERT ON accounts BEGIN SELECT interrupt_restore(); END");restoreBackup(db,${JSON.stringify(incoming)},${JSON.stringify(config)},${JSON.stringify(p.token)},'interrupted-C');`;
   const child=spawnSync(process.execPath,['--input-type=module','-e',code],{cwd:process.cwd()});assert.equal(child.status,19,child.stderr.toString());db=openDatabase(path);assert.equal(createBackup(db,config).data.accounts[0].name,'B');assert.deepEqual(backupStatus(db).recovery,expectedRecovery);assert.equal(backupStatus(db,'interrupted-C').operation?.status,'not-applied');db.exec('DROP TRIGGER crash_restore');restoreBackup(db,incoming,config,p.token,'interrupted-C');assert.equal(createBackup(db,config).data.accounts[0].name,'C');assert.equal(backupStatus(db,'interrupted-C').operation?.status,'succeeded');
  }finally{if(db.open)db.close();a.close();b.close();c.close();rmSync(dir,{recursive:true,force:true});}
 });
@@ -72,9 +72,9 @@ test('invalid source data blocks backup and recovery generation without omission
 test('preview warns about missing schedules and final maturity using the saved bond domain',()=>{
  const db=dataset();try{db.exec("UPDATE instruments SET asset_type='bond'");let b=createBackup(db,config);assert.ok(previewRestore(db,b,config).warnings.some(w=>w.includes('Missing schedule')));saveBondPayment(db,{instrumentId:'i',date:'2026-12-20',paymentType:'coupon',amount:'5'});b=createBackup(db,config);assert.ok(previewRestore(db,b,config).warnings.some(w=>w.includes('Missing final maturity')));}finally{db.close();}
 });
-import { saveIncome } from '../server/income.ts';
-import { saveBatch } from '../server/records.ts';
-import { savePlanningConfiguration } from '../server/planning.ts';
+import { saveIncome } from '@financial-life/data/node/income';
+import { saveBatch } from '@financial-life/data/node/records';
+import { savePlanningConfiguration } from '@financial-life/data/node/planning';
 test('every one of the twenty portable tables roundtrips populated, including bond links and all histories',()=>{
  const db=dataset(),target=openDatabase(':memory:');try{
   db.exec("INSERT INTO instruments(id,name,asset_type,quotation) VALUES('bond','Retained bond','bond','percentage'); UPDATE instruments SET eodhd_ticker='FUND',eodhd_exchange='MI',eodhd_quotation_confirmed=1 WHERE id='i'; INSERT INTO eodhd_results VALUES('i','FUND','MI','2026-10-30','1e-7')");

@@ -1,6 +1,6 @@
 import type { FastifyInstance } from "fastify";
 import type Database from "better-sqlite3";
-import { contributionPlan } from "../../../../../server/planning.ts";
+import { contributionPlan } from "@financial-life/data/node/planning";
 
 export default async function planningSimulationRoutes(app: FastifyInstance, { db }: { db: Database.Database }) {
   app.post<{ Body: { date: string; contribution: string } }>("/api/planning/simulate", { schema: { body: {

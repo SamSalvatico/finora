@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { parseDate, parseDecimal, draftToRow } from "../shared/input.ts";
+import { parseDate, parseDecimal, draftToRow } from "@financial-life/domain/input";
 test("calendar dates are real, timezone-free, and ISO is paste-only", () => {
   assert.equal(parseDate("29/02/2024", false), "2024-02-29");
   assert.equal(parseDate("2024-03-31", true), "2024-03-31");

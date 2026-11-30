@@ -1,8 +1,8 @@
 import type { FastifyInstance } from "fastify";
 import type Database from "better-sqlite3";
-import { planningConfiguration, savePlanningConfiguration } from "../../../../../server/planning.ts";
-import type { PlanningConfiguration } from "../../../../../shared/planning.ts";
-import { exposureLabels } from "../../../../../shared/contracts.ts";
+import { planningConfiguration, savePlanningConfiguration } from "@financial-life/data/node/planning";
+import type { PlanningConfiguration } from "@financial-life/domain/planning";
+import { exposureLabels } from "@financial-life/domain/contracts";
 
 const amount = { type: "string", pattern: "^\\d+(?:\\.\\d{1,2})?$", maxLength: 1000 };
 export default async function planningRoutes(app: FastifyInstance, { db }: { db: Database.Database }) {

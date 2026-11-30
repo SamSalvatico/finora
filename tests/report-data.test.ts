@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import type { Holding, HoldingsReport } from "../shared/contracts.ts";
-import { allocationGroups, instrumentProfitLoss, reportRange } from "../client/report-data.ts";
+import type { Holding, HoldingsReport } from "@financial-life/domain/contracts";
+import { allocationGroups, instrumentProfitLoss, reportRange } from "../apps/web/src/report-data.ts";
 
 const holding = (values: Partial<Holding> = {}): Holding => ({
   accountId: "a", accountName: "Broker A", instrumentId: "i", instrumentName: "Shared ETF",

@@ -1,9 +1,9 @@
 import { test, type TestContext } from "node:test";
 import assert from "node:assert/strict";
-import { openDatabase } from "../server/db.ts";
-import { buildApp } from "../server/app.ts";
-import { saveBatch, listRecords, mutateRecord, reorder } from "../server/records.ts";
-import type { TransactionInput } from "../shared/contracts.ts";
+import { openDatabase } from "@financial-life/data/node/db";
+import { buildApp } from "../apps/api/src/app.ts";
+import { saveBatch, listRecords, mutateRecord, reorder } from "@financial-life/data/node/records";
+import type { TransactionInput } from "@financial-life/domain/contracts";
 
 function setup(t: TestContext) {
   const db = openDatabase(":memory:"), app = buildApp({ db });

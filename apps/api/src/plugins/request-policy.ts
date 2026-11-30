@@ -1,5 +1,5 @@
 import type { FastifyInstance } from "fastify";
-import { DomainError } from "../../../../shared/contracts.ts";
+import { DomainError } from "@financial-life/domain/contracts";
 export default async function requestPolicy(app: FastifyInstance, { allowedHosts, developmentOrigins }: { allowedHosts: string[]; developmentOrigins: string[] }) {
   app.addHook("onRequest", async (request, reply) => {
     if (["GET", "HEAD", "OPTIONS"].includes(request.method)) return;

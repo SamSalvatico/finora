@@ -1,11 +1,11 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import type { Account, Instrument, Transaction, Holding, WealthPoint } from "../shared/contracts.ts";
-import { entryTable, effectiveSettlement } from "../client/entry-table.ts";
-import { emptyTableState, updateTableFilter, queryRows, UNAVAILABLE } from "../client/table-query.ts";
-import { accountTable, instrumentTable } from "../client/metadata-tables.ts";
-import { holdingsTable, cashValuationsTable, wealthTable, allocationTable, profitLossTable } from "../client/report-tables.ts";
-import { cycleTableSort } from "../client/table-query.ts";
+import type { Account, Instrument, Transaction, Holding, WealthPoint } from "@financial-life/domain/contracts";
+import { entryTable, effectiveSettlement } from "../apps/web/src/entry-table.ts";
+import { emptyTableState, updateTableFilter, queryRows, UNAVAILABLE } from "../apps/web/src/table-query.ts";
+import { accountTable, instrumentTable } from "../apps/web/src/metadata-tables.ts";
+import { holdingsTable, cashValuationsTable, wealthTable, allocationTable, profitLossTable } from "../apps/web/src/report-tables.ts";
+import { cycleTableSort } from "../apps/web/src/table-query.ts";
 
 export const account: Account = { id: "a", name: "Broker A", institution: "Bank", kind: "broker", trackingStart: null, trackingEnd: null, holdsCash: true };
 export const instrument: Instrument = { id: "i", name: "Example ETF", isin: "ISIN-I", assetType: "etf", exposure: "equity", quotation: "per-unit", defaultBrokerId: null, market: null, eodhdTicker: null, eodhdExchange: null, eodhdQuotationConfirmed: false };

@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import Database from "better-sqlite3";
 import { readFileSync } from "node:fs";
-import { openDatabase, migrate } from "../server/db.ts";
+import { openDatabase, migrate } from "@financial-life/data/node/db";
 
 test("reopen preserves all five record types and decimal precision", () => {
   const dir = mkdtempSync(join(tmpdir(), "financial-life-"));
@@ -112,7 +112,7 @@ test("migrations repeat safely and a failed incremental migration rolls back", (
 });
 
 test("local app serves health and rejects unknown API routes", async () => {
-  const { buildApp } = await import("../server/app.ts");
+  const { buildApp } = await import("../apps/api/src/app.ts");
   const db = openDatabase(":memory:");
   const app = buildApp({ db });
   try {
@@ -130,7 +130,7 @@ test("local app serves health and rejects unknown API routes", async () => {
 test("version one transactions upgrade without changing their data", () => {
   const db = new Database(":memory:");
   try {
-    db.exec(readFileSync(new URL("../server/migrations/001-initial.sql", import.meta.url), "utf8"));
+    db.exec(readFileSync(new URL(import.meta.resolve("@financial-life/data/migrations/001-initial.sql")), "utf8"));
     db.pragma("user_version = 1");
     db.exec(`INSERT INTO accounts(id,name,institution,kind) VALUES('a','Broker','Bank','broker');
       INSERT INTO instruments(id,name,asset_type,quotation) VALUES('i','ETF','etf','per-unit');
@@ -143,7 +143,7 @@ test("version one transactions upgrade without changing their data", () => {
 test("existing accounts upgrade to holding cash by default and retain an explicit opt out", () => {
   const db = new Database(":memory:");
   try {
-    db.exec(readFileSync(new URL("../server/migrations/001-initial.sql", import.meta.url), "utf8"));
+    db.exec(readFileSync(new URL(import.meta.resolve("@financial-life/data/migrations/001-initial.sql")), "utf8"));
     db.pragma("user_version = 1");
     db.exec("INSERT INTO accounts(id,name,institution,kind) VALUES('a','Old account','Bank','broker')");
     migrate(db);

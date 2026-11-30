@@ -4,10 +4,10 @@ import { randomUUID } from 'node:crypto';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { openDatabase } from '../server/db.ts';
-import { buildApp } from '../server/app.ts';
-import { listRecords, saveBatch, mutateRecord } from '../server/records.ts';
-import { holdingsAt, wealthSeries, historyRange } from '../server/reports.ts';
+import { openDatabase } from '@financial-life/data/node/db';
+import { buildApp } from '../apps/api/src/app.ts';
+import { listRecords, saveBatch, mutateRecord } from '@financial-life/data/node/records';
+import { holdingsAt, wealthSeries, historyRange } from '@financial-life/data/node/reports';
 import { seedImportDatabase } from './fixtures/imports.ts';
 
 async function setup(t: any) {

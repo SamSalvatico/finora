@@ -1,10 +1,10 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
-import { openDatabase } from "../server/db.ts";
-import { buildApp } from "../server/app.ts";
-import { listRecords, saveBatch } from "../server/records.ts";
-import { previewImport, commitImport } from "../server/imports.ts";
+import { openDatabase } from "@financial-life/data/node/db";
+import { buildApp } from "../apps/api/src/app.ts";
+import { listRecords, saveBatch } from "@financial-life/data/node/records";
+import { previewImport, commitImport } from "@financial-life/data/node/imports";
 import { seedImportDatabase } from "./fixtures/imports.ts";
 
 test("manual and batch transaction inserts save their quoted price without fees or settlement adjustments", async t => {

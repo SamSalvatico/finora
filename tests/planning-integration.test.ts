@@ -4,8 +4,8 @@ import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import Database from "better-sqlite3";
-import { openDatabase } from "../server/db.ts";
-import { buildApp } from "../server/app.ts";
+import { openDatabase } from "@financial-life/data/node/db";
+import { buildApp } from "../apps/api/src/app.ts";
 
 const versionSevenMigrations = [
   "001-initial.sql", "002-transaction-references.sql", "003-import-receipts.sql",
@@ -51,7 +51,7 @@ test("a genuine version-seven database upgrades through 008, 009 and 010 without
   const path = join(directory, "legacy.sqlite");
   try {
     const legacy = new Database(path);
-    for (const file of versionSevenMigrations) legacy.exec(readFileSync(new URL("../server/migrations/" + file, import.meta.url), "utf8"));
+    for (const file of versionSevenMigrations) legacy.exec(readFileSync(new URL(import.meta.resolve("@financial-life/data/migrations/" + file)), "utf8"));
     legacy.pragma("user_version = 7");
     seedLegacyRecords(legacy);
     const before = originalTables.map(table => legacy.prepare(`SELECT * FROM ${table}`).all());

@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { parsePaste, resolvePaste } from "../shared/paste.ts";
+import { parsePaste, resolvePaste } from "@financial-life/domain/paste";
 const accounts = [
   {
     id: "a",
