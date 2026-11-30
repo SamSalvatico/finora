@@ -1,6 +1,6 @@
 {
   "schemaVersion": 2,
-  "generatedAt": "2026-11-27T17:10:56.191135+00:00",
+  "generatedAt": "2026-11-30T08:07:26.434497+00:00",
   "title": "Design System: Financial Life",
   "extensions": {
     "colorMeta": {
@@ -426,13 +426,13 @@
       "refersTo": "navigation-selected",
       "description": "Current application destination.",
       "html": "<button class=\"ds-navigation\" aria-current=\"page\">Accounts &amp; instruments</button>",
-      "css": ".ds-navigation {font-family:var(--font-body);border-radius:var(--radius-control);padding:var(--space-2) 0.8rem;border:1px solid var(--control-border);cursor:pointer;background:var(--selected);color:var(--selected-ink);border-color:transparent;font-weight:var(--weight-heading);} .ds-navigation:hover {border-color:var(--border-hover);} .ds-navigation:focus-visible {outline:var(--focus-ring);outline-offset:var(--focus-offset);}"
+      "css": ".ds-navigation {font-family:var(--font-body);border-radius:var(--radius-control);padding:0.65rem 0.7rem;text-align:left;white-space:normal;border:1px solid var(--control-border);cursor:pointer;background:var(--selected);color:var(--selected-ink);border-color:transparent;font-weight:var(--weight-heading);} .ds-navigation:hover {border-color:var(--border-hover);} .ds-navigation:focus-visible {outline:var(--focus-ring);outline-offset:var(--focus-offset);}"
     },
     {
       "name": "Provider disclosure",
       "kind": "custom",
       "description": "Optional EODHD configuration with a visible summary.",
-      "html": "<details class=\"ds-provider\"><summary>EODHD provider \u00b7 Optional automatic pricing</summary><p>Set the ticker and exchange, then confirm the quotation convention.</p></details>",
+      "html": "<details class=\"ds-provider\"><summary>EODHD provider · Optional automatic pricing</summary><p>Set the ticker and exchange, then confirm the quotation convention.</p></details>",
       "css": ".ds-provider {font-family:var(--font-body);color:var(--muted);border-block:1px solid var(--border);font-size:var(--text-small);} .ds-provider summary {padding:0.6rem 0;color:var(--accent);font-weight:var(--weight-label);cursor:pointer;} .ds-provider summary:hover {color:var(--accent-hover);} .ds-provider summary:focus-visible {outline:var(--focus-ring);outline-offset:var(--focus-offset);}"
     }
   ],
@@ -453,10 +453,10 @@
       "Do use shared field, checkbox, action, and feedback patterns."
     ],
     "donts": [
-      "Don\u2019t use shadows on ordinary working panels.",
-      "Don\u2019t use success styling to imply that observations are recent.",
-      "Don\u2019t add an arbitrary stale-data threshold.",
-      "Don\u2019t change mobile layouts or breakpoints during desktop refinements."
+      "Don’t use shadows on ordinary working panels.",
+      "Don’t use success styling to imply that observations are recent.",
+      "Don’t add an arbitrary stale-data threshold.",
+      "Don’t change mobile layouts or breakpoints during desktop refinements."
     ]
   }
 }
