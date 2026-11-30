@@ -1,0 +1,82 @@
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
+import type { Database } from "@financial-life/data/database";
+import {
+  createBackup,
+  validateBackup,
+} from "@financial-life/data/node/backups";
+import { createCoordinator } from "@financial-life/sync/coordinator";
+import { createDrive } from "@financial-life/sync/drive";
+import { nodeCrypto } from "@financial-life/sync/node-crypto";
+import { createSecureKeys } from "@financial-life/sync/secure-keys";
+import { repositoryRoot } from "../paths.ts";
+import { createKeychainStore } from "./keychain.ts";
+import { createDesktopAuthorization } from "./authorization.ts";
+import type { Configuration } from "./authorization.ts";
+export function loadSyncConfiguration(): Configuration {
+  let raw: Configuration;
+  try {
+    raw = JSON.parse(
+      readFileSync(
+        resolve(repositoryRoot, ".drive/desktop-client.json"),
+        "utf8",
+      ),
+    );
+  } catch {
+    throw new Error(
+      "Run bash scripts/setup-google-drive.sh before connecting Google Drive.",
+    );
+  }
+  const client = (v: unknown) =>
+    typeof v === "string" &&
+    /^\d+-[a-zA-Z0-9_-]+\.apps\.googleusercontent\.com$/.test(v);
+  if (
+    !client(raw.clientId) ||
+    !client(raw.webClientId) ||
+    typeof raw.clientSecret !== "string" ||
+    !raw.clientSecret
+  )
+    throw new Error(
+      "Correct the private Google OAuth configuration with bash scripts/setup-google-drive.sh.",
+    );
+  return raw;
+}
+export function createDesktopSync(db: Database) {
+  const vault = createKeychainStore(),
+    auth = createDesktopAuthorization({
+      vault,
+      configuration: loadSyncConfiguration,
+    });
+  const core = createCoordinator({
+    db,
+    crypto: nodeCrypto,
+    keys: createSecureKeys(vault),
+    backups: { createBackup, validateBackup },
+    configuration: {
+      staleDays: 7,
+      priceDateGapDays: Number(process.env.EODHD_MIN_PRICE_DATE_GAP_DAYS ?? 7),
+    },
+    drive: createDrive(auth.accessToken),
+    get webClientId() {
+      return loadSyncConfiguration().webClientId;
+    },
+  });
+  return {
+    ...core,
+    signIn: auth.signIn,
+    signOut: auth.signOut,
+    prepareEnrollment: () => auth.withAccess(core.prepareEnrollment),
+    confirmEnrollment: (token: string, suffix: string) =>
+      auth.withAccess(() => core.confirmEnrollment(token, suffix)),
+    previewJoin: (connection: unknown, secret: string) =>
+      auth.withAccess(() => core.previewJoin(connection, secret)),
+    confirmJoin: (token: string, confirmed: boolean) =>
+      auth.withAccess(() => core.confirmJoin(token, confirmed)),
+    syncNow: () => auth.withAccess(core.syncNow),
+    prepareReplacement: (source: string) =>
+      auth.withAccess(() => core.prepareReplacement(source)),
+    publishReplacement: (token: string, confirmed: boolean) =>
+      auth.withAccess(() => core.publishReplacement(token, confirmed)),
+  };
+}
+export type DesktopSync = ReturnType<typeof createDesktopSync>;

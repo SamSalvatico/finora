@@ -5,7 +5,7 @@ import type { AssetType, ReportFilter } from "@financial-life/domain/contracts";
 import { createMetadata, listRecords, mutateRecord, saveBatch, saveManualTransaction } from "@financial-life/data/node/records";
 import type { Collection } from "@financial-life/data/node/records";
 import { rowSchema } from "./route-schemas.ts";
-export type RouteOptions = { db: Database.Database };
+export type RouteOptions = { db: Database.Database; sync?: import("./sync/desktop.ts").DesktopSync };
 
 export function reportQuery(url: string): { params: URLSearchParams; filter: ReportFilter } {
   const params = new URLSearchParams(url.split("?")[1] || "");

@@ -110,7 +110,12 @@ export function createCoordinator(options: Options) {
     validate = backups.validateBackup;
   const fingerprint = () =>
     sha256(canonical([datasetGeneration(db), capture().data, configuration]));
-  const connection = () => property<Connection>(db, "connection");
+  const connection = (previewToken?: string) => {
+    if (previewToken === undefined)
+      return property<Connection>(db, "connection");
+    const preview = property<Join>(db, "pendingJoin");
+    return preview?.token === previewToken ? preview.connection : undefined;
+  };
   const progress = () =>
     property<Progress>(db, "progress") ?? {
       phase: "not-connected",

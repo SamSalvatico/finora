@@ -211,6 +211,9 @@ importers:
       '@financial-life/domain':
         specifier: workspace:*
         version: link:../../packages/domain
+      '@financial-life/sync':
+        specifier: workspace:*
+        version: link:../../packages/sync
       better-sqlite3:
         specifier: 13.2.0
         version: 13.2.0

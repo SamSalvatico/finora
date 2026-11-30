@@ -1,5 +1,19 @@
 # Financial Drive sync handoff
 
+## Current resume checkpoint after continuation
+
+Task 2 is complete in `b4070f7`. Task 3 is implemented in the subsequent platform integration commit. Resume **Task 4**, using the product plan and executor ledger. The older sections below describe the compaction checkpoint and remain useful history; their statements that Tasks 2–3 are unfinished are superseded here.
+
+- Latest verification: **328/328 Node/API tests**, root/mobile types, and production Android bundle passed.
+- A real disposable Keychain write, update, read-back and deletion passed with the production adapter. `scripts/check-sync-keychain.mjs` repeats it without printing values.
+- Production code is now in `apps/api/src/sync/` and `apps/mobile/src/sync/`. Desktop status/startup is lazy and needs no Google configuration. Dedicated `/api/sync/*` routes use autoload, origin checks, strict body schemas and no-store responses.
+- The API owns one coordinator per active database. Native runtime owns one coordinator per Database object. Validation memory databases remain separate.
+- API/native financial entry guards block ordinary writes in conflicts. API and native operation boundaries prevent sync apply from overlapping asynchronous financial writes. Reviews stage derived rows in a rolled-back savepoint; full backup/export remains available.
+- Task 2 follow-ups cover edit/delete, real SQLite close/reopen retry for uncertain batch/publication upload, missing unseen parents, unused setup-key cleanup, and conflict precedence over later shared replacements.
+- `core.connection(previewToken)` provides only the matching pending join metadata. The native runtime needs this before an unenrolled phone confirms a join.
+- No personal dataset was enrolled or synchronized. No financial APK was rebuilt yet. Task 4 must add user interfaces and disabled controls; Task 5 must run final review, complete builds and physical checks.
+- The normal Android OAuth registration remains an owner step. Prepare the exact package/certificate instructions before requesting participation. Do not ask to repeat the completed probe checks.
+
 ## Resume here
 
 The user requested this file so they can compact context. Implementation stopped at this checkpoint. Continue the authorized Drive work after compaction. Keep EODHD work deferred.

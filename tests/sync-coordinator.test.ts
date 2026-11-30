@@ -938,3 +938,23 @@ test("a later generation cannot turn an unresolved record conflict into permissi
     third.db.close();
   }
 });
+
+test("an unenrolled phone can recover only the matching preview connection for authorization before confirming a join", async () => {
+  const cloud = new Cloud(),
+    desktop = device(cloud, true),
+    phone = device(cloud);
+  try {
+    const p = await desktop.sync.prepareEnrollment();
+    await desktop.sync.confirmEnrollment(p.token, p.secret.slice(-8));
+    const preview = await phone.sync.previewJoin(p.connection, p.secret);
+    assert.equal(phone.sync.connection(), undefined);
+    assert.deepEqual(phone.restart().connection(preview.token), p.connection);
+    assert.equal(phone.sync.connection("stale-preview"), undefined);
+    await phone.sync.confirmJoin(preview.token, true);
+    assert.deepEqual(phone.sync.connection(), p.connection);
+    assert.equal(phone.sync.connection(preview.token), undefined);
+  } finally {
+    desktop.db.close();
+    phone.db.close();
+  }
+});

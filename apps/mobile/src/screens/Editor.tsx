@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import {assertFinancialWrite} from '@financial-life/sync/access';
 import { BackHandler, View } from 'react-native';
 import { Appbar, Button, Checkbox, Text, useTheme } from 'react-native-paper';
 import * as Crypto from 'expo-crypto';
@@ -32,6 +33,7 @@ export function Editor({db,request,onClose,onSaved}:{db:Database;request:EditReq
   function apply(remove=false){
     if(submitting.current)return;submitting.current=true;setBusy(true);setError('');
     try {
+      assertFinancialWrite(db);
       if(generation!==datasetGeneration(db))throw new Error('The dataset was replaced. Close this form and open the current record.');
       const input={...form} as Record<string,unknown>;
       const nullable=kind==='accounts'?['trackingStart','trackingEnd']:kind==='instruments'?['isin','market','defaultBrokerId','eodhdTicker','eodhdExchange']:kind==='transactions'?['actualTotal','transactionRef']:[];

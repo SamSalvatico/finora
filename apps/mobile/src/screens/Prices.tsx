@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import {withFinancialWrite} from '@financial-life/sync/access';
 import { Button, Checkbox, Text } from 'react-native-paper';
 import * as SecureStore from 'expo-secure-store';
 import * as Crypto from 'expo-crypto';
@@ -17,7 +18,7 @@ export function Prices({db,config,onChanged}:{db:Database;config:BackupConfigura
   const [busy,setBusy]=useState(false),[error,setError]=useState(''),[message,setMessage]=useState(''),[saveId,setSaveId]=useState(Crypto.randomUUID);
   const [manualInstrument,setManualInstrument]=useState(''),[quote,setQuote]=useState('');
   const instruments=listRecords(db,'instruments');
-  async function run(action:()=>Promise<void>|void){if(busy)return;setBusy(true);setError('');setMessage('');try{await action();}catch(e){setError(ErrorMessage(e));}finally{setBusy(false);}}
+  async function run(action:()=>Promise<void>|void,financial=true){if(busy)return;setBusy(true);setError('');setMessage('');try{if(financial)await withFinancialWrite(db,action);else await action();}catch(e){setError(ErrorMessage(e));}finally{setBusy(false);}}
   function invalidate(){setReview(null);setRows([]);}
   const prices=listRecords(db,'prices').filter(p=>p.instrumentId===manualInstrument).slice().reverse();
   return <Page>
@@ -62,14 +63,14 @@ export function Prices({db,config,onChanged}:{db:Database;config:BackupConfigura
     <Section title="Provider credentials">
       <Field label="EODHD API key" value={key} onChange={setKey} secret/>
       <Notice>{keyStatus}</Notice>
-      <Button mode="outlined" disabled={busy||!key.trim()} onPress={()=>run(async()=>{await SecureStore.setItemAsync(credentialKey,key.trim());setKey('');setKeyStatus('API key saved in Android secure storage.');})} contentStyle={{minHeight:48}}>Save local API key</Button>
-      <Button mode="text" disabled={busy} onPress={()=>run(async()=>{await SecureStore.deleteItemAsync(credentialKey);setKey('');setKeyStatus('Local API key removed.');})} contentStyle={{minHeight:48}}>Clear local API key</Button>
+      <Button mode="outlined" disabled={busy||!key.trim()} onPress={()=>run(async()=>{await SecureStore.setItemAsync(credentialKey,key.trim());setKey('');setKeyStatus('API key saved in Android secure storage.');},false)} contentStyle={{minHeight:48}}>Save local API key</Button>
+      <Button mode="text" disabled={busy} onPress={()=>run(async()=>{await SecureStore.deleteItemAsync(credentialKey);setKey('');setKeyStatus('Local API key removed.');},false)} contentStyle={{minHeight:48}}>Clear local API key</Button>
     </Section>
     <Section title="Local configuration">
       <Field label="Minimum price-date gap (days)" value={gap} onChange={setGap} decimal/>
       <Field label="Review stale-price threshold (days)" value={stale} onChange={setStale} decimal/>
       <Notice>These settings stay on this phone during import. The review threshold affects retained desktop review comparisons.</Notice>
-      <Button mode="outlined" disabled={busy} onPress={()=>run(()=>{if(!/^\d+$/.test(gap)||!/^\d+$/.test(stale))throw new Error('Enter nonnegative whole numbers.');saveConfiguration(db,{priceDateGapDays:Number(gap),staleDays:Number(stale)});setMessage('Local configuration saved.');onChanged();})} contentStyle={{minHeight:48}}>Save local configuration</Button>
+      <Button mode="outlined" disabled={busy} onPress={()=>run(()=>{if(!/^\d+$/.test(gap)||!/^\d+$/.test(stale))throw new Error('Enter nonnegative whole numbers.');saveConfiguration(db,{priceDateGapDays:Number(gap),staleDays:Number(stale)});setMessage('Local configuration saved.');onChanged();},false)} contentStyle={{minHeight:48}}>Save local configuration</Button>
     </Section>
     {!!message&&<Text accessibilityLiveRegion="polite">{message}</Text>}{!!error&&<Notice error>{error}</Notice>}
   </Page>;

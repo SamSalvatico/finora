@@ -61,12 +61,12 @@
 
 **Files:** Create `apps/api/src/sync/` adapters and dedicated `apps/api/src/routes/sync-*` folders; mobile `src/sync/` adapters; tests for secure storage boundaries, API mutation guards and read access. Update app composition and manifests only as required.
 
-- [ ] Test secure input/output handling before implementing production Keychain storage. Use first-party Keychain commands with secure input; never put a secret in process arguments. Verify real disposable write/read/delete without printing values.
-- [ ] Reuse desktop loopback OAuth and native Google authorization. Persist refresh tokens only in platform secure storage. Verify limited scopes. Preserve local state after cancellation, revocation and failed storage.
-- [ ] Wire replica initialization into active app databases, not backup-validation databases. Preserve shared package dependency direction.
-- [ ] Enforce read-only mode at API/native mutation entry points as well as SQL. Supply consistent staged reads for review functions that normally write derived state. Keep export and sync recovery available.
-- [ ] Register API routes through autoload in dedicated route folders. Apply existing local-origin and dataset-generation protections.
-- [ ] Run platform/API tests, full suite and both type checks. Expected: all pass. Commit and sync.
+- [x] Test secure input/output handling before implementing production Keychain storage. Use first-party Keychain commands with secure input; never put a secret in process arguments. Verify real disposable write/read/delete without printing values.
+- [x] Reuse desktop loopback OAuth and native Google authorization. Persist refresh tokens only in platform secure storage. Verify limited scopes. Preserve local state after cancellation, revocation and failed storage.
+- [x] Wire replica initialization into active app databases, not backup-validation databases. Preserve shared package dependency direction.
+- [x] Enforce read-only mode at API/native mutation entry points as well as SQL. Supply consistent staged reads for review functions that normally write derived state. Keep export and sync recovery available.
+- [x] Register API routes through autoload in dedicated route folders. Apply existing local-origin and dataset-generation protections.
+- [x] Run platform/API tests, full suite and both type checks. Expected: all pass. Commit and sync.
 
 ## Task 4: Desktop and mobile sync interfaces
 
@@ -101,3 +101,5 @@
 - Compaction handoff: `docs/superpowers/handoffs/2026-11-30-drive-product.md`. Task 2 coordinator work is uncommitted and covered by 19 focused tests. Fresh full verification passed 309/309 Node/API tests and both type checks. Tasks 3–5 and the financial product UI/APK remain pending.
 
 - Task 2 completion: shared coordination, enrollment, recovery, full-record conflict resolution, immutable publications and replacement generations are implemented. Repeated setup cleanup and conflict precedence regressions passed RED→GREEN. All 25 coordinator tests, 315 Node/API tests and both type checks passed. File-backed reopen retries retain exact ciphertext and Drive IDs. Platform adapters and app composition follow in Task 3.
+
+- Task 3: production Keychain and SecureStore adapters, lazy authorization, app coordinator composition, dedicated API control routes, persistent read-only entry guards and staged monthly-review reads are implemented. A real disposable Keychain check, 328 Node/API tests, both type checks and the production Android bundle passed. UI disabling and normal-package OAuth/device checks follow in Tasks 4–5.

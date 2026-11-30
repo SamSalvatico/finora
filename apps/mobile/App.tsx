@@ -4,7 +4,8 @@ import { Appbar, BottomNavigation, Drawer, PaperProvider, Text, Button, useTheme
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import type { Database } from '@financial-life/data/database';
-import { openLocalDatabase, readConfiguration } from './src/storage';
+import { readConfiguration } from './src/storage';
+import {openCompanionDatabase} from './src/sync/runtime';
 import { ledgerTheme } from './src/theme';
 import { Overview } from './src/screens/Overview';
 import { Records } from './src/screens/Records';
@@ -18,10 +19,10 @@ function Companion(){
   const theme=useTheme();
   const [startup,setStartup]=useState<{db?:Database;error?:string}>({}),[index,setIndex]=useState(0),[revision,setRevision]=useState(0),[edit,setEdit]=useState<EditRequest|null>(null);
   const insets=useSafeAreaInsets(),expanded=useWindowDimensions().width>=840;
-  useEffect(()=>{try{setStartup({db:openLocalDatabase('financial-life.sqlite')});}catch(e){setStartup({error:ErrorMessage(e)});}},[]);
+  useEffect(()=>{try{setStartup({db:openCompanionDatabase()});}catch(e){setStartup({error:ErrorMessage(e)});}},[]);
   useEffect(()=>{if(edit)return;const subscription=BackHandler.addEventListener('hardwareBackPress',()=>{if(index===0)return false;setIndex(0);return true;});return()=>subscription.remove();},[index,edit]);
   const db=startup.db;
-  if(!db)return <View style={[styles.page,{paddingTop:insets.top+24}]}><Text variant="headlineMedium">Financial Life</Text><Text accessibilityRole="alert">{startup.error??'Opening local records…'}</Text>{startup.error&&<Button onPress={()=>{try{setStartup({db:openLocalDatabase('financial-life.sqlite')});}catch(e){setStartup({error:ErrorMessage(e)});}}}>Retry opening database</Button>}</View>;
+  if(!db)return <View style={[styles.page,{paddingTop:insets.top+24}]}><Text variant="headlineMedium">Financial Life</Text><Text accessibilityRole="alert">{startup.error??'Opening local records…'}</Text>{startup.error&&<Button onPress={()=>{try{setStartup({db:openCompanionDatabase()});}catch(e){setStartup({error:ErrorMessage(e)});}}}>Retry opening database</Button>}</View>;
   const changed=()=>setRevision(v=>v+1),config=readConfiguration(db);
 
   return <View style={[styles.grow,{backgroundColor:theme.colors.background}]}>

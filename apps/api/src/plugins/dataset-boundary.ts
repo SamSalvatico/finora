@@ -1,19 +1,76 @@
-import type { FastifyInstance, FastifyRequest } from 'fastify';
-import type { RouteOptions } from '../routes.ts';
-import { datasetGeneration } from '@financial-life/data/node/backups';
-import { DomainError } from '@financial-life/domain/contracts';
-export default async function(app:FastifyInstance,{db}:RouteOptions){
- const generations=new WeakMap<FastifyRequest,string>(),active=new Set<FastifyRequest>();
- app.addHook('onRequest',async request=>{generations.set(request,datasetGeneration(db));});
- app.addHook('preHandler',async(request)=>{
-  if(!request.url.startsWith('/api/'))return;
-  const current=datasetGeneration(db),provided=request.headers['x-dataset-generation'];
-  if(!['GET','HEAD','OPTIONS'].includes(request.method)){
-   if(generations.get(request)!==current||(provided!==undefined&&provided!==current))throw new DomainError('The dataset was replaced. Reload current data and start a new form or preview.',409,undefined,'dataset_replaced');
-   if(request.routeOptions.url==='/api/backups/restore'&&active.size)throw new DomainError('Another write is pending. Wait for it to finish, then preview the replacement again.',409,undefined,'dataset_busy');
-   active.add(request);
+import type { FastifyInstance, FastifyRequest } from "fastify";
+import type { RouteOptions } from "../routes.ts";
+import { datasetGeneration } from "@financial-life/data/node/backups";
+import { DomainError } from "@financial-life/domain/contracts";
+import { replicaStatus } from "@financial-life/sync/local";
+declare module "fastify" {
+  interface FastifyContextConfig {
+    syncControl?: boolean;
+    syncExchange?: boolean;
+    financialReadOnly?: boolean;
   }
- });
- app.addHook('onSend',async(request,reply,payload)=>{if(request.url.startsWith('/api/'))reply.header('x-dataset-generation',request.routeOptions.url==='/api/backups/restore'?datasetGeneration(db):generations.get(request)??datasetGeneration(db));return payload;});
- app.addHook('onResponse',async request=>{active.delete(request);});
+}
+export default async function (app: FastifyInstance, { db }: RouteOptions) {
+  const generations = new WeakMap<FastifyRequest, string>(),
+    active = new Set<FastifyRequest>(),
+    exchanges = new Set<FastifyRequest>();
+  app.addHook("onRequest", async (request) => {
+    generations.set(request, datasetGeneration(db));
+  });
+  app.addHook("preHandler", async (request) => {
+    if (!request.url.startsWith("/api/")) return;
+    const current = datasetGeneration(db),
+      provided = request.headers["x-dataset-generation"];
+    if (!["GET", "HEAD", "OPTIONS"].includes(request.method)) {
+      if (
+        generations.get(request) !== current ||
+        (provided !== undefined && provided !== current)
+      )
+        throw new DomainError(
+          "The dataset was replaced. Reload current data and start a new form or preview.",
+          409,
+          undefined,
+          "dataset_replaced",
+        );
+      const { syncControl, syncExchange, financialReadOnly } =
+        request.routeOptions.config;
+      if (financialReadOnly) return;
+      if (!syncControl && replicaStatus(db).blocked)
+        throw new DomainError(
+          "Financial data is read-only until sync conflicts are resolved.",
+          409,
+          undefined,
+          "sync_read_only",
+        );
+      if (
+        ((syncExchange ||
+          request.routeOptions.url === "/api/backups/restore") &&
+          active.size) ||
+        (!syncControl && exchanges.size)
+      )
+        throw new DomainError(
+          "Another write is pending. Wait for it to finish, then retry.",
+          409,
+          undefined,
+          "dataset_busy",
+        );
+      active.add(request);
+      if (syncExchange) exchanges.add(request);
+    }
+  });
+  app.addHook("onSend", async (request, reply, payload) => {
+    if (request.url.startsWith("/api/"))
+      reply.header(
+        "x-dataset-generation",
+        request.routeOptions.url === "/api/backups/restore" ||
+          request.routeOptions.config.syncExchange
+          ? datasetGeneration(db)
+          : (generations.get(request) ?? datasetGeneration(db)),
+      );
+    return payload;
+  });
+  app.addHook("onResponse", async (request) => {
+    active.delete(request);
+    exchanges.delete(request);
+  });
 }
