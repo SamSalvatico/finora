@@ -292,8 +292,9 @@ test("a missing observed immutable file cannot report success or replace readabl
 
 test("concurrent resolutions require a new observed-frontier confirmation even when their financial values agree", async () => {
   const cloud = new Cloud(),
-    { desktop, phone } = await pair(cloud);
+    { desktop, phone, secret } = await pair(cloud);
   try {
+    const newcomer = device(cloud);
     const id = fixture.data.accounts[0].id;
     desktop.db
       .prepare("UPDATE accounts SET institution='Desktop choice' WHERE id=?")
@@ -317,12 +318,23 @@ test("concurrent resolutions require a new observed-frontier confirmation even w
     await desktop.sync.syncNow();
     assert.equal(replicaStatus(phone.db).blocked, true);
     assert.equal(replicaStatus(desktop.db).blocked, true);
+    await assert.rejects(
+      () => newcomer.sync.previewJoin(desktop.sync.connection(), secret),
+      /unresolved/,
+    );
     const r = desktop.sync.resolution();
     assert.equal(r.kind, "resolutions");
     await desktop.sync.resolve(r.token, []);
     await desktop.sync.syncNow();
     await phone.sync.syncNow();
     assert.equal(replicaStatus(phone.db).blocked, false);
+    const joining = await newcomer.sync.previewJoin(
+      desktop.sync.connection(),
+      secret,
+    );
+    await newcomer.sync.confirmJoin(joining.token, true);
+    assert.equal(newcomer.sync.status().blocked, false);
+    newcomer.db.close();
   } finally {
     desktop.db.close();
     phone.db.close();
@@ -956,5 +968,159 @@ test("an unenrolled phone can recover only the matching preview connection for a
   } finally {
     desktop.db.close();
     phone.db.close();
+  }
+});
+
+test("both authorization preflights persist a safe failed status and preserve conflict precedence", async () => {
+  const { createDesktopAuthorization } =
+    await import("../apps/api/src/sync/authorization.ts");
+  const { createMobileAuthorization } =
+    await import("../apps/mobile/src/sync/authorization.ts");
+  const { blockReplica } = await import("../packages/sync/src/local.ts");
+  for (const platform of ["desktop", "android"]) {
+    const { desktop, phone } = await pair(new Cloud());
+    let unavailable = false;
+    const preflight = async () => {
+      if (unavailable) throw new Error("fictional-sensitive-error");
+      return "fictional-access";
+    };
+    const onAccessFailure = () => desktop.sync.authorizationFailed();
+    const auth =
+      platform === "desktop"
+        ? createDesktopAuthorization({
+            configuration: () => ({
+              clientId: "test",
+              webClientId: "123-test.apps.googleusercontent.com",
+            }),
+            vault: {
+              get: preflight,
+              set: async () => {},
+              delete: async () => {},
+            },
+            refresh: preflight,
+            verify: async () => {},
+            onAccessFailure,
+          })
+        : createMobileAuthorization({
+            provider: {
+              configure: () => {},
+              signIn: async () => true,
+              requestAccess: preflight,
+              accessToken: preflight,
+              signOut: async () => {},
+            },
+            verify: async () => {},
+            onAccessFailure,
+          });
+    const exchange = () =>
+      platform === "desktop"
+        ? (auth as ReturnType<typeof createDesktopAuthorization>).withAccess(
+            desktop.sync.syncNow,
+          )
+        : (auth as ReturnType<typeof createMobileAuthorization>).withAccess(
+            "123-test.apps.googleusercontent.com",
+            desktop.sync.syncNow,
+          );
+    try {
+      await exchange();
+      const success = desktop.sync.status().lastSyncAt;
+      desktop.db
+        .prepare(
+          "UPDATE accounts SET institution='Pending preflight edit' WHERE id=?",
+        )
+        .run(fixture.data.accounts[0].id);
+      const pending = desktop.sync.status().pendingChanges;
+      unavailable = true;
+      await assert.rejects(exchange);
+      assert.equal(desktop.restart().status().phase, "failed");
+      assert.equal(desktop.sync.status().lastSyncAt, success);
+      assert.equal(desktop.sync.status().pendingChanges, pending);
+      assert.ok(
+        !JSON.stringify(desktop.sync.status()).includes(
+          "fictional-sensitive-error",
+        ),
+      );
+      blockReplica(
+        desktop.db,
+        "Test conflict",
+        { kind: "records", conflicts: [] },
+        desktop.sync.status().frontier,
+      );
+      await assert.rejects(exchange);
+      assert.equal(desktop.restart().status().phase, "conflict");
+    } finally {
+      desktop.db.close();
+      phone.db.close();
+    }
+  }
+});
+
+test("rejoining rejects loss of known publications before preview or confirmation", async () => {
+  for (const afterPreview of [false, true]) {
+    const cloud = new Cloud(),
+      { desktop, phone, connection, secret } = await pair(cloud);
+    try {
+      desktop.db
+        .prepare(
+          "UPDATE accounts SET institution='Known latest record' WHERE id=?",
+        )
+        .run(fixture.data.accounts[0].id);
+      await desktop.sync.syncNow();
+      await phone.sync.syncNow();
+      const before = createBackup(phone.db, config).data;
+      const preview = afterPreview
+        ? await phone.sync.previewJoin(connection, secret)
+        : null;
+      const publications = [...cloud.files.values()].filter((f) =>
+        f.name.includes("publication"),
+      );
+      assert.ok(publications.length);
+      cloud.files.delete(publications.at(-1)!.id);
+      if (preview)
+        await assert.rejects(
+          () => phone.sync.confirmJoin(preview.token, true),
+          /missing/,
+        );
+      else
+        await assert.rejects(
+          () => phone.sync.previewJoin(connection, secret),
+          /missing/,
+        );
+      assert.deepEqual(createBackup(phone.db, config).data, before);
+    } finally {
+      desktop.db.close();
+      phone.db.close();
+    }
+  }
+});
+
+test("a fresh join rejects a publication whose generation descriptor is missing", async () => {
+  const cloud = new Cloud(),
+    { desktop, phone, connection, secret } = await pair(cloud),
+    fresh = device(cloud);
+  try {
+    const replacement = await desktop.sync.prepareReplacement("local");
+    await desktop.sync.publishReplacement(replacement.token, true);
+    desktop.db
+      .prepare(
+        "UPDATE accounts SET institution='New generation edit' WHERE id=?",
+      )
+      .run(fixture.data.accounts[0].id);
+    await desktop.sync.syncNow();
+    const descriptor = [...cloud.files.values()]
+      .filter((f) => f.name.startsWith("generation-"))
+      .at(-1)!;
+    assert.ok(descriptor);
+    cloud.files.delete(descriptor.id);
+    await assert.rejects(
+      () => fresh.sync.previewJoin(connection, secret),
+      /missing|incomplete/,
+    );
+    assert.equal(fresh.sync.status().enrolled, false);
+    assert.equal(createBackup(fresh.db, config).data.accounts.length, 0);
+  } finally {
+    desktop.db.close();
+    phone.db.close();
+    fresh.db.close();
   }
 });

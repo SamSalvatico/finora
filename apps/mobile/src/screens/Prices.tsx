@@ -35,7 +35,7 @@ export function Prices({db,config,onChanged}:{db:Database;config:BackupConfigura
         const successful=fetched.filter(r=>r.status==='success'||r.status==='reused').map(r=>r.instrumentId);
         if(successful.length){setReview(reviewPrices(db,date,successful));setSaveId(Crypto.randomUUID());}
       })} contentStyle={{minHeight:48}}>Fetch and review quotes</Button>
-      <Button mode="outlined" disabled={busy||!selected.length} onPress={()=>run(()=>{setReview(reviewPrices(db,date,selected));setSaveId(Crypto.randomUUID());})} contentStyle={{minHeight:48}}>Review cached quotes offline</Button>
+      <Button mode="outlined" disabled={busy||!selected.length} onPress={()=>run(()=>{setReview(reviewPrices(db,date,selected));setSaveId(Crypto.randomUUID());},false)} contentStyle={{minHeight:48}}>Review cached quotes offline</Button>
       {rows.map(row=><Notice key={row.instrumentId} error={row.status==='failed'}>{instruments.find(i=>i.id===row.instrumentId)?.name??row.instrumentId}: {row.status}. {row.message??(row.quote?'Quote '+row.quote:'')}</Notice>)}
     </Section>
     {review&&<Section title="Quote review">

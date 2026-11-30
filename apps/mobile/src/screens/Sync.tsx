@@ -5,6 +5,7 @@ import type { Database } from "@financial-life/data/database";
 import { mobileSync } from "../sync/runtime";
 import {
   chooseVersion,
+  googleSignInMessage,
   replacementSources,
   syncPhaseLabel,
 } from "@financial-life/sync/presentation";
@@ -105,125 +106,6 @@ export function Sync({
       </Section>
       {error && <Notice error>{error}</Notice>}
       {message && <Text accessibilityLiveRegion="polite">{message}</Text>}
-      <Section title="Google Drive connection">
-        <Notice>
-          Start the shared dataset on desktop. Transfer its connection file and
-          recovery secret separately. Google sign-in cannot recover the secret.
-        </Notice>
-        <Button
-          mode="outlined"
-          disabled={busy || status.phase === "conflict"}
-          onPress={() =>
-            run(async () => {
-              const raw = await pickBackup();
-              if (raw !== null) {
-                setConnection(JSON.stringify(raw, null, 2));
-                clearPreview();
-              }
-            })
-          }
-          contentStyle={{ minHeight: 48 }}
-        >
-          Choose desktop connection file
-        </Button>
-        <Field
-          label="Connection JSON"
-          value={connection}
-          multiline
-          onChange={(value) => {
-            setConnection(value);
-            clearPreview();
-          }}
-        />
-        <Field
-          label="Recovery secret"
-          value={secret}
-          secret
-          onChange={(value) => {
-            setSecret(value);
-            clearPreview();
-          }}
-        />
-        <Button
-          mode="outlined"
-          disabled={busy || (!status.enrolled && !connection)}
-          onPress={() =>
-            run(async () => {
-              await sync.signIn(
-                status.enrolled
-                  ? undefined
-                  : JSON.parse(connection).webClientId,
-              );
-              setMessage(
-                "Google sign-in completed. Preview the shared dataset to connect.",
-              );
-            })
-          }
-          contentStyle={{ minHeight: 48 }}
-        >
-          Sign in to Google
-        </Button>
-        <Button
-          mode="contained"
-          disabled={
-            busy || !connection || !secret || status.phase === "conflict"
-          }
-          onPress={() =>
-            run(async () => {
-              setJoin(await sync.previewJoin(JSON.parse(connection), secret));
-              setReplacement(null);
-              setConfirmed(false);
-              setSecret("");
-            })
-          }
-          contentStyle={{ minHeight: 48 }}
-        >
-          Preview shared dataset
-        </Button>
-        <Button
-          mode="outlined"
-          disabled={busy || !status.enrolled || !secret}
-          onPress={() =>
-            run(async () => {
-              await sync.restoreKey(secret);
-              setSecret("");
-              setMessage("Recovery secret restored to Android secure storage.");
-            })
-          }
-          contentStyle={{ minHeight: 48 }}
-        >
-          Restore local encryption key
-        </Button>
-        <Button
-          disabled={busy}
-          onPress={() =>
-            run(async () => {
-              await sync.signOut();
-              setMessage(
-                "Signed out on this phone. Local data and pending changes are retained.",
-              );
-            })
-          }
-          contentStyle={{ minHeight: 48 }}
-        >
-          Sign out of Google
-        </Button>
-        {status.connection && (
-          <>
-            <Text selectable>Dataset: {status.connection.datasetId}</Text>
-            <Button
-              mode="outlined"
-              disabled={busy}
-              onPress={() =>
-                run(() => shareJson(status.connection, "sync-connection"))
-              }
-              contentStyle={{ minHeight: 48 }}
-            >
-              Export connection file
-            </Button>
-          </>
-        )}
-      </Section>
       {status.blocked && status.phase === "conflict" && (
         <Section title="Resolve conflicting records">
           <Notice>
@@ -324,6 +206,123 @@ export function Sync({
           )}
         </Section>
       )}
+      <Section title="Google Drive connection">
+        <Notice>
+          Start the shared dataset on desktop. Transfer its connection file and
+          recovery secret separately. Google sign-in cannot recover the secret.
+        </Notice>
+        <Button
+          mode="outlined"
+          disabled={busy || status.phase === "conflict"}
+          onPress={() =>
+            run(async () => {
+              const raw = await pickBackup();
+              if (raw !== null) {
+                setConnection(JSON.stringify(raw, null, 2));
+                clearPreview();
+              }
+            })
+          }
+          contentStyle={{ minHeight: 48 }}
+        >
+          Choose desktop connection file
+        </Button>
+        <Field
+          label="Connection JSON"
+          value={connection}
+          multiline
+          onChange={(value) => {
+            setConnection(value);
+            clearPreview();
+          }}
+        />
+        <Field
+          label="Recovery secret"
+          value={secret}
+          secret
+          onChange={(value) => {
+            setSecret(value);
+            clearPreview();
+          }}
+        />
+        <Button
+          mode="outlined"
+          disabled={busy || (!status.enrolled && !connection)}
+          onPress={() =>
+            run(async () => {
+              const result = await sync.signIn(
+                status.enrolled
+                  ? undefined
+                  : JSON.parse(connection).webClientId,
+              );
+              setMessage(googleSignInMessage(result));
+            })
+          }
+          contentStyle={{ minHeight: 48 }}
+        >
+          Sign in to Google
+        </Button>
+        <Button
+          mode="contained"
+          disabled={
+            busy || !connection || !secret || status.phase === "conflict"
+          }
+          onPress={() =>
+            run(async () => {
+              setJoin(await sync.previewJoin(JSON.parse(connection), secret));
+              setReplacement(null);
+              setConfirmed(false);
+              setSecret("");
+            })
+          }
+          contentStyle={{ minHeight: 48 }}
+        >
+          Preview shared dataset
+        </Button>
+        <Button
+          mode="outlined"
+          disabled={busy || !status.enrolled || !secret}
+          onPress={() =>
+            run(async () => {
+              await sync.restoreKey(secret);
+              setSecret("");
+              setMessage("Recovery secret restored to Android secure storage.");
+            })
+          }
+          contentStyle={{ minHeight: 48 }}
+        >
+          Restore local encryption key
+        </Button>
+        <Button
+          disabled={busy}
+          onPress={() =>
+            run(async () => {
+              await sync.signOut();
+              setMessage(
+                "Signed out on this phone. Local data and pending changes are retained.",
+              );
+            })
+          }
+          contentStyle={{ minHeight: 48 }}
+        >
+          Sign out of Google
+        </Button>
+        {status.connection && (
+          <>
+            <Text selectable>Dataset: {status.connection.datasetId}</Text>
+            <Button
+              mode="outlined"
+              disabled={busy}
+              onPress={() =>
+                run(() => shareJson(status.connection, "sync-connection"))
+              }
+              contentStyle={{ minHeight: 48 }}
+            >
+              Export connection file
+            </Button>
+          </>
+        )}
+      </Section>
       {status.enrolled && status.phase !== "conflict" && (
         <Section title="Replacement generation">
           <Notice>

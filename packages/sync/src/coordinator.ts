@@ -186,6 +186,17 @@ export function createCoordinator(options: Options) {
       operations.delete(db);
     }
   }
+  function authorizationFailed() {
+    const message =
+      "Google Drive access is unavailable. Sign in again or retry secure storage. Local records and pending changes were retained.";
+    putProperty(db, "progress", {
+      ...progress(),
+      phase: "failed",
+      lastError: message,
+      message,
+    });
+    return status();
+  }
   async function newId() {
     return hex(await crypto.randomBytes(16));
   }
@@ -251,7 +262,17 @@ export function createCoordinator(options: Options) {
       items.map((b) => b.batch),
       validate,
     );
-    if (result.status !== "ready")
+    const publications = snapshot.documents
+      .map((d) => d.document)
+      .filter(
+        (d): d is Publication =>
+          d.kind === "publication" && d.generation === generation.id,
+      );
+    const concurrent = concurrentResolutions(
+      publications,
+      new Map(items.map((b) => [b.batch.id, b.batch])),
+    );
+    if (result.status !== "ready" || concurrent)
       throw new Error(
         "The shared dataset has unresolved conflicts or incomplete financial history. Resolve it on a connected device first.",
       );
@@ -396,6 +417,7 @@ export function createCoordinator(options: Options) {
       const c = validateConnection(raw),
         key = parseRecoverySecret(secret),
         snapshot = await downloadSnapshot(db, drive, crypto, key, c);
+      checkKnown(snapshot, c);
       if (snapshot.selection.status !== "ready")
         throw new Error(
           "Shared generations are incomplete or conflicted. Resolve them on a connected device first.",
@@ -443,6 +465,7 @@ export function createCoordinator(options: Options) {
         key,
         p.connection,
       );
+      checkKnown(snapshot, p.connection);
       if (
         snapshot.selection.status !== "ready" ||
         remoteFingerprint(snapshot, snapshot.selection.generation) !==
@@ -642,7 +665,15 @@ export function createCoordinator(options: Options) {
       blocked: s.blocked,
       kind: details?.kind,
       conflicts: details?.conflicts ?? [],
-      records: { local: capture().data, observed: s.enrolled ? allBatches(db, identity().generationId).map(b => ({batchId: b.id, changes: b.changes})) : [] },
+      records: {
+        local: capture().data,
+        observed: s.enrolled
+          ? allBatches(db, identity().generationId).map((b) => ({
+              batchId: b.id,
+              changes: b.changes,
+            }))
+          : [],
+      },
       message: details?.message ?? s.reason,
       frontier: s.frontier,
     };
@@ -872,6 +903,7 @@ export function createCoordinator(options: Options) {
     return validate(JSON.parse(row.backup_json));
   }
   return {
+    authorizationFailed,
     status,
     connection,
     prepareEnrollment,

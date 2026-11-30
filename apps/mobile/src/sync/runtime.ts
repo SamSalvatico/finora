@@ -72,6 +72,7 @@ function buildMobileSync(db: Database) {
       },
     },
     verify: (token) => verifyDriveToken(token, nativeFetch),
+    onAccessFailure: () => core.authorizationFailed(),
   });
   const core = createCoordinator({
     db,

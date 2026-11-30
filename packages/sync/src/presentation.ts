@@ -49,3 +49,12 @@ export function replacementSources(details: unknown): string[] {
       : [],
   );
 }
+
+export function googleSignInMessage(result: {
+  connected: boolean;
+  cancelled?: boolean;
+}) {
+  return result.connected
+    ? "Google sign-in completed. Preview the shared dataset to connect."
+    : "Google sign-in was cancelled. Local data and pending changes were retained.";
+}

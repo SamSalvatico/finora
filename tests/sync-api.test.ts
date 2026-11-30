@@ -60,6 +60,13 @@ test("API conflicts block financial entry points while reviews and backups remai
       assert.equal(r.statusCode, 409, r.body);
       assert.equal(r.json().code, "sync_read_only");
     }
+    const quotes = await app.inject({
+      method: "POST",
+      url: "/api/eodhd/review",
+      headers: { host: "localhost" },
+      payload: { date: "2026-10-30", ids: ["a"] },
+    });
+    assert.equal(quotes.statusCode, 200, quotes.body);
     const review = await app.inject("/api/reviews/2026-09");
     assert.equal(review.statusCode, 200, review.body);
     assert.equal(review.json().accounts[0].account.id, "a");
@@ -147,6 +154,43 @@ test("sync status works offline and control routes enforce local origin, schema 
     const connection = await app.inject("/api/sync/connection");
     assert.equal(connection.statusCode, 200, connection.body);
     assert.equal(connection.json(), null);
+  } finally {
+    await app.close();
+    db.close();
+  }
+});
+
+test("cached quote review remains readable on a blocked populated replica", async () => {
+  const { readFileSync } = await import("node:fs");
+  const { previewRestore, restoreBackup } =
+    await import("@financial-life/data/node/backups");
+  const fixture = JSON.parse(
+    readFileSync("apps/mobile/src/native-fixture.json", "utf8"),
+  ).backup;
+  const db = openDatabase(":memory:"),
+    config = { staleDays: 7, priceDateGapDays: 7 };
+  const preview = previewRestore(db, fixture, config);
+  restoreBackup(db, fixture, config, preview.token, "cached-fixture");
+  const app = buildApp({ db });
+  try {
+    await app.ready();
+    enrollReplica(
+      db,
+      { datasetId: "cached-test", generationId: "one" },
+      createBackup(db, config),
+    );
+    blockReplica(db, "Persistent conflict", { kind: "records" }, []);
+    const before = createBackup(db, config).data,
+      quote = fixture.data.eodhd_results[0];
+    const result = await app.inject({
+      method: "POST",
+      url: "/api/eodhd/review",
+      headers: { host: "localhost" },
+      payload: { date: quote.date, ids: [quote.instrument_id] },
+    });
+    assert.equal(result.statusCode, 200, result.body);
+    assert.equal(result.json().rows[0].quote, quote.quote);
+    assert.deepEqual(createBackup(db, config).data, before);
   } finally {
     await app.close();
     db.close();

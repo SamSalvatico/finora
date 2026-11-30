@@ -19,8 +19,10 @@ export function createDesktopAuthorization({
   authorize = authorizeDesktop,
   refresh = refreshAccessToken,
   verify = verifyDriveToken,
+  onAccessFailure,
 }: {
   vault: SecureStorage;
+  onAccessFailure?: () => void;
   configuration: () => Configuration;
   authorize?: (config: OAuthConfig) => Promise<Tokens>;
   refresh?: (config: OAuthConfig, token: string) => Promise<string>;
@@ -62,7 +64,12 @@ export function createDesktopAuthorization({
       throw new Error("A Google authorization operation is already running");
     busy = true;
     try {
-      exchangeToken = await accessToken();
+      try {
+        exchangeToken = await accessToken();
+      } catch (error) {
+        onAccessFailure?.();
+        throw error;
+      }
       return await operation();
     } finally {
       exchangeToken = null;

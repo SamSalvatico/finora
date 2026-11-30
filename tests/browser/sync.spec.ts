@@ -21,7 +21,7 @@ const connection = {
 const record = { table: "accounts", key: ["fictional-account"] };
 const versions = [
   {
-    batchId: "a",
+    batchId: "a".repeat(64),
     rows: [
       {
         id: "fictional-account",
@@ -34,7 +34,7 @@ const versions = [
       },
     ],
   },
-  { batchId: "b", rows: null },
+  { batchId: "b".repeat(64), rows: null },
 ];
 async function setup(
   page: Page,
@@ -75,16 +75,26 @@ test("desktop enrollment confirms secret retention and exports a secret-free con
   const state = { ...base };
   let confirmed = false;
   await setup(page, state, (action, body) => {
-    if (action === "enroll/preview")
+    if (action === "enroll/preview") {
+      Object.assign(state, {
+        phase: "preparing",
+        message: "Save the recovery secret separately before publishing",
+      });
       return {
         token: "preview",
         secret: "fictional-recovery-secret-12345678",
         connection,
       };
+    }
     if (action === "enroll/confirm") {
       expect(body.suffix).toBe("12345678");
       confirmed = true;
-      Object.assign(state, { enrolled: true, connection, phase: "up-to-date" });
+      Object.assign(state, {
+        enrolled: true,
+        connection,
+        phase: "up-to-date",
+        message: "Exchanged the changes observed during this operation",
+      });
       return state;
     }
   });
@@ -94,7 +104,10 @@ test("desktop enrollment confirms secret retention and exports a secret-free con
   await page
     .getByRole("button", { name: "Prepare desktop enrollment" })
     .click();
-  await page.screenshot({path:".impeccable/review/sync-enrollment-desktop.png",fullPage:true});
+  await page.screenshot({
+    path: ".impeccable/review/sync-enrollment-desktop.png",
+    fullPage: true,
+  });
   const publish = page.getByRole("button", {
     name: "Confirm retention and publish",
   });
@@ -125,7 +138,15 @@ test("conflicts retain failed corrections and permit financial browsing and expo
 }) => {
   await setup(
     page,
-    { ...base, enrolled: true, blocked: true, phase: "conflict", connection },
+    {
+      ...base,
+      enrolled: true,
+      blocked: true,
+      phase: "conflict",
+      message: "Resolve the complete conflicting records before editing",
+      reason: "Concurrent financial record changes",
+      connection,
+    },
     (action) =>
       action === "resolve"
         ? new Error(
@@ -143,7 +164,10 @@ test("conflicts retain failed corrections and permit financial browsing and expo
   await page
     .getByRole("button", { name: "Use version 1 for record 1" })
     .click();
-  await page.screenshot({path:".impeccable/review/sync-conflict-desktop.png",fullPage:true});
+  await page.screenshot({
+    path: ".impeccable/review/sync-conflict-desktop.png",
+    fullPage: true,
+  });
   const draft = page.getByLabel("Complete record corrections (JSON)");
   const value = await draft.inputValue();
   await page
@@ -211,10 +235,28 @@ test("joining requires a preview and explicit recovery-copy confirmation", async
   expect(applies).toBe(1);
 });
 
-test('Sync layout remains readable at compact width',async({page})=>{
- await page.setViewportSize({width:412,height:915});
- await setup(page,{...base,enrolled:true,blocked:true,phase:'conflict',connection});
- await page.getByRole('button',{name:'Review current conflicts'}).click();
- await page.screenshot({path:'.impeccable/review/sync-conflict-compact.png',fullPage:true});
- expect(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth)).toBe(true);
+test("Sync layout remains readable at compact width", async ({ page }) => {
+  await page.setViewportSize({ width: 412, height: 915 });
+  await setup(page, {
+    ...base,
+    enrolled: true,
+    blocked: true,
+    phase: "conflict",
+    message: "Resolve the complete conflicting records before editing",
+    reason: "Concurrent financial record changes",
+    connection,
+  });
+  await page.getByRole("button", { name: "Review current conflicts" }).click();
+  await expect(
+    page.getByLabel("Complete record corrections (JSON)"),
+  ).toBeVisible();
+  await page.screenshot({
+    path: ".impeccable/review/sync-conflict-compact.png",
+    fullPage: true,
+  });
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= window.innerWidth,
+    ),
+  ).toBe(true);
 });

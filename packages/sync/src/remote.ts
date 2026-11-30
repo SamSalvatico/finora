@@ -118,6 +118,24 @@ export async function downloadSnapshot(
       throw new Error("Sync: same identity has different immutable bytes");
     seen.set(id, wire);
   }
+  const generations = new Map(
+    documents.flatMap(({ document }) =>
+      document.kind === "generation" ? [[document.id, document] as const] : [],
+    ),
+  );
+  for (const { document } of documents)
+    if (document.kind === "publication") {
+      const generation = generations.get(document.generation);
+      if (!generation)
+        throw new Error(
+          "Sync: publication generation descriptor is missing; retry the complete download",
+        );
+      if (
+        document.datasetId !== generation.datasetId ||
+        document.generationId !== generation.generationId
+      )
+        throw new Error("Sync: publication generation differs");
+    }
   db.transaction(() => {
     for (const file of fetched)
       db.prepare(

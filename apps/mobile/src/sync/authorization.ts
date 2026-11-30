@@ -8,8 +8,10 @@ type Provider = {
 export function createMobileAuthorization({
   provider,
   verify,
+  onAccessFailure,
 }: {
   provider: Provider;
+  onAccessFailure?: () => void;
   verify: (token: string) => Promise<void>;
 }) {
   let token: string | null = null,
@@ -55,6 +57,7 @@ export function createMobileAuthorization({
         token = await provider.accessToken();
         await verify(token);
       } catch {
+        onAccessFailure?.();
         throw new Error(
           "Google Drive access is unavailable. Sign in again; local data and pending edits were retained.",
         );

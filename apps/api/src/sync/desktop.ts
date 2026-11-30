@@ -46,6 +46,7 @@ export function createDesktopSync(db: Database) {
     auth = createDesktopAuthorization({
       vault,
       configuration: loadSyncConfiguration,
+      onAccessFailure: () => core.authorizationFailed(),
     });
   const core = createCoordinator({
     db,

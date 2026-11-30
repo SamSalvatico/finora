@@ -44,3 +44,17 @@ test("status limits success claims and exposes every concurrent replacement", ()
     ["new"],
   );
 });
+
+test("dismissed Google consent cannot claim sign-in completed", async () => {
+  const { googleSignInMessage } =
+    await import("../packages/sync/src/presentation.ts");
+  assert.match(
+    googleSignInMessage({ connected: false, cancelled: true }),
+    /cancelled/i,
+  );
+  assert.doesNotMatch(
+    googleSignInMessage({ connected: false, cancelled: true }),
+    /completed/i,
+  );
+  assert.match(googleSignInMessage({ connected: true }), /completed/i);
+});

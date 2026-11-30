@@ -125,7 +125,7 @@ function Workspace({initialView,onViewChange}:{initialView:View;onViewChange:(v:
             </p>
           </nav>
           <main id="main">
-            {syncStatus?.blocked&&<p className="notice" role="status">Sync needs a decision. Financial views and export remain available. Ordinary edits, imports and quote saves are disabled. <button onClick={()=>setView("sync")}>Open Sync</button></p>}
+            {syncStatus?.blocked&&<p className="notice" role="status">Sync needs a decision. Financial views and export remain available. Ordinary edits, imports and quote saves are disabled. {view!=="sync"&&<button onClick={()=>setView("sync")}>Open Sync</button>}</p>}
             {error && (
               <p role="alert" className="error-list">
                 {error}

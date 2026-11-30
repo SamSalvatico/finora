@@ -1,3 +1,4 @@
+import {nativeSyncChecks} from './sync/native-checks';
 import { useEffect, useState } from 'react';
 import { Linking, ScrollView, Text } from 'react-native';
 import { File, Paths } from 'expo-file-system';
@@ -24,6 +25,7 @@ async function checks(phase:string,log:(message:string)=>void){
       log('PASS: force-stop rollback, previous dataset, recovery and not-applied receipt survive process death');
       return;
     }
+    await nativeSyncChecks(log);
     const preview=backups.previewRestore(db,fixture.backup,config);
     backups.restoreBackup(db,fixture.backup,config,preview.token,'native-'+Date.now());
     equal(backups.createBackup(db,config).data,fixture.backup.data,'complete 20-table import');
@@ -58,10 +60,10 @@ async function checks(phase:string,log:(message:string)=>void){
     const serialized=JSON.stringify(exported);
     for(let offset=0;offset<serialized.length;offset+=2500)console.log('FL_EXPORT '+serialized.slice(offset,offset+2500));
     log('PASS: edited native export retains complete desktop evidence');
-    const p=backups.previewRestore(db,fixture.backup,config);
-    backups.restoreBackup(db,fixture.backup,config,p.token,'retry-'+phase);
+    const p=backups.previewRestore(db,fixture.backup,config),retryId='native-retry-'+Date.now();
+    backups.restoreBackup(db,fixture.backup,config,p.token,retryId);
     const recovery=backups.backupStatus(db).recovery;
-    backups.restoreBackup(db,fixture.backup,config,p.token,'retry-'+phase);
+    backups.restoreBackup(db,fixture.backup,config,p.token,retryId);
     equal(backups.backupStatus(db).recovery,recovery,'restore retry recovery');
     log('PASS: restore retry does not rotate recovery');
     if(phase==='prepare-crash'){

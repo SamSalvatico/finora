@@ -22,7 +22,13 @@ export function downloadSync(value: unknown, label: string) {
   link.click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
-export function Sync({ onStatus, currentStatus }: { onStatus: (s: SyncStatus) => void; currentStatus: SyncStatus|null }) {
+export function Sync({
+  onStatus,
+  currentStatus,
+}: {
+  onStatus: (s: SyncStatus) => void;
+  currentStatus: SyncStatus | null;
+}) {
   const [status, setStatus] = useState<SyncStatus | null>(null),
     [busy, setBusy] = useState(false),
     [error, setError] = useState(""),
@@ -40,7 +46,9 @@ export function Sync({ onStatus, currentStatus }: { onStatus: (s: SyncStatus) =>
   const [recoveries, setRecoveries] = useState<
     { id: string; createdAt: string; counts: Record<string, number> }[]
   >([]);
-  useEffect(()=>{if(currentStatus)setStatus(currentStatus);},[currentStatus]);
+  useEffect(() => {
+    if (currentStatus) setStatus(currentStatus);
+  }, [currentStatus]);
   async function refresh() {
     const s = await request<SyncStatus>("/api/sync/status");
     setStatus(s);
@@ -130,6 +138,112 @@ export function Sync({ onStatus, currentStatus }: { onStatus: (s: SyncStatus) =>
         <p role="status" className="notice">
           {message}
         </p>
+      )}
+      {status?.blocked && status.phase === "conflict" && (
+        <section>
+          <h2>Resolve conflicting records</h2>
+          <p>
+            Financial views remain readable. Ordinary edits, imports and quote
+            saves are disabled until all linked records pass validation.
+          </p>
+          <button
+            disabled={busy}
+            onClick={() =>
+              void run(async () => {
+                setResolution(await request("/api/sync/resolution"));
+              })
+            }
+          >
+            Review current conflicts
+          </button>
+          {resolution && (
+            <>
+              <p>{resolution.message}</p>
+              {resolution.conflicts.map((c, i) => (
+                <section className="sync-conflict" key={i}>
+                  <h3>
+                    {c.record.table} · {c.record.key.join(" / ")}
+                  </h3>
+                  <div className="sync-versions">
+                    {c.versions.map((v, j) => (
+                      <div key={v.batchId}>
+                        <h4>Version {j + 1}</h4>
+                        <p className="field-help">
+                          Batch <code>{v.batchId}</code>
+                        </p>
+                        <pre>{JSON.stringify(v.rows, null, 2)}</pre>
+                        {v.rows === null && (
+                          <p>This version deletes the complete record.</p>
+                        )}
+                        <button
+                          disabled={busy}
+                          onClick={() =>
+                            void run(async () =>
+                              setDraft(chooseVersion(draft, c.record, v.rows)),
+                            )
+                          }
+                        >
+                          Use version {j + 1} for record {i + 1}
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                </section>
+              ))}
+              <details>
+                <summary>
+                  All observed records and local data for linked corrections
+                </summary>
+                <pre>{JSON.stringify(resolution.records, null, 2)}</pre>
+              </details>
+              <label className="field">
+                Complete record corrections (JSON)
+                <textarea
+                  rows={16}
+                  value={draft}
+                  onChange={(e) => setDraft(e.target.value)}
+                  spellCheck={false}
+                />
+              </label>
+              <p className="field-help">
+                Each entry has table, key and rows. Use a complete row
+                collection, or null to delete. Include linked corrections
+                together. The complete dataset is validated before saving. An
+                empty array confirms concurrent resolutions only when their
+                combined data is valid.
+              </p>
+              <div className="form-actions">
+                <button
+                  className="primary"
+                  disabled={busy}
+                  onClick={() =>
+                    void run(async () => {
+                      await action("resolve", {
+                        token: resolution.token,
+                        changes: JSON.parse(draft),
+                      });
+                      setResolution(null);
+                      setDraft("[]");
+                    })
+                  }
+                >
+                  Validate and save resolution
+                </button>
+                <button
+                  disabled={busy}
+                  onClick={() =>
+                    downloadSync(
+                      { token: resolution.token, changes: draft },
+                      "resolution-draft",
+                    )
+                  }
+                >
+                  Export correction draft
+                </button>
+              </div>
+            </>
+          )}
+        </section>
       )}
       <section>
         <h2>Google Drive connection</h2>
@@ -347,112 +461,6 @@ export function Sync({ onStatus, currentStatus }: { onStatus: (s: SyncStatus) =>
           </div>
         </fieldset>
       </section>
-      {status?.blocked && status.phase === "conflict" && (
-        <section>
-          <h2>Resolve conflicting records</h2>
-          <p>
-            Financial views remain readable. Ordinary edits, imports and quote
-            saves are disabled until all linked records pass validation.
-          </p>
-          <button
-            disabled={busy}
-            onClick={() =>
-              void run(async () => {
-                setResolution(await request("/api/sync/resolution"));
-              })
-            }
-          >
-            Review current conflicts
-          </button>
-          {resolution && (
-            <>
-              <p>{resolution.message}</p>
-              {resolution.conflicts.map((c, i) => (
-                <section className="sync-conflict" key={i}>
-                  <h3>
-                    {c.record.table} · {c.record.key.join(" / ")}
-                  </h3>
-                  <div className="sync-versions">
-                    {c.versions.map((v, j) => (
-                      <div key={v.batchId}>
-                        <h4>Version {j + 1}</h4>
-                        <p className="field-help">
-                          Batch <code>{v.batchId}</code>
-                        </p>
-                        <pre>{JSON.stringify(v.rows, null, 2)}</pre>
-                        {v.rows === null && (
-                          <p>This version deletes the complete record.</p>
-                        )}
-                        <button
-                          disabled={busy}
-                          onClick={() =>
-                            void run(async () =>
-                              setDraft(chooseVersion(draft, c.record, v.rows)),
-                            )
-                          }
-                        >
-                          Use version {j + 1} for record {i + 1}
-                        </button>
-                      </div>
-                    ))}
-                  </div>
-                </section>
-              ))}
-              <details>
-                <summary>
-                  All observed records and local data for linked corrections
-                </summary>
-                <pre>{JSON.stringify(resolution.records, null, 2)}</pre>
-              </details>
-              <label className="field">
-                Complete record corrections (JSON)
-                <textarea
-                  rows={16}
-                  value={draft}
-                  onChange={(e) => setDraft(e.target.value)}
-                  spellCheck={false}
-                />
-              </label>
-              <p className="field-help">
-                Each entry has table, key and rows. Use a complete row
-                collection, or null to delete. Include linked corrections
-                together. The complete dataset is validated before saving. An
-                empty array confirms concurrent resolutions only when their
-                combined data is valid.
-              </p>
-              <div className="form-actions">
-                <button
-                  className="primary"
-                  disabled={busy}
-                  onClick={() =>
-                    void run(async () => {
-                      await action("resolve", {
-                        token: resolution.token,
-                        changes: JSON.parse(draft),
-                      });
-                      setResolution(null);
-                      setDraft("[]");
-                    })
-                  }
-                >
-                  Validate and save resolution
-                </button>
-                <button
-                  disabled={busy}
-                  onClick={() =>
-                    downloadSync(
-                      { token: resolution.token, changes: draft },
-                      "resolution-draft",
-                    )
-                  }
-                >
-                  Export correction draft
-                </button>
-              </div>
-            </>
-          )}
-        </section>
-      )}
       {status?.enrolled && status.phase !== "conflict" && (
         <section>
           <h2>Replacement generation</h2>
