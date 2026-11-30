@@ -37,7 +37,7 @@ test('manual cash choice previews an estimate, survives uncertain save, and rese
 test('mobile shows unknown and negative estimates and snapshot coverage', async ({ page, request }, testInfo) => {
   await page.setViewportSize({ width: 390, height: 844 });
   const { a, i } = await seed(request, 'cash-mobile');
-  await page.goto('/'); await page.getByRole('button', { name: 'Transactions', exact: true }).click();
+  await page.goto('/'); await page.getByRole('button', { name: 'Menu', exact: true }).click(); await page.getByRole('button', { name: 'Transactions', exact: true }).click();
   await fillTransaction(page, a.name, i.name);
   await page.getByRole('checkbox', { name: 'Adjust broker cash' }).check();
   const preview = page.getByRole('status', { name: 'Cash adjustment preview' });

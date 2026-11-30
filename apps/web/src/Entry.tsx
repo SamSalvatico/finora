@@ -12,7 +12,6 @@ import type {
   RowError,
 } from "@financial-life/domain/contracts";
 import { displayDate, draftToRow } from "@financial-life/domain/input";
-import { useDesktop } from "./useDesktop.ts";
 import { Picker } from "./Picker.tsx";
 import { request, write, RequestError, formatNumber, money } from "./api.ts";
 import { useRecordEditor } from "./useRecordEditor.ts";
@@ -92,7 +91,7 @@ export function Entry({
   const eligibleCash = account?.kind === "broker" && account.holdsCash;
   const retainedAdjustment = editing && "cashAdjustment" in editing && editing.cashAdjustment && "accountId" in editing && editing.accountId === draft.accountId;
   const [optionalOpen, setOptionalOpen] = useState(initialState?.optionalOpen ?? !!(draft.transactionRef || draft.note));
-  const desktop = useDesktop();
+  const [moreColumns, setMoreColumns] = useState(false);
   const definition = entryTable(kind, accounts, instruments);
   const tableView = useTableView(definition, records);
   const [loaded, setLoaded] = useState(false);
@@ -403,7 +402,7 @@ export function Entry({
     </fieldset>;
   }
   return (
-    <section>
+    <section className={"record-workspace " + (kind === "transactions" ? "transaction-workspace " : "") + (editor.isOpen ? "editor-open " : "") + (moreColumns ? "expanded-columns" : "compact-columns")}>
       <div className="section-heading">
         <div>
           <h1>
@@ -415,7 +414,7 @@ export function Entry({
           </h1>
           <p>
             {kind === "transactions"
-              ? "Record purchases and disposals. New transactions fill missing instrument prices for the transaction date."
+              ? "Your investment purchases and disposals. Saved quotes fill missing prices on the transaction date."
               : kind === "prices"
                 ? "Record or edit dated prices. New transactions fill missing prices using their quotes; existing prices are preserved."
                 : "Record bank and broker balances independently of investment transactions."}
@@ -434,9 +433,10 @@ export function Entry({
           Create an account and instrument in Accounts & instruments to begin.
         </p>
       )}
+      <div className="records-surface">
       <div className="record-heading">
         <h2>Saved {kind === "cash" ? "cash snapshots" : kind}</h2>
-        <button disabled={readOnly}
+        <button className="primary" disabled={readOnly}
           ref={editor.toggleRef}
           type="button"
           aria-expanded={editor.isOpen}
@@ -458,6 +458,7 @@ export function Entry({
           ))}
         </div>
       )}
+      <div className="records-body">
       <div ref={editor.panelRef} id={kind + "-editor"} hidden={!editor.isOpen} className="entry-panel">
         <div className="toolbar">
           <h2>{editing ? "Edit " + singular : "New " + singular}</h2>
@@ -476,7 +477,8 @@ export function Entry({
             if (e.key === "Escape") cancel();
           }}
         >
-          {desktop ? <div className="entry-groups">
+          <div className="editor-fields-scroll">
+          <div className="entry-groups">
             {kind === "transactions" ? <>
               {fieldGroup("Trade details", fields.slice(0, 4), "entry-identity")}
               {fieldGroup("Amounts", fields.slice(4, 8), "entry-amounts")}
@@ -484,29 +486,9 @@ export function Entry({
             {kind === "transactions" && <details className="entry-optional" open={optionalOpen} onToggle={event => setOptionalOpen(event.currentTarget.open)}>
               <summary>Reference and note (optional)</summary>
               {fieldGroup("Record details", fields.slice(8))}
+              {editing && <p className="field-help">Record ID: <code>{keyFor(editing)}</code></p>}
             </details>}
-          </div> : (
-          <div className="table-scroll">
-            <table className="entry-table">
-              <thead>
-                <tr>
-                  {fields.map((field) => (
-                    <th key={field}>{labels[field]}</th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                <tr>
-                  {fields.map((field) => (
-                    <td key={field}>
-                      {renderField(field)}
-                    </td>
-                  ))}
-                </tr>
-              </tbody>
-            </table>
           </div>
-          )}
           {draft.instrumentId && kind !== "cash" && (
             <p className="field-help" id={kind + "-amount-help"}>
               {instruments.find((i) => i.id === draft.instrumentId)
@@ -543,6 +525,7 @@ export function Entry({
               </div>}
             </div>
           )}
+          </div>
           <div className="form-actions">
             <button className="primary" disabled={readOnly || busy} type="submit">
               {busy ? "Saving…" : editing ? "Save changes" : "Save " + singular}
@@ -557,11 +540,14 @@ export function Entry({
           </div>
         </form>
       </div>
+      <div className="records-ledger">
       <p className="field-help">
         {kind === "transactions"
           ? "Same-day records follow their explicit order. Use Move earlier / later to correct it."
           : "Edit an observation to correct its date or value; existing dates are never overwritten implicitly."}
       </p>
+      {kind === "transactions" && <div className="record-sort-controls"><label className="field">Sort records<select aria-label="Sort transactions" value={tableView.state.sort?.field ?? ""} onChange={event => event.target.value ? tableView.toggleSort(event.target.value) : tableView.resetSort()}><option value="">Default order</option>{definition.fields.filter(field => field.sortable !== false).map(field => <option key={field.id} value={field.id}>{field.label}</option>)}</select></label>{tableView.state.sort && <button type="button" onClick={() => tableView.toggleSort(tableView.state.sort!.field)}>Order: {tableView.state.sort.direction === "asc" ? "ascending" : "descending"}</button>}</div>}
+      {kind === "transactions" && <button type="button" className="column-toggle" aria-pressed={moreColumns} onClick={() => setMoreColumns(!moreColumns)}>{moreColumns ? "Fewer columns" : "More columns"}</button>}
       {loaded && <TableControls definition={definition} view={tableView} />}
       {kind === "transactions" && tableView.active && <p className="field-help">Reset filters and restore default order to change transaction sequence.</p>}
       {records.length ? (
@@ -593,42 +579,44 @@ export function Entry({
             </thead>
             <tbody>
               {tableView.rows.map((row) => (
-                <tr key={keyFor(row)}>
-                  <td>{displayDate(row.date)}</td>
+                <tr key={keyFor(row)} className={editing && keyFor(editing) === keyFor(row) ? "selected-record" : undefined}>
+                  <td data-label="Date">{displayDate(row.date)}</td>
                   {"accountId" in row && (
-                    <td className="record-name">
+                    <td className="record-name" data-label="Account">
                       {accounts.find((a) => a.id === row.accountId)?.name}
                     </td>
                   )}
                   {"instrumentId" in row && (
-                    <td className="record-name">
-                      {instruments.find((i) => i.id === row.instrumentId)?.name}
+                    <td className="record-name" data-label="Instrument">
+                      <strong>{instruments.find((i) => i.id === row.instrumentId)?.name}</strong>
+                      {"accountId" in row && <small className="transaction-context">{displayDate(row.date)} · {accounts.find(a => a.id === row.accountId)?.name}</small>}
                     </td>
                   )}
                   {"action" in row && (
                     <>
-                      <td className="desktop-numeric">{row.withinDayOrder}</td>
-                      <td>{row.action}</td>
-                      <td className="numeric">{formatNumber(row.quantity)}</td>
+                      <td className="desktop-numeric" data-label="Order">{row.withinDayOrder}</td>
+                      <td data-label="Action"><span className={"trade-kind trade-" + row.action}>{row.action}</span></td>
+                      <td className="numeric" data-label="Quantity / nominal">{formatNumber(row.quantity)}</td>
                     </>
                   )}
-                  <td className="numeric">
+                  <td className="numeric" data-label={kind === "cash" ? "Balance" : "Quote"}>
                     {formatNumber("balance" in row ? row.balance : row.quote)}
                   </td>
                   {"fee" in row && (
                     <>
-                      <td className="numeric">{formatNumber(row.fee)}</td>
-                      <td className="numeric">
+                      <td className="numeric" data-label="Fee">{formatNumber(row.fee)}</td>
+                      <td className="numeric" data-label="Settlement">
                         {formatNumber(effectiveSettlement(row, instruments))}
                       </td>
-                      <td>{row.transactionRef ?? ""}</td>
+                      <td data-label="Reference">{row.transactionRef ?? ""}</td>
                     </>
                   )}
-                  {"action" in row && <td>{row.cashAdjustment ? "Enabled" : "None"}</td>}
+                  {"action" in row && <td data-label="Cash adjustment">{row.cashAdjustment ? "Enabled" : "None"}</td>}
                   <td className="row-action-cell">
                     <div className="row-actions">
                       <button disabled={readOnly} onClick={(e) => edit(row, e.currentTarget)}>Edit</button>
-                      <button disabled={readOnly} onClick={() => void remove(row)}>Delete</button>
+                      {kind === "transactions" ? <details className="row-more"><summary>More<span className="sr-only"> record actions</span></summary><div className="row-more-actions">
+                      <button className="danger-action" disabled={readOnly} onClick={() => void remove(row)}>Delete</button>
                       {"action" in row && (
                         <>
                           <button
@@ -647,6 +635,7 @@ export function Entry({
                           </button>
                         </>
                       )}
+                      </div></details> : <button className="danger-action" disabled={readOnly} onClick={() => void remove(row)}>Delete</button>}
                     </div>
                   </td>
                 </tr>
@@ -660,6 +649,7 @@ export function Entry({
           your first historical row above.
         </p>
       )}
+      </div></div></div>
     </section>
   );
 }

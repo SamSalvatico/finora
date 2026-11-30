@@ -4,7 +4,7 @@
 
 ## Platform
 
-web
+Responsive web and native Android (React Native). iOS is not configured.
 
 ## Users
 
@@ -16,11 +16,14 @@ Track investment history and cash balances across bank and broker accounts. Help
 
 ## Operating Context
 
-The current product is a local browser application. The user enters, imports, reviews, and corrects financial records.
+The current product includes a local browser application and a native Android companion. The user enters, imports, reviews, and corrects financial records.
+The native companion keeps records available offline. Sync connects configured replicas; conflicts can require a user decision.
 
 ## Capabilities and Constraints
 
 - Investment transactions reconstruct holdings. Cash balance snapshots remain independent of those transactions.
+- Optional transaction-linked cash adjustments calculate cash from snapshots without changing the snapshots.
+- Web retains its existing financial and data destinations. Native provides Overview, Records, Prices, Transfer, and Sync.
 - The reporting currency is EUR.
 - Wealth change and investment return have different meanings. Use the definitions in [GLOSSARY.md](GLOSSARY.md).
 - Repeated record entry and accurate financial comparisons are core tasks.

@@ -1,15 +1,26 @@
 import { MD3DarkTheme, MD3LightTheme } from 'react-native-paper';
+
 export function ledgerTheme(dark: boolean) {
-  const base=dark?MD3DarkTheme:MD3LightTheme;
-  return {...base,roundness:2,colors:{...base.colors,...(dark?{
-    primary:'#91cfd1',onPrimary:'#003638',primaryContainer:'#174e52',onPrimaryContainer:'#b5eced',
-    secondaryContainer:'#334b4e',onSecondaryContainer:'#d4e6e7',background:'#11191b',surface:'#11191b',
-    surfaceVariant:'#344549',onSurface:'#dfE5e5',onSurfaceVariant:'#b9cace',outline:'#869b9f',
-    elevation:{...base.colors.elevation,level2:'#203033'},
-  }:{
-    primary:'#235e63',onPrimary:'#ffffff',primaryContainer:'#d5eeee',onPrimaryContainer:'#123d41',
-    secondaryContainer:'#e1ebea',onSecondaryContainer:'#26383d',background:'#f5f6f4',surface:'#ffffff',
-    surfaceVariant:'#e6edeb',onSurface:'#26383d',onSurfaceVariant:'#53676c',outline:'#6d8185',
-    elevation:{...base.colors.elevation,level2:'#eaf0ed'},
-  })}};
+  const base = dark ? MD3DarkTheme : MD3LightTheme;
+  return {
+    ...base,
+    roundness: 2,
+    colors: {
+      ...base.colors,
+      primary: dark ? '#F4D53F' : '#303743', onPrimary: dark ? '#20232B' : '#FFFFFF',
+      primaryContainer: '#F4D53F', onPrimaryContainer: '#20232B',
+      secondaryContainer: '#F4D53F', onSecondaryContainer: '#20232B',
+      ...(dark ? {
+        background: '#16181E', surface: '#252831', surfaceVariant: '#353944',
+        onSurface: '#F1F2F4', onSurfaceVariant: '#C0C5D0', outline: '#8992A3',
+        error: '#FFB4AB', errorContainer: '#652B25', onErrorContainer: '#FFDAD6',
+        elevation: { ...base.colors.elevation, level0: 'transparent', level1: '#252831', level2: '#30343F' },
+      } : {
+        background: '#F1F2F4', surface: '#FFFFFF', surfaceVariant: '#E7E9EE',
+        onSurface: '#20232B', onSurfaceVariant: '#596171', outline: '#7A8496',
+        error: '#9F3026', errorContainer: '#FFF0ED', onErrorContainer: '#9F3026',
+        elevation: { ...base.colors.elevation, level0: 'transparent', level1: '#FFFFFF', level2: '#E7E9EE' },
+      }),
+    },
+  };
 }

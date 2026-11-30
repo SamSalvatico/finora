@@ -189,10 +189,13 @@ test("saved table controls retain invalid criteria and reset filters independent
   await controls.getByLabel("Saved transactions Quote minimum", { exact: true }).fill("bad");
   await expect(controls).toContainText("previous valid criterion");
   await expect(table.locator("tbody tr")).toHaveCount(1);
+  await table.locator(".row-more > summary").click();
   await expect(table.getByRole("button", { name: "Move earlier" })).toBeDisabled();
   await controls.getByRole("button", { name: "Reset filters", exact: true }).click();
   await expect(controls.getByRole("searchbox", { name: "Search saved transactions", exact: true })).toHaveValue("");
   await expect(table.getByRole("columnheader", { name: "Quote", exact: true })).toHaveAttribute("aria-sort", "ascending");
+  const firstActions = table.locator("tbody tr").first().locator(".row-more");
+  if (!(await firstActions.getAttribute("open"))) await firstActions.locator("summary").click();
   await expect(table.getByRole("button", { name: "Move earlier" }).first()).toBeDisabled();
   await controls.getByRole("button", { name: "Restore default order" }).click();
   await expect(table.getByRole("button", { name: "Move earlier" }).first()).toBeEnabled();

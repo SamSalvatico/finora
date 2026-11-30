@@ -1,27 +1,30 @@
-/* Calm Ledger tokens. Keep DESIGN.md and .impeccable/design.json aligned. */
+/* Signal tokens. Keep DESIGN.md and .impeccable/design.json aligned. */
 :root {
-  --accent: #235e63;
-  --accent-hover: #17484d;
-  --ink: #26383d;
-  --muted: #53676c;
-  --canvas: #f5f6f4;
+  --brand: #f4d53f;
+  --graphite: #20232b;
+  --radius-panel: 16px;
+  --accent: #303743;
+  --accent-hover: #20232b;
+  --ink: #20232b;
+  --muted: #596171;
+  --canvas: #f1f2f4;
   --surface: #fff;
-  --surface-subtle: #edf1ef;
-  --border: #d5ddde;
-  --control-border: #9fb0b3;
-  --border-hover: #759599;
-  --hover: #eaf0ef;
-  --active: #dce8e6;
-  --selected: #dbe7e3;
-  --selected-ink: #164c51;
-  --text-selection: #c7e2df;
-  --focus: #317c87;
+  --surface-subtle: #f1f2f4;
+  --border: #e1e4ea;
+  --control-border: #aab1bf;
+  --border-hover: #646e80;
+  --hover: #f5f6f8;
+  --active: #e7e9ee;
+  --selected: #fff8d5;
+  --selected-ink: #20232b;
+  --text-selection: #f4d53f;
+  --focus: #7655c8;
   --success: #24623e;
   --error: #9f3026;
   --error-background: #fff0ed;
   --invalid-background: #fff6f4;
-  --warning: #755313;
-  --warning-background: #f5ecd9;
+  --warning: #8a3b14;
+  --warning-background: #fff0e6;
   --font-body: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   --text-caption: 0.78rem;
   --text-label: 0.83rem;
@@ -42,8 +45,8 @@
   --space-5: 1.5rem;
   --space-6: 2rem;
   --space-7: 3rem;
-  --radius-input: 4px;
-  --radius-control: 5px;
+  --radius-input: 10px;
+  --radius-control: 10px;
   --focus-ring: 3px solid var(--focus);
   --focus-offset: 3px;
   --shadow-picker: 0 8px 24px #18393c26;
@@ -108,7 +111,7 @@ textarea {
   color: var(--ink);
   min-width: 0;
   width: 100%;
-  caret-color: var(--accent);
+  caret-color: var(--graphite);
   font-size: var(--text-small);
   font-weight: 400;
 }
@@ -1057,3 +1060,124 @@ input[aria-invalid="true"]:hover {
 .sync-versions > div { min-width: 0; }
 .sync-settings code { overflow-wrap: anywhere; }
 .sync-recovery { padding-block: .75rem; border-bottom: 1px solid var(--border); }
+
+/* Signal application shell and record workspace. */
+:root { scrollbar-color: #aab1bf var(--canvas); }
+button.primary { background: var(--brand); border-color: var(--brand); color: var(--graphite); font-weight: 600; }
+button.primary:hover:not(:disabled), button.primary:active:not(:disabled) { background: #e5c62c; border-color: #e5c62c; }
+.app-header { display: none; }
+.app-layout { grid-template-columns: 224px minmax(0, 1fr); min-height: 100vh; }
+#main-navigation { background: var(--graphite); border: 0; color: #fff; padding: 28px 18px; }
+.nav-brand { display: block; margin: 0 12px 30px; }
+.nav-group + .nav-group { margin-top: 24px; }
+#main-navigation .nav-label { color: #adb2c0; font-weight: 400; margin-bottom: 8px; }
+#main-navigation button { color: #d9dce5; padding: 12px 14px; border-radius: 12px; font-size: .9rem; }
+#main-navigation button:hover:not(:disabled) { background: #353944; border-color: transparent; }
+#main-navigation button[aria-current="page"] { background: var(--brand); color: var(--graphite); }
+#main-navigation .nav-note { color: #cdd1da; margin-bottom: 0; }
+.navigation-toggle { display: none; }
+main { padding: 32px 36px 48px; }
+footer { margin-left: 224px; border: 0; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.record-workspace .section-heading { align-items: center; }
+.record-workspace .section-heading p { max-width: 65ch; font-size: var(--text-small); }
+.records-surface { background: var(--surface); border-radius: var(--radius-panel); }
+.records-surface .record-heading { background: var(--brand); padding: 16px 22px; border-radius: var(--radius-panel) var(--radius-panel) 0 0; margin: 24px 0 0; }
+.record-heading .primary { background: var(--graphite); border-color: var(--graphite); color: #fff; }
+.record-heading .primary:hover:not(:disabled) { background: #353944; border-color: #353944; }
+.records-surface > .success:not(:empty) { padding: 12px 22px 0; }
+.records-body { display: grid; grid-template-columns: minmax(0, 1fr); align-items: start; }
+.records-ledger { min-width: 0; padding: 20px; grid-column: 1; grid-row: 1; }
+.record-workspace .entry-panel { grid-column: 2; grid-row: 1; margin: 0; border: 0; border-radius: 0 0 var(--radius-panel) 0; background: #f5f5f7; min-width: 0; position: sticky; top: 16px; max-height: calc(100dvh - 32px); overflow-y: auto; }
+.record-workspace.editor-open .records-body { grid-template-columns: minmax(0, 1fr) 330px; }
+.record-workspace .entry-panel .toolbar { flex-wrap: wrap; gap: 8px; padding: 22px 20px 0; border: 0; }
+.record-workspace .entry-panel .toolbar span { font-size: .75rem; }
+.record-workspace .entry-groups { display: grid; padding: 20px; gap: 20px; }
+.record-workspace .entry-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.record-workspace .entry-identity { grid-template-columns: minmax(0, 1fr); }
+.record-workspace .entry-fields legend { font-size: var(--text-small); }
+.record-workspace .entry-optional .entry-fields { grid-template-columns: minmax(0, 1fr); padding-top: 12px; }
+.record-workspace .entry-optional summary { font-size: var(--text-small); }
+.record-workspace .form-actions { padding: 20px; }
+.record-workspace .form-actions > button { white-space: normal; }
+.record-workspace .form-actions > .primary { width: 100%; min-height: 44px; }
+.record-workspace .table-controls { margin: 0 0 16px; }
+.record-workspace .table-controls-top { gap: 8px 12px; }
+.record-workspace .table-search { flex-basis: 180px; max-width: 300px; }
+.record-workspace .table-filter-disclosure { background: var(--canvas); border-radius: 10px; padding: 0 12px; }
+.record-workspace .table-filter-grid { padding-bottom: 16px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr)); }
+.column-toggle { float: right; margin: 0 0 12px 12px; font-size: var(--text-caption); }
+.record-workspace .saved-transactions { min-width: 660px; table-layout: auto; }
+.record-workspace .saved-transactions th { width: auto; }
+.record-workspace .saved-transactions .record-name { min-width: 180px; }
+.record-workspace .saved-table td { vertical-align: middle; padding: 18px 10px; overflow-wrap: normal; }
+.record-workspace .saved-table th { padding: 10px; }
+.transaction-context { margin-top: 6px; }
+.compact-columns .saved-transactions :is(th, td):is(:nth-child(1), :nth-child(2), :nth-child(4), :nth-child(8), :nth-child(10), :nth-child(11)) { display: none; }
+.expanded-columns .transaction-context { display: none; }
+.record-workspace .saved-transactions .row-actions { display: flex; gap: 2px; align-items: center; }
+.record-workspace .row-actions button { border-color: transparent; background: transparent; min-height: 32px; }
+.row-more { position: relative; }
+.row-more > summary { font-size: var(--text-caption); padding: 6px; color: var(--ink); white-space: nowrap; }
+.row-more-actions { display: flex; flex-direction: column; gap: 4px; padding: 8px; background: var(--canvas); border-radius: 10px; }
+.danger-action { color: var(--error); }
+.selected-record, .selected-record .row-action-cell { background: var(--selected); }
+.trade-kind { display: inline-block; font-size: var(--text-caption); padding: 4px 7px; border-radius: 6px; text-transform: capitalize; color: #356147; background: #edf3ef; }
+.trade-sell, .trade-redemption { color: #635183; background: #f1edf8; }
+@media (prefers-reduced-motion: no-preference) {
+  .record-workspace .entry-panel:not([hidden]) { animation: editor-arrive 180ms ease-out; }
+  @keyframes editor-arrive { from { opacity: .65; transform: translateX(8px); } to { opacity: 1; transform: translateX(0); } }
+}
+@media (max-width: 1100px) and (min-width: 851px) {
+  .app-layout { grid-template-columns: 200px minmax(0, 1fr); }
+  main { padding: 28px 24px; }
+  .record-workspace.editor-open .records-body { grid-template-columns: minmax(0, 1fr) 300px; }
+}
+@media (max-width: 850px) {
+  .app-header { display: flex; background: var(--graphite); color: #fff; padding: 16px 20px; flex-wrap: wrap; }
+  .app-header .local-label { display: none; }
+  .navigation-toggle { display: block; background: #353944; color: #fff; border-color: #646e80; margin-left: auto; }
+  .navigation-toggle:hover:not(:disabled) { background: #464c5a; border-color: #adb2c0; }
+  .navigation-toggle:active:not(:disabled) { background: #20232b; border-color: #adb2c0; }
+  .app-layout { display: block; min-height: calc(100dvh - 80px); }
+  #main-navigation { display: none; padding: 20px; }
+  #main-navigation.navigation-open { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 20px; }
+  #main-navigation .nav-brand, #main-navigation .nav-note { display: none; }
+  .nav-group + .nav-group { margin: 0; }
+  #main-navigation button { min-height: 44px; }
+  main { padding: 24px 16px; }
+  footer { margin: 0; padding: 16px; }
+  .record-workspace .section-heading { align-items: start; }
+  .records-surface .record-heading { padding: 16px; }
+  .records-ledger { padding: 16px; grid-row: 2; }
+  .record-workspace.editor-open .records-body { grid-template-columns: minmax(0, 1fr); }
+  .record-workspace .entry-panel { grid-column: 1; grid-row: 1; position: static; max-height: none; border-radius: 0; }
+  .record-workspace .entry-fields { grid-template-columns: minmax(0, 1fr); }
+  .column-toggle { float: none; margin: 0 0 12px; }
+  .transaction-workspace .saved-transactions { display: block; min-width: 0; background: transparent; }
+  .transaction-workspace .saved-transactions thead { display: none; }
+  .transaction-workspace .saved-transactions tbody { display: grid; gap: 16px; }
+  .transaction-workspace .saved-transactions tr { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); padding: 16px; background: var(--canvas); border-radius: 12px; gap: 12px; }
+  .transaction-workspace .saved-transactions td { display: block; padding: 0; border: 0; min-width: 0; text-align: left; white-space: normal; overflow-wrap: anywhere; }
+  .transaction-workspace .saved-transactions td::before { content: attr(data-label); display: block; color: var(--muted); font-size: var(--text-caption); margin-bottom: 3px; }
+  .transaction-workspace .saved-transactions td:nth-child(3) { grid-column: 1 / -1; }
+  .transaction-workspace .saved-transactions .record-name { min-width: 0; }
+  .transaction-workspace .saved-transactions .row-action-cell { grid-column: 1 / -1; position: static; background: transparent; }
+  .transaction-workspace .saved-transactions .row-action-cell::before { display: none; }
+  .transaction-workspace .row-actions button, .transaction-workspace .row-more > summary { min-height: 44px; padding: 12px; }
+  .transaction-workspace .selected-record { outline: 2px solid var(--graphite); }
+}
+
+.record-sort-controls { display: flex; align-items: end; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+.record-sort-controls .field { max-width: 200px; }
+@media (min-width: 851px) { .record-sort-controls { display: none; } }
+@media (max-width: 850px) { #main-navigation .nav-label { display: block; } #main-navigation button { width: 100%; } }
+
+@media (min-width: 851px) {
+  .record-workspace .entry-panel:not([hidden]) { display: flex; flex-direction: column; max-height: max(400px, calc(100dvh - 240px)); overflow: hidden; }
+  .record-workspace .entry-panel .toolbar { flex-shrink: 0; }
+  .record-workspace .entry-panel form { display: flex; flex-direction: column; min-height: 0; }
+  .record-workspace .editor-fields-scroll { min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+  .record-workspace .form-actions { flex-shrink: 0; background: #f5f5f7; border-top: 1px solid var(--border); }
+}
+.record-workspace code { overflow-wrap: anywhere; }

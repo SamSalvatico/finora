@@ -73,6 +73,7 @@ function Workspace({initialView,onViewChange}:{initialView:View;onViewChange:(v:
     Partial<Record<EntryKind, Record<string, string>>>
   >({});
   const [pending, setPending] = useState(false);
+  const [navigationOpen, setNavigationOpen] = useState(false);
   const drafts = useRef<Partial<Record<EntryKind, EntryState>>>({});
   const changed = () => setRevision((n) => n + 1);
   return (
@@ -82,47 +83,22 @@ function Workspace({initialView,onViewChange}:{initialView:View;onViewChange:(v:
       </a>
       <header className="app-header">
         <span className="wordmark">Financial Life</span>
-        <span>
-          Personal financial tracker{" "}
-          <span className="local-label">Local · EUR</span>
-        </span>
+        <span className="local-label">Local records · EUR</span>
+        <button className="navigation-toggle" aria-expanded={navigationOpen} aria-controls="main-navigation" onClick={() => setNavigationOpen(!navigationOpen)}>Menu</button>
       </header>
       <fieldset disabled={pending} className="app-interactions">
         <div className="app-layout">
-          <nav aria-label="Main navigation">
-            <p className="nav-label">Record history</p>
-            {(
-              [
-                ["transactions", "Transactions"],
-                ["prices", "Prices"],
-                ["income", "Investment income"],
-                ["calendar", "Calendar"],
-                ["eodhd", "Automatic pricing"],
-                ["cash", "Cash snapshots"],
-                ["reports", "Reports"],
-                ["planning", "Planning"],
-                ["review", "Review"],
-                ["metadata", "Accounts & instruments"],
-                ["import", "Import"],
-                ["settings", "Settings"],
-                ["sync", "Sync"],
-              ] as const
-            ).map(([key, label]) => (
-              <button
-                key={key}
-                aria-current={view === key ? "page" : undefined}
-                onClick={() => setView(key)}
-              >
-                {label}
-              </button>
-            ))}
-            <p className="nav-note">
-              Manual records.
-              <br />
-              Independent cash.
-              <br />
-              Dated observations.
-            </p>
+          <nav id="main-navigation" aria-label="Main navigation" className={navigationOpen ? "navigation-open" : ""}>
+            <span className="nav-brand wordmark">Financial Life</span>
+            {([
+              ["Portfolio", [["reports", "Reports"], ["planning", "Planning"]]],
+              ["Records", [["transactions", "Transactions"], ["income", "Investment income"], ["cash", "Cash snapshots"], ["prices", "Prices"], ["calendar", "Calendar"]]],
+              ["Data", [["metadata", "Accounts & instruments"], ["import", "Import"], ["eodhd", "Automatic pricing"], ["review", "Review"], ["sync", "Sync"], ["settings", "Settings"]]],
+            ] as const).map(([group, destinations]) => <div className="nav-group" key={group}>
+              <p className="nav-label">{group}</p>
+              {destinations.map(([key, label]) => <button key={key} aria-current={view === key ? "page" : undefined} onClick={() => { setView(key); setNavigationOpen(false); }}>{label}</button>)}
+            </div>)}
+            <p className="nav-note">Local records · EUR<br />Independent cash snapshots</p>
           </nav>
           <main id="main">
             {syncStatus?.blocked&&<p className="notice" role="status">Sync needs a decision. Financial views and export remain available. Ordinary edits, imports and quote saves are disabled. {view!=="sync"&&<button onClick={()=>setView("sync")}>Open Sync</button>}</p>}

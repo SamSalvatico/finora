@@ -1,93 +1,123 @@
 {
   "schemaVersion": 2,
-  "generatedAt": "2026-11-30T08:07:26.434497+00:00",
+  "generatedAt": "2026-11-30T18:47:44.849560Z",
   "title": "Design System: Financial Life",
   "extensions": {
     "colorMeta": {
       "primary": {
         "role": "primary",
-        "displayName": "Primary",
-        "canonical": "#235e63",
+        "displayName": "Signal Yellow",
+        "canonical": "#f4d53f",
         "tonalRamp": [
-          "color-mix(in oklch, #235e63 30%, black)",
-          "color-mix(in oklch, #235e63 50%, black)",
-          "color-mix(in oklch, #235e63 70%, black)",
-          "color-mix(in oklch, #235e63 90%, black)",
-          "color-mix(in oklch, #235e63 90%, white)",
-          "color-mix(in oklch, #235e63 70%, white)",
-          "color-mix(in oklch, #235e63 45%, white)",
-          "color-mix(in oklch, #235e63 20%, white)"
+          "color-mix(in oklch, #f4d53f 20%, black)",
+          "color-mix(in oklch, #f4d53f 35%, black)",
+          "color-mix(in oklch, #f4d53f 55%, black)",
+          "color-mix(in oklch, #f4d53f 80%, black)",
+          "color-mix(in oklch, #f4d53f 90%, white)",
+          "color-mix(in oklch, #f4d53f 70%, white)",
+          "color-mix(in oklch, #f4d53f 45%, white)",
+          "color-mix(in oklch, #f4d53f 20%, white)"
         ]
       },
       "primary-hover": {
         "role": "primary",
-        "displayName": "Primary hover",
-        "canonical": "#17484d",
+        "displayName": "Pressed Yellow",
+        "canonical": "#e5c62c",
         "tonalRamp": [
-          "color-mix(in oklch, #17484d 30%, black)",
-          "color-mix(in oklch, #17484d 50%, black)",
-          "color-mix(in oklch, #17484d 70%, black)",
-          "color-mix(in oklch, #17484d 90%, black)",
-          "color-mix(in oklch, #17484d 90%, white)",
-          "color-mix(in oklch, #17484d 70%, white)",
-          "color-mix(in oklch, #17484d 45%, white)",
-          "color-mix(in oklch, #17484d 20%, white)"
+          "color-mix(in oklch, #e5c62c 20%, black)",
+          "color-mix(in oklch, #e5c62c 35%, black)",
+          "color-mix(in oklch, #e5c62c 55%, black)",
+          "color-mix(in oklch, #e5c62c 80%, black)",
+          "color-mix(in oklch, #e5c62c 90%, white)",
+          "color-mix(in oklch, #e5c62c 70%, white)",
+          "color-mix(in oklch, #e5c62c 45%, white)",
+          "color-mix(in oklch, #e5c62c 20%, white)"
+        ]
+      },
+      "graphite": {
+        "role": "neutral",
+        "displayName": "Graphite",
+        "canonical": "#20232b",
+        "tonalRamp": [
+          "color-mix(in oklch, #20232b 20%, black)",
+          "color-mix(in oklch, #20232b 35%, black)",
+          "color-mix(in oklch, #20232b 55%, black)",
+          "color-mix(in oklch, #20232b 80%, black)",
+          "color-mix(in oklch, #20232b 90%, white)",
+          "color-mix(in oklch, #20232b 70%, white)",
+          "color-mix(in oklch, #20232b 45%, white)",
+          "color-mix(in oklch, #20232b 20%, white)"
+        ]
+      },
+      "action-ink": {
+        "role": "neutral",
+        "displayName": "Action Graphite",
+        "canonical": "#303743",
+        "tonalRamp": [
+          "color-mix(in oklch, #303743 20%, black)",
+          "color-mix(in oklch, #303743 35%, black)",
+          "color-mix(in oklch, #303743 55%, black)",
+          "color-mix(in oklch, #303743 80%, black)",
+          "color-mix(in oklch, #303743 90%, white)",
+          "color-mix(in oklch, #303743 70%, white)",
+          "color-mix(in oklch, #303743 45%, white)",
+          "color-mix(in oklch, #303743 20%, white)"
         ]
       },
       "ink": {
         "role": "neutral",
         "displayName": "Ink",
-        "canonical": "#26383d",
+        "canonical": "#20232b",
         "tonalRamp": [
-          "color-mix(in oklch, #26383d 30%, black)",
-          "color-mix(in oklch, #26383d 50%, black)",
-          "color-mix(in oklch, #26383d 70%, black)",
-          "color-mix(in oklch, #26383d 90%, black)",
-          "color-mix(in oklch, #26383d 90%, white)",
-          "color-mix(in oklch, #26383d 70%, white)",
-          "color-mix(in oklch, #26383d 45%, white)",
-          "color-mix(in oklch, #26383d 20%, white)"
+          "color-mix(in oklch, #20232b 20%, black)",
+          "color-mix(in oklch, #20232b 35%, black)",
+          "color-mix(in oklch, #20232b 55%, black)",
+          "color-mix(in oklch, #20232b 80%, black)",
+          "color-mix(in oklch, #20232b 90%, white)",
+          "color-mix(in oklch, #20232b 70%, white)",
+          "color-mix(in oklch, #20232b 45%, white)",
+          "color-mix(in oklch, #20232b 20%, white)"
         ]
       },
       "muted": {
         "role": "neutral",
         "displayName": "Muted",
-        "canonical": "#53676c",
+        "canonical": "#596171",
         "tonalRamp": [
-          "color-mix(in oklch, #53676c 30%, black)",
-          "color-mix(in oklch, #53676c 50%, black)",
-          "color-mix(in oklch, #53676c 70%, black)",
-          "color-mix(in oklch, #53676c 90%, black)",
-          "color-mix(in oklch, #53676c 90%, white)",
-          "color-mix(in oklch, #53676c 70%, white)",
-          "color-mix(in oklch, #53676c 45%, white)",
-          "color-mix(in oklch, #53676c 20%, white)"
+          "color-mix(in oklch, #596171 20%, black)",
+          "color-mix(in oklch, #596171 35%, black)",
+          "color-mix(in oklch, #596171 55%, black)",
+          "color-mix(in oklch, #596171 80%, black)",
+          "color-mix(in oklch, #596171 90%, white)",
+          "color-mix(in oklch, #596171 70%, white)",
+          "color-mix(in oklch, #596171 45%, white)",
+          "color-mix(in oklch, #596171 20%, white)"
         ]
       },
       "canvas": {
         "role": "neutral",
-        "displayName": "Canvas",
-        "canonical": "#f5f6f4",
+        "displayName": "Cool Canvas",
+        "canonical": "#f1f2f4",
         "tonalRamp": [
-          "color-mix(in oklch, #f5f6f4 30%, black)",
-          "color-mix(in oklch, #f5f6f4 50%, black)",
-          "color-mix(in oklch, #f5f6f4 70%, black)",
-          "color-mix(in oklch, #f5f6f4 90%, black)",
-          "color-mix(in oklch, #f5f6f4 90%, white)",
-          "color-mix(in oklch, #f5f6f4 70%, white)",
-          "color-mix(in oklch, #f5f6f4 45%, white)",
-          "color-mix(in oklch, #f5f6f4 20%, white)"
+          "color-mix(in oklch, #f1f2f4 20%, black)",
+          "color-mix(in oklch, #f1f2f4 35%, black)",
+          "color-mix(in oklch, #f1f2f4 55%, black)",
+          "color-mix(in oklch, #f1f2f4 80%, black)",
+          "color-mix(in oklch, #f1f2f4 90%, white)",
+          "color-mix(in oklch, #f1f2f4 70%, white)",
+          "color-mix(in oklch, #f1f2f4 45%, white)",
+          "color-mix(in oklch, #f1f2f4 20%, white)"
         ]
       },
       "surface": {
         "role": "neutral",
-        "displayName": "Surface",
+        "displayName": "White Surface",
         "canonical": "#fff",
         "tonalRamp": [
-          "color-mix(in oklch, #fff 30%, black)",
-          "color-mix(in oklch, #fff 50%, black)",
-          "color-mix(in oklch, #fff 70%, black)",
-          "color-mix(in oklch, #fff 90%, black)",
+          "color-mix(in oklch, #fff 20%, black)",
+          "color-mix(in oklch, #fff 35%, black)",
+          "color-mix(in oklch, #fff 55%, black)",
+          "color-mix(in oklch, #fff 80%, black)",
           "color-mix(in oklch, #fff 90%, white)",
           "color-mix(in oklch, #fff 70%, white)",
           "color-mix(in oklch, #fff 45%, white)",
@@ -96,152 +126,122 @@
       },
       "surface-subtle": {
         "role": "neutral",
-        "displayName": "Surface subtle",
-        "canonical": "#edf1ef",
+        "displayName": "Surface Subtle",
+        "canonical": "#f1f2f4",
         "tonalRamp": [
-          "color-mix(in oklch, #edf1ef 30%, black)",
-          "color-mix(in oklch, #edf1ef 50%, black)",
-          "color-mix(in oklch, #edf1ef 70%, black)",
-          "color-mix(in oklch, #edf1ef 90%, black)",
-          "color-mix(in oklch, #edf1ef 90%, white)",
-          "color-mix(in oklch, #edf1ef 70%, white)",
-          "color-mix(in oklch, #edf1ef 45%, white)",
-          "color-mix(in oklch, #edf1ef 20%, white)"
+          "color-mix(in oklch, #f1f2f4 20%, black)",
+          "color-mix(in oklch, #f1f2f4 35%, black)",
+          "color-mix(in oklch, #f1f2f4 55%, black)",
+          "color-mix(in oklch, #f1f2f4 80%, black)",
+          "color-mix(in oklch, #f1f2f4 90%, white)",
+          "color-mix(in oklch, #f1f2f4 70%, white)",
+          "color-mix(in oklch, #f1f2f4 45%, white)",
+          "color-mix(in oklch, #f1f2f4 20%, white)"
         ]
       },
       "border": {
         "role": "neutral",
         "displayName": "Border",
-        "canonical": "#d5ddde",
+        "canonical": "#e1e4ea",
         "tonalRamp": [
-          "color-mix(in oklch, #d5ddde 30%, black)",
-          "color-mix(in oklch, #d5ddde 50%, black)",
-          "color-mix(in oklch, #d5ddde 70%, black)",
-          "color-mix(in oklch, #d5ddde 90%, black)",
-          "color-mix(in oklch, #d5ddde 90%, white)",
-          "color-mix(in oklch, #d5ddde 70%, white)",
-          "color-mix(in oklch, #d5ddde 45%, white)",
-          "color-mix(in oklch, #d5ddde 20%, white)"
+          "color-mix(in oklch, #e1e4ea 20%, black)",
+          "color-mix(in oklch, #e1e4ea 35%, black)",
+          "color-mix(in oklch, #e1e4ea 55%, black)",
+          "color-mix(in oklch, #e1e4ea 80%, black)",
+          "color-mix(in oklch, #e1e4ea 90%, white)",
+          "color-mix(in oklch, #e1e4ea 70%, white)",
+          "color-mix(in oklch, #e1e4ea 45%, white)",
+          "color-mix(in oklch, #e1e4ea 20%, white)"
         ]
       },
       "control-border": {
         "role": "neutral",
-        "displayName": "Control border",
-        "canonical": "#9fb0b3",
+        "displayName": "Control Border",
+        "canonical": "#aab1bf",
         "tonalRamp": [
-          "color-mix(in oklch, #9fb0b3 30%, black)",
-          "color-mix(in oklch, #9fb0b3 50%, black)",
-          "color-mix(in oklch, #9fb0b3 70%, black)",
-          "color-mix(in oklch, #9fb0b3 90%, black)",
-          "color-mix(in oklch, #9fb0b3 90%, white)",
-          "color-mix(in oklch, #9fb0b3 70%, white)",
-          "color-mix(in oklch, #9fb0b3 45%, white)",
-          "color-mix(in oklch, #9fb0b3 20%, white)"
+          "color-mix(in oklch, #aab1bf 20%, black)",
+          "color-mix(in oklch, #aab1bf 35%, black)",
+          "color-mix(in oklch, #aab1bf 55%, black)",
+          "color-mix(in oklch, #aab1bf 80%, black)",
+          "color-mix(in oklch, #aab1bf 90%, white)",
+          "color-mix(in oklch, #aab1bf 70%, white)",
+          "color-mix(in oklch, #aab1bf 45%, white)",
+          "color-mix(in oklch, #aab1bf 20%, white)"
         ]
       },
       "border-hover": {
         "role": "neutral",
-        "displayName": "Border hover",
-        "canonical": "#759599",
+        "displayName": "Border Hover",
+        "canonical": "#646e80",
         "tonalRamp": [
-          "color-mix(in oklch, #759599 30%, black)",
-          "color-mix(in oklch, #759599 50%, black)",
-          "color-mix(in oklch, #759599 70%, black)",
-          "color-mix(in oklch, #759599 90%, black)",
-          "color-mix(in oklch, #759599 90%, white)",
-          "color-mix(in oklch, #759599 70%, white)",
-          "color-mix(in oklch, #759599 45%, white)",
-          "color-mix(in oklch, #759599 20%, white)"
+          "color-mix(in oklch, #646e80 20%, black)",
+          "color-mix(in oklch, #646e80 35%, black)",
+          "color-mix(in oklch, #646e80 55%, black)",
+          "color-mix(in oklch, #646e80 80%, black)",
+          "color-mix(in oklch, #646e80 90%, white)",
+          "color-mix(in oklch, #646e80 70%, white)",
+          "color-mix(in oklch, #646e80 45%, white)",
+          "color-mix(in oklch, #646e80 20%, white)"
         ]
       },
       "hover": {
         "role": "neutral",
         "displayName": "Hover",
-        "canonical": "#eaf0ef",
+        "canonical": "#f5f6f8",
         "tonalRamp": [
-          "color-mix(in oklch, #eaf0ef 30%, black)",
-          "color-mix(in oklch, #eaf0ef 50%, black)",
-          "color-mix(in oklch, #eaf0ef 70%, black)",
-          "color-mix(in oklch, #eaf0ef 90%, black)",
-          "color-mix(in oklch, #eaf0ef 90%, white)",
-          "color-mix(in oklch, #eaf0ef 70%, white)",
-          "color-mix(in oklch, #eaf0ef 45%, white)",
-          "color-mix(in oklch, #eaf0ef 20%, white)"
+          "color-mix(in oklch, #f5f6f8 20%, black)",
+          "color-mix(in oklch, #f5f6f8 35%, black)",
+          "color-mix(in oklch, #f5f6f8 55%, black)",
+          "color-mix(in oklch, #f5f6f8 80%, black)",
+          "color-mix(in oklch, #f5f6f8 90%, white)",
+          "color-mix(in oklch, #f5f6f8 70%, white)",
+          "color-mix(in oklch, #f5f6f8 45%, white)",
+          "color-mix(in oklch, #f5f6f8 20%, white)"
         ]
       },
       "active": {
         "role": "neutral",
         "displayName": "Active",
-        "canonical": "#dce8e6",
+        "canonical": "#e7e9ee",
         "tonalRamp": [
-          "color-mix(in oklch, #dce8e6 30%, black)",
-          "color-mix(in oklch, #dce8e6 50%, black)",
-          "color-mix(in oklch, #dce8e6 70%, black)",
-          "color-mix(in oklch, #dce8e6 90%, black)",
-          "color-mix(in oklch, #dce8e6 90%, white)",
-          "color-mix(in oklch, #dce8e6 70%, white)",
-          "color-mix(in oklch, #dce8e6 45%, white)",
-          "color-mix(in oklch, #dce8e6 20%, white)"
+          "color-mix(in oklch, #e7e9ee 20%, black)",
+          "color-mix(in oklch, #e7e9ee 35%, black)",
+          "color-mix(in oklch, #e7e9ee 55%, black)",
+          "color-mix(in oklch, #e7e9ee 80%, black)",
+          "color-mix(in oklch, #e7e9ee 90%, white)",
+          "color-mix(in oklch, #e7e9ee 70%, white)",
+          "color-mix(in oklch, #e7e9ee 45%, white)",
+          "color-mix(in oklch, #e7e9ee 20%, white)"
         ]
       },
       "selected": {
         "role": "neutral",
         "displayName": "Selected",
-        "canonical": "#dbe7e3",
+        "canonical": "#fff8d5",
         "tonalRamp": [
-          "color-mix(in oklch, #dbe7e3 30%, black)",
-          "color-mix(in oklch, #dbe7e3 50%, black)",
-          "color-mix(in oklch, #dbe7e3 70%, black)",
-          "color-mix(in oklch, #dbe7e3 90%, black)",
-          "color-mix(in oklch, #dbe7e3 90%, white)",
-          "color-mix(in oklch, #dbe7e3 70%, white)",
-          "color-mix(in oklch, #dbe7e3 45%, white)",
-          "color-mix(in oklch, #dbe7e3 20%, white)"
-        ]
-      },
-      "selected-ink": {
-        "role": "neutral",
-        "displayName": "Selected ink",
-        "canonical": "#164c51",
-        "tonalRamp": [
-          "color-mix(in oklch, #164c51 30%, black)",
-          "color-mix(in oklch, #164c51 50%, black)",
-          "color-mix(in oklch, #164c51 70%, black)",
-          "color-mix(in oklch, #164c51 90%, black)",
-          "color-mix(in oklch, #164c51 90%, white)",
-          "color-mix(in oklch, #164c51 70%, white)",
-          "color-mix(in oklch, #164c51 45%, white)",
-          "color-mix(in oklch, #164c51 20%, white)"
-        ]
-      },
-      "text-selection": {
-        "role": "neutral",
-        "displayName": "Text selection",
-        "canonical": "#c7e2df",
-        "tonalRamp": [
-          "color-mix(in oklch, #c7e2df 30%, black)",
-          "color-mix(in oklch, #c7e2df 50%, black)",
-          "color-mix(in oklch, #c7e2df 70%, black)",
-          "color-mix(in oklch, #c7e2df 90%, black)",
-          "color-mix(in oklch, #c7e2df 90%, white)",
-          "color-mix(in oklch, #c7e2df 70%, white)",
-          "color-mix(in oklch, #c7e2df 45%, white)",
-          "color-mix(in oklch, #c7e2df 20%, white)"
+          "color-mix(in oklch, #fff8d5 20%, black)",
+          "color-mix(in oklch, #fff8d5 35%, black)",
+          "color-mix(in oklch, #fff8d5 55%, black)",
+          "color-mix(in oklch, #fff8d5 80%, black)",
+          "color-mix(in oklch, #fff8d5 90%, white)",
+          "color-mix(in oklch, #fff8d5 70%, white)",
+          "color-mix(in oklch, #fff8d5 45%, white)",
+          "color-mix(in oklch, #fff8d5 20%, white)"
         ]
       },
       "focus": {
         "role": "neutral",
         "displayName": "Focus",
-        "canonical": "#317c87",
+        "canonical": "#7655c8",
         "tonalRamp": [
-          "color-mix(in oklch, #317c87 30%, black)",
-          "color-mix(in oklch, #317c87 50%, black)",
-          "color-mix(in oklch, #317c87 70%, black)",
-          "color-mix(in oklch, #317c87 90%, black)",
-          "color-mix(in oklch, #317c87 90%, white)",
-          "color-mix(in oklch, #317c87 70%, white)",
-          "color-mix(in oklch, #317c87 45%, white)",
-          "color-mix(in oklch, #317c87 20%, white)"
+          "color-mix(in oklch, #7655c8 20%, black)",
+          "color-mix(in oklch, #7655c8 35%, black)",
+          "color-mix(in oklch, #7655c8 55%, black)",
+          "color-mix(in oklch, #7655c8 80%, black)",
+          "color-mix(in oklch, #7655c8 90%, white)",
+          "color-mix(in oklch, #7655c8 70%, white)",
+          "color-mix(in oklch, #7655c8 45%, white)",
+          "color-mix(in oklch, #7655c8 20%, white)"
         ]
       },
       "success": {
@@ -249,10 +249,10 @@
         "displayName": "Success",
         "canonical": "#24623e",
         "tonalRamp": [
-          "color-mix(in oklch, #24623e 30%, black)",
-          "color-mix(in oklch, #24623e 50%, black)",
-          "color-mix(in oklch, #24623e 70%, black)",
-          "color-mix(in oklch, #24623e 90%, black)",
+          "color-mix(in oklch, #24623e 20%, black)",
+          "color-mix(in oklch, #24623e 35%, black)",
+          "color-mix(in oklch, #24623e 55%, black)",
+          "color-mix(in oklch, #24623e 80%, black)",
           "color-mix(in oklch, #24623e 90%, white)",
           "color-mix(in oklch, #24623e 70%, white)",
           "color-mix(in oklch, #24623e 45%, white)",
@@ -264,10 +264,10 @@
         "displayName": "Error",
         "canonical": "#9f3026",
         "tonalRamp": [
-          "color-mix(in oklch, #9f3026 30%, black)",
-          "color-mix(in oklch, #9f3026 50%, black)",
-          "color-mix(in oklch, #9f3026 70%, black)",
-          "color-mix(in oklch, #9f3026 90%, black)",
+          "color-mix(in oklch, #9f3026 20%, black)",
+          "color-mix(in oklch, #9f3026 35%, black)",
+          "color-mix(in oklch, #9f3026 55%, black)",
+          "color-mix(in oklch, #9f3026 80%, black)",
           "color-mix(in oklch, #9f3026 90%, white)",
           "color-mix(in oklch, #9f3026 70%, white)",
           "color-mix(in oklch, #9f3026 45%, white)",
@@ -276,13 +276,13 @@
       },
       "error-background": {
         "role": "semantic",
-        "displayName": "Error background",
+        "displayName": "Error Background",
         "canonical": "#fff0ed",
         "tonalRamp": [
-          "color-mix(in oklch, #fff0ed 30%, black)",
-          "color-mix(in oklch, #fff0ed 50%, black)",
-          "color-mix(in oklch, #fff0ed 70%, black)",
-          "color-mix(in oklch, #fff0ed 90%, black)",
+          "color-mix(in oklch, #fff0ed 20%, black)",
+          "color-mix(in oklch, #fff0ed 35%, black)",
+          "color-mix(in oklch, #fff0ed 55%, black)",
+          "color-mix(in oklch, #fff0ed 80%, black)",
           "color-mix(in oklch, #fff0ed 90%, white)",
           "color-mix(in oklch, #fff0ed 70%, white)",
           "color-mix(in oklch, #fff0ed 45%, white)",
@@ -291,13 +291,13 @@
       },
       "invalid-background": {
         "role": "neutral",
-        "displayName": "Invalid background",
+        "displayName": "Invalid Background",
         "canonical": "#fff6f4",
         "tonalRamp": [
-          "color-mix(in oklch, #fff6f4 30%, black)",
-          "color-mix(in oklch, #fff6f4 50%, black)",
-          "color-mix(in oklch, #fff6f4 70%, black)",
-          "color-mix(in oklch, #fff6f4 90%, black)",
+          "color-mix(in oklch, #fff6f4 20%, black)",
+          "color-mix(in oklch, #fff6f4 35%, black)",
+          "color-mix(in oklch, #fff6f4 55%, black)",
+          "color-mix(in oklch, #fff6f4 80%, black)",
           "color-mix(in oklch, #fff6f4 90%, white)",
           "color-mix(in oklch, #fff6f4 70%, white)",
           "color-mix(in oklch, #fff6f4 45%, white)",
@@ -307,31 +307,301 @@
       "warning": {
         "role": "semantic",
         "displayName": "Warning",
-        "canonical": "#755313",
+        "canonical": "#8a3b14",
         "tonalRamp": [
-          "color-mix(in oklch, #755313 30%, black)",
-          "color-mix(in oklch, #755313 50%, black)",
-          "color-mix(in oklch, #755313 70%, black)",
-          "color-mix(in oklch, #755313 90%, black)",
-          "color-mix(in oklch, #755313 90%, white)",
-          "color-mix(in oklch, #755313 70%, white)",
-          "color-mix(in oklch, #755313 45%, white)",
-          "color-mix(in oklch, #755313 20%, white)"
+          "color-mix(in oklch, #8a3b14 20%, black)",
+          "color-mix(in oklch, #8a3b14 35%, black)",
+          "color-mix(in oklch, #8a3b14 55%, black)",
+          "color-mix(in oklch, #8a3b14 80%, black)",
+          "color-mix(in oklch, #8a3b14 90%, white)",
+          "color-mix(in oklch, #8a3b14 70%, white)",
+          "color-mix(in oklch, #8a3b14 45%, white)",
+          "color-mix(in oklch, #8a3b14 20%, white)"
         ]
       },
       "warning-background": {
         "role": "semantic",
-        "displayName": "Warning background",
-        "canonical": "#f5ecd9",
+        "displayName": "Warning Background",
+        "canonical": "#fff0e6",
         "tonalRamp": [
-          "color-mix(in oklch, #f5ecd9 30%, black)",
-          "color-mix(in oklch, #f5ecd9 50%, black)",
-          "color-mix(in oklch, #f5ecd9 70%, black)",
-          "color-mix(in oklch, #f5ecd9 90%, black)",
-          "color-mix(in oklch, #f5ecd9 90%, white)",
-          "color-mix(in oklch, #f5ecd9 70%, white)",
-          "color-mix(in oklch, #f5ecd9 45%, white)",
-          "color-mix(in oklch, #f5ecd9 20%, white)"
+          "color-mix(in oklch, #fff0e6 20%, black)",
+          "color-mix(in oklch, #fff0e6 35%, black)",
+          "color-mix(in oklch, #fff0e6 55%, black)",
+          "color-mix(in oklch, #fff0e6 80%, black)",
+          "color-mix(in oklch, #fff0e6 90%, white)",
+          "color-mix(in oklch, #fff0e6 70%, white)",
+          "color-mix(in oklch, #fff0e6 45%, white)",
+          "color-mix(in oklch, #fff0e6 20%, white)"
+        ]
+      },
+      "dark-canvas": {
+        "role": "neutral",
+        "displayName": "Dark Canvas",
+        "canonical": "#16181e",
+        "tonalRamp": [
+          "color-mix(in oklch, #16181e 20%, black)",
+          "color-mix(in oklch, #16181e 35%, black)",
+          "color-mix(in oklch, #16181e 55%, black)",
+          "color-mix(in oklch, #16181e 80%, black)",
+          "color-mix(in oklch, #16181e 90%, white)",
+          "color-mix(in oklch, #16181e 70%, white)",
+          "color-mix(in oklch, #16181e 45%, white)",
+          "color-mix(in oklch, #16181e 20%, white)"
+        ]
+      },
+      "dark-surface": {
+        "role": "neutral",
+        "displayName": "Dark Surface",
+        "canonical": "#252831",
+        "tonalRamp": [
+          "color-mix(in oklch, #252831 20%, black)",
+          "color-mix(in oklch, #252831 35%, black)",
+          "color-mix(in oklch, #252831 55%, black)",
+          "color-mix(in oklch, #252831 80%, black)",
+          "color-mix(in oklch, #252831 90%, white)",
+          "color-mix(in oklch, #252831 70%, white)",
+          "color-mix(in oklch, #252831 45%, white)",
+          "color-mix(in oklch, #252831 20%, white)"
+        ]
+      },
+      "dark-surface-variant": {
+        "role": "neutral",
+        "displayName": "Dark Surface Variant",
+        "canonical": "#353944",
+        "tonalRamp": [
+          "color-mix(in oklch, #353944 20%, black)",
+          "color-mix(in oklch, #353944 35%, black)",
+          "color-mix(in oklch, #353944 55%, black)",
+          "color-mix(in oklch, #353944 80%, black)",
+          "color-mix(in oklch, #353944 90%, white)",
+          "color-mix(in oklch, #353944 70%, white)",
+          "color-mix(in oklch, #353944 45%, white)",
+          "color-mix(in oklch, #353944 20%, white)"
+        ]
+      },
+      "dark-ink": {
+        "role": "neutral",
+        "displayName": "Dark Ink",
+        "canonical": "#f1f2f4",
+        "tonalRamp": [
+          "color-mix(in oklch, #f1f2f4 20%, black)",
+          "color-mix(in oklch, #f1f2f4 35%, black)",
+          "color-mix(in oklch, #f1f2f4 55%, black)",
+          "color-mix(in oklch, #f1f2f4 80%, black)",
+          "color-mix(in oklch, #f1f2f4 90%, white)",
+          "color-mix(in oklch, #f1f2f4 70%, white)",
+          "color-mix(in oklch, #f1f2f4 45%, white)",
+          "color-mix(in oklch, #f1f2f4 20%, white)"
+        ]
+      },
+      "dark-muted": {
+        "role": "neutral",
+        "displayName": "Dark Muted",
+        "canonical": "#c0c5d0",
+        "tonalRamp": [
+          "color-mix(in oklch, #c0c5d0 20%, black)",
+          "color-mix(in oklch, #c0c5d0 35%, black)",
+          "color-mix(in oklch, #c0c5d0 55%, black)",
+          "color-mix(in oklch, #c0c5d0 80%, black)",
+          "color-mix(in oklch, #c0c5d0 90%, white)",
+          "color-mix(in oklch, #c0c5d0 70%, white)",
+          "color-mix(in oklch, #c0c5d0 45%, white)",
+          "color-mix(in oklch, #c0c5d0 20%, white)"
+        ]
+      },
+      "dark-outline": {
+        "role": "neutral",
+        "displayName": "Dark Outline",
+        "canonical": "#8992a3",
+        "tonalRamp": [
+          "color-mix(in oklch, #8992a3 20%, black)",
+          "color-mix(in oklch, #8992a3 35%, black)",
+          "color-mix(in oklch, #8992a3 55%, black)",
+          "color-mix(in oklch, #8992a3 80%, black)",
+          "color-mix(in oklch, #8992a3 90%, white)",
+          "color-mix(in oklch, #8992a3 70%, white)",
+          "color-mix(in oklch, #8992a3 45%, white)",
+          "color-mix(in oklch, #8992a3 20%, white)"
+        ]
+      },
+      "dark-error": {
+        "role": "semantic",
+        "displayName": "Dark Error",
+        "canonical": "#ffb4ab",
+        "tonalRamp": [
+          "color-mix(in oklch, #ffb4ab 20%, black)",
+          "color-mix(in oklch, #ffb4ab 35%, black)",
+          "color-mix(in oklch, #ffb4ab 55%, black)",
+          "color-mix(in oklch, #ffb4ab 80%, black)",
+          "color-mix(in oklch, #ffb4ab 90%, white)",
+          "color-mix(in oklch, #ffb4ab 70%, white)",
+          "color-mix(in oklch, #ffb4ab 45%, white)",
+          "color-mix(in oklch, #ffb4ab 20%, white)"
+        ]
+      },
+      "dark-error-background": {
+        "role": "semantic",
+        "displayName": "Dark Error Background",
+        "canonical": "#652b25",
+        "tonalRamp": [
+          "color-mix(in oklch, #652b25 20%, black)",
+          "color-mix(in oklch, #652b25 35%, black)",
+          "color-mix(in oklch, #652b25 55%, black)",
+          "color-mix(in oklch, #652b25 80%, black)",
+          "color-mix(in oklch, #652b25 90%, white)",
+          "color-mix(in oklch, #652b25 70%, white)",
+          "color-mix(in oklch, #652b25 45%, white)",
+          "color-mix(in oklch, #652b25 20%, white)"
+        ]
+      },
+      "dark-error-ink": {
+        "role": "semantic",
+        "displayName": "Dark Error Ink",
+        "canonical": "#ffdad6",
+        "tonalRamp": [
+          "color-mix(in oklch, #ffdad6 20%, black)",
+          "color-mix(in oklch, #ffdad6 35%, black)",
+          "color-mix(in oklch, #ffdad6 55%, black)",
+          "color-mix(in oklch, #ffdad6 80%, black)",
+          "color-mix(in oklch, #ffdad6 90%, white)",
+          "color-mix(in oklch, #ffdad6 70%, white)",
+          "color-mix(in oklch, #ffdad6 45%, white)",
+          "color-mix(in oklch, #ffdad6 20%, white)"
+        ]
+      },
+      "navigation-hover": {
+        "role": "neutral",
+        "displayName": "Navigation Hover",
+        "canonical": "#353944",
+        "tonalRamp": [
+          "color-mix(in oklch, #353944 20%, black)",
+          "color-mix(in oklch, #353944 35%, black)",
+          "color-mix(in oklch, #353944 55%, black)",
+          "color-mix(in oklch, #353944 80%, black)",
+          "color-mix(in oklch, #353944 90%, white)",
+          "color-mix(in oklch, #353944 70%, white)",
+          "color-mix(in oklch, #353944 45%, white)",
+          "color-mix(in oklch, #353944 20%, white)"
+        ]
+      },
+      "navigation-text": {
+        "role": "neutral",
+        "displayName": "Navigation Text",
+        "canonical": "#d9dce5",
+        "tonalRamp": [
+          "color-mix(in oklch, #d9dce5 20%, black)",
+          "color-mix(in oklch, #d9dce5 35%, black)",
+          "color-mix(in oklch, #d9dce5 55%, black)",
+          "color-mix(in oklch, #d9dce5 80%, black)",
+          "color-mix(in oklch, #d9dce5 90%, white)",
+          "color-mix(in oklch, #d9dce5 70%, white)",
+          "color-mix(in oklch, #d9dce5 45%, white)",
+          "color-mix(in oklch, #d9dce5 20%, white)"
+        ]
+      },
+      "navigation-muted": {
+        "role": "neutral",
+        "displayName": "Navigation Muted",
+        "canonical": "#adb2c0",
+        "tonalRamp": [
+          "color-mix(in oklch, #adb2c0 20%, black)",
+          "color-mix(in oklch, #adb2c0 35%, black)",
+          "color-mix(in oklch, #adb2c0 55%, black)",
+          "color-mix(in oklch, #adb2c0 80%, black)",
+          "color-mix(in oklch, #adb2c0 90%, white)",
+          "color-mix(in oklch, #adb2c0 70%, white)",
+          "color-mix(in oklch, #adb2c0 45%, white)",
+          "color-mix(in oklch, #adb2c0 20%, white)"
+        ]
+      },
+      "navigation-note": {
+        "role": "neutral",
+        "displayName": "Navigation Note",
+        "canonical": "#cdd1da",
+        "tonalRamp": [
+          "color-mix(in oklch, #cdd1da 20%, black)",
+          "color-mix(in oklch, #cdd1da 35%, black)",
+          "color-mix(in oklch, #cdd1da 55%, black)",
+          "color-mix(in oklch, #cdd1da 80%, black)",
+          "color-mix(in oklch, #cdd1da 90%, white)",
+          "color-mix(in oklch, #cdd1da 70%, white)",
+          "color-mix(in oklch, #cdd1da 45%, white)",
+          "color-mix(in oklch, #cdd1da 20%, white)"
+        ]
+      },
+      "trade-buy-ink": {
+        "role": "neutral",
+        "displayName": "Trade Buy Ink",
+        "canonical": "#356147",
+        "tonalRamp": [
+          "color-mix(in oklch, #356147 20%, black)",
+          "color-mix(in oklch, #356147 35%, black)",
+          "color-mix(in oklch, #356147 55%, black)",
+          "color-mix(in oklch, #356147 80%, black)",
+          "color-mix(in oklch, #356147 90%, white)",
+          "color-mix(in oklch, #356147 70%, white)",
+          "color-mix(in oklch, #356147 45%, white)",
+          "color-mix(in oklch, #356147 20%, white)"
+        ]
+      },
+      "trade-buy-surface": {
+        "role": "neutral",
+        "displayName": "Trade Buy Surface",
+        "canonical": "#edf3ef",
+        "tonalRamp": [
+          "color-mix(in oklch, #edf3ef 20%, black)",
+          "color-mix(in oklch, #edf3ef 35%, black)",
+          "color-mix(in oklch, #edf3ef 55%, black)",
+          "color-mix(in oklch, #edf3ef 80%, black)",
+          "color-mix(in oklch, #edf3ef 90%, white)",
+          "color-mix(in oklch, #edf3ef 70%, white)",
+          "color-mix(in oklch, #edf3ef 45%, white)",
+          "color-mix(in oklch, #edf3ef 20%, white)"
+        ]
+      },
+      "trade-sell-ink": {
+        "role": "neutral",
+        "displayName": "Trade Sell Ink",
+        "canonical": "#635183",
+        "tonalRamp": [
+          "color-mix(in oklch, #635183 20%, black)",
+          "color-mix(in oklch, #635183 35%, black)",
+          "color-mix(in oklch, #635183 55%, black)",
+          "color-mix(in oklch, #635183 80%, black)",
+          "color-mix(in oklch, #635183 90%, white)",
+          "color-mix(in oklch, #635183 70%, white)",
+          "color-mix(in oklch, #635183 45%, white)",
+          "color-mix(in oklch, #635183 20%, white)"
+        ]
+      },
+      "trade-sell-surface": {
+        "role": "neutral",
+        "displayName": "Trade Sell Surface",
+        "canonical": "#f1edf8",
+        "tonalRamp": [
+          "color-mix(in oklch, #f1edf8 20%, black)",
+          "color-mix(in oklch, #f1edf8 35%, black)",
+          "color-mix(in oklch, #f1edf8 55%, black)",
+          "color-mix(in oklch, #f1edf8 80%, black)",
+          "color-mix(in oklch, #f1edf8 90%, white)",
+          "color-mix(in oklch, #f1edf8 70%, white)",
+          "color-mix(in oklch, #f1edf8 45%, white)",
+          "color-mix(in oklch, #f1edf8 20%, white)"
+        ]
+      },
+      "navigation-menu-hover": {
+        "role": "neutral",
+        "displayName": "Menu Hover Graphite",
+        "canonical": "#464c5a",
+        "tonalRamp": [
+          "color-mix(in oklch, #464c5a 20%, black)",
+          "color-mix(in oklch, #464c5a 35%, black)",
+          "color-mix(in oklch, #464c5a 55%, black)",
+          "color-mix(in oklch, #464c5a 80%, black)",
+          "color-mix(in oklch, #464c5a 90%, white)",
+          "color-mix(in oklch, #464c5a 70%, white)",
+          "color-mix(in oklch, #464c5a 45%, white)",
+          "color-mix(in oklch, #464c5a 20%, white)"
         ]
       }
     },
@@ -381,13 +651,26 @@
       {
         "name": "control",
         "value": "background-color 0.15s ease-out",
-        "purpose": "Apply only when reduced motion is not requested."
+        "purpose": "Use only when reduced motion is not requested."
+      },
+      {
+        "name": "editor-arrival",
+        "value": "180ms ease-out; opacity .65 to 1; translateX(8px) to 0",
+        "purpose": "Web side editor arrival; omit for reduced motion."
       }
     ],
     "breakpoints": [
       {
-        "name": "stacked-shell",
+        "name": "web-narrow",
         "value": "850px"
+      },
+      {
+        "name": "web-intermediate",
+        "value": "1100px"
+      },
+      {
+        "name": "native-expanded",
+        "value": "840px"
       }
     ],
     "focus": {
@@ -399,10 +682,18 @@
     {
       "name": "Primary action",
       "kind": "button",
-      "refersTo": "button-primary",
       "description": "The main action for the current step.",
-      "html": "<button class=\"ds-primary\">Save instrument</button>",
-      "css": ".ds-primary {font-family:var(--font-body);border-radius:var(--radius-control);padding:var(--space-2) 0.8rem;border:1px solid var(--control-border);cursor:pointer;background:var(--accent);color:var(--surface);border-color:var(--accent);} .ds-primary:hover, .ds-primary:active {background:var(--accent-hover);} .ds-primary:focus-visible {outline:var(--focus-ring);outline-offset:var(--focus-offset);}"
+      "html": "<button class=\"ds-primary\">Save transaction</button>",
+      "css": ".ds-primary {font-family:var(--font-body,-apple-system,BlinkMacSystemFont,\"Segoe UI\",sans-serif);border-radius:var(--radius-control,10px);padding:8px 13px;border:1px solid var(--brand,#f4d53f);background:var(--brand,#f4d53f);color:var(--graphite,#20232b);font-weight:600;cursor:pointer;} .ds-primary:hover,.ds-primary:active {background:#e5c62c;border-color:#e5c62c;} .ds-primary:focus-visible {outline:var(--focus-ring,3px solid #7655c8);outline-offset:var(--focus-offset,3px);}",
+      "refersTo": "button-primary"
+    },
+    {
+      "name": "Action on task band",
+      "kind": "button",
+      "description": "Contrasting Add action inside a yellow task band.",
+      "html": "<button class=\"ds-on-band\">Add transaction</button>",
+      "css": ".ds-on-band {font-family:var(--font-body,-apple-system,BlinkMacSystemFont,\"Segoe UI\",sans-serif);background:var(--graphite,#20232b);color:#fff;border:1px solid var(--graphite,#20232b);border-radius:10px;padding:8px 13px;cursor:pointer;} .ds-on-band:hover,.ds-on-band:active {background:#353944;} .ds-on-band:focus-visible {outline:var(--focus-ring,3px solid #7655c8);outline-offset:var(--focus-offset,3px);}",
+      "refersTo": "button-on-band"
     },
     {
       "name": "Secondary action",
@@ -421,42 +712,78 @@
       "css": ".ds-field {display:grid;gap:0.35rem;font-family:var(--font-body);font-size:var(--text-label);font-weight:var(--weight-label);color:var(--ink);} .ds-field input {font:400 var(--text-small) / var(--leading-body) var(--font-body);padding:0.55rem 0.6rem;border:1px solid var(--control-border);border-radius:var(--radius-input);background:var(--surface);color:var(--ink);} .ds-field input:hover {border-color:var(--border-hover);} .ds-field input:focus-visible {outline:var(--focus-ring);outline-offset:var(--focus-offset);}"
     },
     {
-      "name": "Selected navigation",
-      "kind": "nav",
-      "refersTo": "navigation-selected",
-      "description": "Current application destination.",
-      "html": "<button class=\"ds-navigation\" aria-current=\"page\">Accounts &amp; instruments</button>",
-      "css": ".ds-navigation {font-family:var(--font-body);border-radius:var(--radius-control);padding:0.65rem 0.7rem;text-align:left;white-space:normal;border:1px solid var(--control-border);cursor:pointer;background:var(--selected);color:var(--selected-ink);border-color:transparent;font-weight:var(--weight-heading);} .ds-navigation:hover {border-color:var(--border-hover);} .ds-navigation:focus-visible {outline:var(--focus-ring);outline-offset:var(--focus-offset);}"
-    },
-    {
       "name": "Provider disclosure",
       "kind": "custom",
       "description": "Optional EODHD configuration with a visible summary.",
-      "html": "<details class=\"ds-provider\"><summary>EODHD provider · Optional automatic pricing</summary><p>Set the ticker and exchange, then confirm the quotation convention.</p></details>",
+      "html": "<details class=\"ds-provider\"><summary>EODHD provider \u00b7 Optional automatic pricing</summary><p>Set the ticker and exchange, then confirm the quotation convention.</p></details>",
       "css": ".ds-provider {font-family:var(--font-body);color:var(--muted);border-block:1px solid var(--border);font-size:var(--text-small);} .ds-provider summary {padding:0.6rem 0;color:var(--accent);font-weight:var(--weight-label);cursor:pointer;} .ds-provider summary:hover {color:var(--accent-hover);} .ds-provider summary:focus-visible {outline:var(--focus-ring);outline-offset:var(--focus-offset);}"
+    },
+    {
+      "name": "Selected navigation",
+      "kind": "nav",
+      "description": "A labelled destination on the graphite navigation surface.",
+      "html": "<nav class=\"ds-nav\"><button aria-current=\"page\">Transactions</button></nav>",
+      "css": ".ds-nav {font-family:var(--font-body,-apple-system,BlinkMacSystemFont,\"Segoe UI\",sans-serif);padding:18px;background:var(--graphite,#20232b);} .ds-nav button {padding:12px 14px;border:0;border-radius:12px;background:var(--brand,#f4d53f);color:var(--graphite,#20232b);font-weight:650;cursor:pointer;} .ds-nav button:hover {background:#e5c62c;} .ds-nav button:focus-visible {outline:var(--focus-ring,3px solid #7655c8);outline-offset:var(--focus-offset,3px);}",
+      "refersTo": "navigation-selected"
+    },
+    {
+      "name": "Working panel",
+      "kind": "card",
+      "description": "White records surface with the Signal task band.",
+      "html": "<section class=\"ds-panel\"><header>Saved transactions</header><p>Instrument \u00b7 Date \u00b7 Account</p></section>",
+      "css": ".ds-panel {font-family:var(--font-body,-apple-system,BlinkMacSystemFont,\"Segoe UI\",sans-serif);border-radius:16px;background:var(--surface,#fff);color:var(--ink,#20232b);overflow:hidden;} .ds-panel header {background:var(--brand,#f4d53f);padding:16px 22px;font-weight:650;} .ds-panel p {padding:20px;margin:0;}",
+      "refersTo": "working-panel"
+    },
+    {
+      "name": "Trade label",
+      "kind": "chip",
+      "description": "A compact text label identifies the transaction action.",
+      "html": "<span class=\"ds-trade\">Buy</span>",
+      "css": ".ds-trade {font-family:var(--font-body,-apple-system,BlinkMacSystemFont,\"Segoe UI\",sans-serif);display:inline-block;font-size:.78rem;padding:4px 7px;border-radius:6px;color:#356147;background:#edf3ef;}"
+    },
+    {
+      "name": "Valuation surface",
+      "kind": "custom",
+      "description": "Native Overview uses a yellow surface in light and dark modes.",
+      "html": "<section class=\"ds-valuation\"><p>Tracked financial assets</p><strong>125,640.00 EUR</strong><p>Investments \u00b7 Cash</p></section>",
+      "css": ".ds-valuation {font-family:var(--font-body,-apple-system,BlinkMacSystemFont,\"Segoe UI\",sans-serif);padding:22px;border-radius:16px;background:#f4d53f;color:#20232b;} .ds-valuation p {margin:0 0 12px;} .ds-valuation strong {font-size:2rem;font-weight:700;font-variant-numeric:tabular-nums;display:block;margin-bottom:12px;}"
     }
   ],
   "narrative": {
-    "northStar": "The Calm Ledger",
-    "overview": "A calm, precise financial workspace makes recorded history easy to scan and correct. Muted teal, flat bordered surfaces, system typography, and compact controls support repeated financial tasks.",
+    "northStar": "Signal",
+    "overview": "Signal gives financial records a clear hierarchy through graphite navigation, yellow task surfaces, and white working panels. Defined corners and compact controls support repeated entry and comparison.\n\nThe same visual language serves the responsive web application and native Android companion. Platform controls preserve familiar interaction. Financial figures, source dates, and recovery actions remain more prominent than decoration.",
     "keyCharacteristics": [
-      "Muted teal actions and neutral working surfaces.",
-      "Flat panels; shadows only for floating pickers and tooltips.",
-      "Tabular financial figures and visible source dates.",
-      "Named form groups, keyboard disclosures, and clear recovery actions."
+      "Graphite navigation and yellow task surfaces.",
+      "Defined panels with compact, labelled controls.",
+      "Platform sans-serif typography and tabular financial figures.",
+      "Visible observation dates, financial context, and keyboard focus."
     ],
-    "rules": [],
+    "rules": [
+      {
+        "name": "The Meaning Rule",
+        "body": "Brand yellow identifies tasks and selection. It never proves that a valuation is complete, current, or successful.",
+        "section": "colors"
+      },
+      {
+        "name": "The Figure Rule",
+        "body": "Keep exact financial values readable and selectable. Do not replace unknown values with zero.",
+        "section": "typography"
+      }
+    ],
     "dos": [
       "Do preserve visible keyboard focus and semantic labels.",
       "Do show observation dates separately from valuation completeness.",
       "Do retain CSV IDs in accessible record details.",
-      "Do use shared field, checkbox, action, and feedback patterns."
+      "Do use shared field, checkbox, action, and feedback patterns.",
+      "Do use graphite text controls on light native surfaces.",
+      "Do keep Save below the scrolling native form and respect keyboard avoidance and safe areas."
     ],
     "donts": [
-      "Don’t use shadows on ordinary working panels.",
-      "Don’t use success styling to imply that observations are recent.",
-      "Don’t add an arbitrary stale-data threshold.",
-      "Don’t change mobile layouts or breakpoints during desktop refinements."
+      "Don't use brand yellow to imply warning, success, completeness, or recent observations.",
+      "Don't add an arbitrary stale-data threshold.",
+      "Don't hide financial context when reducing visible table columns.",
+      "Don't remove allocation, unrealized profit/loss, or observation dates from native Overview.",
+      "Don't treat a static phone preview as evidence of native keyboard behavior."
     ]
   }
 }

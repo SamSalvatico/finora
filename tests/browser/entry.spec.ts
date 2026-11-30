@@ -18,6 +18,7 @@ test("settlement displays quote times quantity without fees and retains explicit
     expect(response.ok()).toBeTruthy();
   }
   await page.goto("/");
+  await page.getByRole("button", { name: "More columns", exact: true }).click();
   const table = page.getByRole("table", { name: "Saved transactions" });
   for (const sample of cases) {
     await expect(table.getByRole("row").filter({ hasText: sample.ref }).getByRole("cell").nth(8)).toHaveText(sample.expected);
@@ -145,6 +146,7 @@ test("metadata and corrections work with keyboard, Escape, reorder and delete co
   await page.getByLabel("Quote", { exact: true }).fill("6");
   await page.getByLabel("Quote", { exact: true }).press("Enter");
   await expect(row).toContainText("6");
+  await row.locator(".row-more > summary").click();
   page.once("dialog", (dialog) => dialog.dismiss());
   await row.getByRole("button", { name: "Delete", exact: true }).press("Enter");
   await expect(row).toBeVisible();
@@ -219,6 +221,8 @@ test("keyboard same-day reordering refreshes cost and rejects an overselling ord
   let saved = page.waitForResponse((r) =>
     r.url().endsWith("/api/transactions/order"),
   );
+  await rows.nth(2).locator(".row-more > summary").click();
+  if (!(await rows.nth(2).getByRole("button", { name: "Move earlier" }).isVisible())) await rows.nth(2).locator(".row-more > summary").click();
   await rows
     .nth(2)
     .getByRole("button", { name: "Move earlier" })
@@ -235,6 +239,7 @@ test("keyboard same-day reordering refreshes cost and rejects an overselling ord
   saved = page.waitForResponse((r) =>
     r.url().endsWith("/api/transactions/order"),
   );
+  if (!(await rows.nth(2).getByRole("button", { name: "Move earlier" }).isVisible())) await rows.nth(2).locator(".row-more > summary").click();
   await rows
     .nth(2)
     .getByRole("button", { name: "Move earlier" })
@@ -244,6 +249,7 @@ test("keyboard same-day reordering refreshes cost and rejects an overselling ord
   saved = page.waitForResponse((r) =>
     r.url().endsWith("/api/transactions/order"),
   );
+  if (!(await rows.nth(1).getByRole("button", { name: "Move earlier" }).isVisible())) await rows.nth(1).locator(".row-more > summary").click();
   await rows
     .nth(1)
     .getByRole("button", { name: "Move earlier" })

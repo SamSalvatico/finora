@@ -1,29 +1,47 @@
 ---
 name: "Financial Life"
-description: "A calm, precise workspace for personal financial history"
+description: "Signal: clear financial records across web and native Android"
 colors:
-  primary: "#235e63"
-  primary-hover: "#17484d"
-  ink: "#26383d"
-  muted: "#53676c"
-  canvas: "#f5f6f4"
+  primary: "#f4d53f"
+  primary-hover: "#e5c62c"
+  graphite: "#20232b"
+  action-ink: "#303743"
+  ink: "#20232b"
+  muted: "#596171"
+  canvas: "#f1f2f4"
   surface: "#fff"
-  surface-subtle: "#edf1ef"
-  border: "#d5ddde"
-  control-border: "#9fb0b3"
-  border-hover: "#759599"
-  hover: "#eaf0ef"
-  active: "#dce8e6"
-  selected: "#dbe7e3"
-  selected-ink: "#164c51"
-  text-selection: "#c7e2df"
-  focus: "#317c87"
+  surface-subtle: "#f1f2f4"
+  border: "#e1e4ea"
+  control-border: "#aab1bf"
+  border-hover: "#646e80"
+  hover: "#f5f6f8"
+  active: "#e7e9ee"
+  selected: "#fff8d5"
+  focus: "#7655c8"
   success: "#24623e"
   error: "#9f3026"
   error-background: "#fff0ed"
   invalid-background: "#fff6f4"
-  warning: "#755313"
-  warning-background: "#f5ecd9"
+  warning: "#8a3b14"
+  warning-background: "#fff0e6"
+  dark-canvas: "#16181e"
+  dark-surface: "#252831"
+  dark-surface-variant: "#353944"
+  dark-ink: "#f1f2f4"
+  dark-muted: "#c0c5d0"
+  dark-outline: "#8992a3"
+  dark-error: "#ffb4ab"
+  dark-error-background: "#652b25"
+  dark-error-ink: "#ffdad6"
+  navigation-hover: "#353944"
+  navigation-menu-hover: "#464c5a"
+  navigation-text: "#d9dce5"
+  navigation-muted: "#adb2c0"
+  navigation-note: "#cdd1da"
+  trade-buy-ink: "#356147"
+  trade-buy-surface: "#edf3ef"
+  trade-sell-ink: "#635183"
+  trade-sell-surface: "#f1edf8"
 typography:
   headline:
     fontFamily: "-apple-system, BlinkMacSystemFont, \"Segoe UI\", sans-serif"
@@ -63,8 +81,11 @@ typography:
     fontWeight: 600
     lineHeight: 1.5
 rounded:
-  input: "4px"
-  control: "5px"
+  input: "10px"
+  control: "10px"
+  panel: "16px"
+  navigation: "12px"
+  badge: "6px"
 spacing:
   "1": "0.25rem"
   "2": "0.5rem"
@@ -76,26 +97,22 @@ spacing:
 components:
   button-primary:
     backgroundColor: "{colors.primary}"
-    textColor: "{colors.surface}"
+    textColor: "{colors.graphite}"
     rounded: "{rounded.control}"
     padding: "0.5rem 0.8rem"
   button-primary-hover:
     backgroundColor: "{colors.primary-hover}"
+    textColor: "{colors.graphite}"
+  button-on-band:
+    backgroundColor: "{colors.graphite}"
     textColor: "{colors.surface}"
-  button-primary-active:
-    backgroundColor: "{colors.primary-hover}"
-    textColor: "{colors.surface}"
+    rounded: "{rounded.control}"
+    padding: "0.5rem 0.8rem"
   button-secondary:
     backgroundColor: "{colors.surface}"
     textColor: "{colors.ink}"
     rounded: "{rounded.control}"
     padding: "0.5rem 0.8rem"
-  button-secondary-hover:
-    backgroundColor: "{colors.hover}"
-    textColor: "{colors.ink}"
-  button-secondary-active:
-    backgroundColor: "{colors.active}"
-    textColor: "{colors.ink}"
   input:
     backgroundColor: "{colors.surface}"
     textColor: "{colors.ink}"
@@ -103,97 +120,165 @@ components:
     rounded: "{rounded.input}"
     padding: "0.55rem 0.6rem"
   navigation-selected:
-    backgroundColor: "{colors.selected}"
-    textColor: "{colors.selected-ink}"
+    backgroundColor: "{colors.primary}"
+    textColor: "{colors.graphite}"
+    rounded: "{rounded.navigation}"
+  working-panel:
+    backgroundColor: "{colors.surface}"
+    textColor: "{colors.ink}"
+    rounded: "{rounded.panel}"
+  task-band:
+    backgroundColor: "{colors.primary}"
+    textColor: "{colors.graphite}"
+    padding: "16px 22px"
 ---
 
 # Design System: Financial Life
 
 ## Overview
 
-**Creative North Star: "The Calm Ledger"**
+**Creative North Star: "Signal"**
 
-A calm, precise financial workspace makes recorded history easy to scan and correct. Muted teal, flat bordered surfaces, system typography, and compact controls support repeated financial tasks.
+Signal gives financial records a clear hierarchy through graphite navigation, yellow task surfaces, and white working panels. Defined corners and compact controls support repeated entry and comparison.
+
+The same visual language serves the responsive web application and native Android companion. Platform controls preserve familiar interaction. Financial figures, source dates, and recovery actions remain more prominent than decoration.
 
 **Key Characteristics:**
 
-- Muted teal actions and neutral working surfaces.
-- Flat panels; shadows only for floating pickers and tooltips.
-- Tabular financial figures and visible source dates.
-- Named form groups, keyboard disclosures, and clear recovery actions.
+- Graphite navigation and yellow task surfaces.
+- Defined panels with compact, labelled controls.
+- Platform sans-serif typography and tabular financial figures.
+- Visible observation dates, financial context, and keyboard focus.
 
-This is the current visual reference. The CSS tokens in `client/styles.css` implement the frontmatter values. `.impeccable/design.json` carries previews and metadata.
-The [initial product specification](docs/design.md) is preserved as history. Its pre-implementation status and deferred features are not current guidance.
+This reference replaces The Calm Ledger visual rules. The frontmatter records implemented tokens. Web typography sizes use rem; native uses React Native Paper platform type roles.
+
+Sources: `apps/web/src/styles.css`, `apps/web/src/App.tsx`, `apps/web/src/Entry.tsx`, `apps/mobile/src/theme.ts`, and native components and screens.
+The [selected surface brief](.impeccable/mocks/decision/SIGNAL-BRIEF.md) records approval and verification scope. The [initial specification](docs/design.md) remains historical.
 
 ## Colors
 
-Muted teal marks actions and links. Ink and muted text establish hierarchy. White and pale neutral surfaces separate tasks without decoration.
+Graphite and Signal Yellow establish contrast. Cool neutral surfaces separate records from navigation.
 
-Use the control border for fields and secondary actions. Use the shared hover, active, selected, and selected-ink roles for interactions. Text selection and focus have dedicated colors.
+### Primary
 
-Error red identifies failed actions and invalid fields. Warm warning colors identify incomplete valuations, duplicate review, and changed data. Green indicates a successful write.
-A complete valuation uses neutral text: it confirms the required observations exist, without making a claim about their age.
+- **Signal Yellow** (`primary`): the task band, selected navigation, primary Save action, and native valuation surface.
+- **Pressed Yellow** (`primary-hover`): web primary action hover and active states.
+
+### Neutral
+
+- **Graphite** (`graphite`, `ink`): navigation, strong text, and contrasting actions inside the yellow task band.
+- **Action Graphite** (`action-ink`): web links and light native primary text controls. Yellow text lacks contrast on white surfaces.
+- **Cool Canvas** (`canvas`, `surface-subtle`): the page background and quiet grouping surfaces.
+- **White Surface** (`surface`): working panels, fields, and native record cards.
+- **Muted Slate** (`muted`): supporting text. Borders, hover, active, and selected roles identify control and record states.
+
+### Semantic states
+
+Error red, rust warning, and success green keep their financial and interaction meanings. Brand yellow does not replace these roles.
+Native incomplete valuation uses the error container with an explicit alert. Dark native surfaces use the `dark-*` tokens; the valuation surface stays yellow.
+Native `primaryContainer` and `secondaryContainer` use Signal Yellow. Native `primary` uses Action Graphite in light mode and Signal Yellow in dark mode.
+
+**The Meaning Rule.** Brand yellow identifies tasks and selection. It never proves that a valuation is complete, current, or successful.
 
 ## Typography
 
-Use the system sans-serif stack in the frontmatter. Headline and title roles use heading weight and tight tracking. Body copy keeps a readable measure.
-Labels use label weight; control values use regular weight and the small role. Caption text supports table headers, source identifiers, and secondary notes.
-Financial figures use tabular numerals. Align numeric table cells to the right. The figure role is reserved for report totals.
+**Body Font:** platform sans-serif. Web uses the frontmatter system stack. Native uses React Native Paper's platform type roles.
+
+Use the headline and title roles for page and section headings. Labels use label weight; field values keep regular weight.
+Small and caption roles support table headings, dates, and secondary details. Web paragraphs have a maximum measure of 76ch; task introductions use 65ch.
+Financial figures use tabular numerals. Numeric table cells and their headings align to the right.
+The web wordmark remains an identity-specific size (1.3rem), with weight 700 and tight tracking.
+Native tracked assets use the headlineLarge role at weight 700; breakdown values use titleMedium.
+
+**The Figure Rule.** Keep exact financial values readable and selectable. Do not replace unknown values with zero.
 
 ## Layout
 
-The existing desktop shell uses a 210px navigation rail and a flexible main area, capped at 1800px.
-Use the seven spacing steps for repeated gaps and section separation; keep control padding compact.
-Each record table has an Add action and a collapsible editor. Editors start closed for existing records and open for empty lists. Metadata forms retain named groups and a 500px width cap. Short date fields use an 11.25rem maximum width.
+### Web
 
-Collapsing an editor preserves its draft. Save and Cancel return focus and scroll position to the table action. Save and add another keeps the editor open.
+Use a graphite navigation rail and flexible main area. The desktop rail is 224px; between 851px and 1100px it is 200px.
+Main content keeps its existing 1800px cap. Navigation groups existing destinations into Portfolio, Records, and Data. Reports remains the desktop portfolio destination.
 
-The existing 850px breakpoint and its layout rules remain unchanged. Wide ledger tables retain horizontal scrolling.
-Phone entry, table affordances, and a separate phone design pass are deferred.
+A white records panel has a yellow task band. A side editor shares the panel with the ledger and highlights the selected row.
+The editor is 330px wide, or 300px at the intermediate breakpoint. Its fields scroll while its action footer stays available.
+Compact transaction rows combine instrument, date, and account context. More columns reveals separate fields. More actions keeps delete, ordering, and identifiers available.
+
+At 850px and below, a labelled Menu controls navigation. The editor stacks above the ledger.
+Transaction rows become labelled record cards. Explicit sort controls preserve sorting when table headers are hidden. Other wide tables retain horizontal scrolling.
+
+### Native Android
+
+Use labelled Overview, Records, Prices, and Transfer bottom tabs on compact widths. Sync remains in the appbar.
+At 840px and above, the existing drawer exposes every destination, including Sync. Respect safe areas and platform text scaling.
+Pages use 20px padding and 16px gaps. Native record cards use 16px internal padding; the valuation surface uses 22px.
+The editor uses a scrolling form and a separate Save footer. Android uses explicit height-based keyboard avoidance to keep the footer above the keyboard.
+The native app has dark and light themes. The yellow valuation surface preserves its graphite content in both.
 
 ## Elevation & Depth
 
-Working surfaces are flat with full borders. Shadows distinguish floating pickers and chart tooltips only.
-Exact shadow values and the reduced-motion-aware control transition live in the sidecar and CSS tokens.
+Working panels use shape, surface color, spacing, and borders to establish depth. Do not add ambient shadows to ordinary working panels.
+Floating web pickers and chart tooltips retain their existing shadows. Native dialogs use platform overlay behavior and theme surfaces.
+The sidecar records exact shadows, breakpoints, focus treatment, and motion.
+Use the short web control transition and editor arrival only when reduced motion is not requested.
 
 ## Shapes
 
-Use the input radius for fields and the control radius for buttons and pickers. Tables and working panels remain rectangular.
-Form groups use headings and spacing without nested cards.
+Use defined panel corners (16px) and compact field and control corners (10px) on web. Native panels use 16dp corners; native fields, buttons, and selectors target 10dp corners.
+Web navigation uses 12px corners; compact trade labels use 6px corners.
+The yellow web band shares the working panel's upper corners. Native cards and selector dialogs share the panel shape.
+Use spacing and group headings inside forms. Avoid nested cards for ordinary field groups.
 
 ## Components
 
-### Fields and actions
+### Buttons
 
-Use one compact label pattern for metadata, reports, import, and pricing. Place help below its field or group; connect it with `aria-describedby` when it guides input.
-Use a shared inline checkbox pattern with a fixed-size checkbox and a wrapping label. Keep values at regular weight.
-Use one teal action for the current step. Template downloads, configuration routes, selection changes, and cancellation use secondary actions.
+Primary Save actions use yellow with graphite text. Inside a yellow band, the Add action uses graphite with white text.
+Secondary actions use neutral surfaces or outlined native controls. Light native text controls use graphite for readable contrast.
+Keep visible focus on web controls. Disabled controls retain their label. Native actions provide at least 48px content height where implemented.
 
-### Disclosures and identifiers
+### Inputs and selection
 
-Instrument setup groups identity, broker defaults, classification, and quotation. Optional EODHD settings use native `details` and `summary`.
-The summary shows the saved ticker and exchange when both exist. Closing the disclosure preserves its values and quotation confirmation.
-Record tables expose internal UUIDs through CSV ID details. The revealed UUID is selectable for CSV workflows.
+Keep visible, associated labels and regular-weight values. Use shared error and help patterns. Connect web help with `aria-describedby` when it guides input.
+Native account and instrument selectors open searchable lists in a native modal with a separate accessibility boundary and keyboard avoidance.
+Each selection shows its full label; empty results provide a clear next step. Android amount fields use the numeric keyboard.
+Use Buy and Sell segments for transaction action. Preserve Redemption when an existing record uses it.
+Optional native details contain fees, settlement, reference, note, and the transaction cash adjustment. Closing details preserves values.
 
-### Feedback
+### Navigation
 
-| State | Pattern | Meaning and recovery |
+Use labelled destinations. Selected web navigation uses yellow with graphite text. Compact native navigation uses graphite with a yellow selected indicator and label.
+The narrow web Menu keeps white text on graphite. Hover uses `navigation-menu-hover`; active uses graphite. Both states retain the lighter navigation border.
+Keep existing web destinations available within their named groups. Keep Sync reachable from compact native screens and the expanded drawer.
+
+### Records and editors
+
+Keep selected-record context visible during web editing. Preserve filtering, sorting, explicit same-day ordering, and More columns.
+Save and Cancel return focus to the record action. Save and add another keeps the editor available for repeated entry.
+Record details expose selectable CSV IDs. Reference, note, and technical fields remain available without crowding the main comparison.
+Web editable dates support direct typing, a native calendar button, and Alt+Down. Retain visible format guidance and existing parsers.
+
+### Native Overview
+
+Lead with tracked financial assets, investment value, and cash. A date disclosure changes the valuation date.
+Holding cards show account, quantity, and price date. Expanded details retain remaining cost, average cost, saved quote, and unrealized profit/loss.
+Cash remains grouped by account with snapshot dates. Keep allocation and total unrealized profit/loss below the holdings.
+Explain that saved observations are not live prices. Incomplete values retain known subtotals and explicit missing-data guidance.
+
+### Disclosures and feedback
+
+Keep keyboard-accessible web disclosures and native expanded-state announcements. Optional EODHD configuration retains its saved listing summary and quotation confirmation.
+
+| State | Presentation | Recovery |
 | --- | --- | --- |
-| Empty | Neutral bordered surface and a concrete next action | Explain how to add data or change filters. Empty pricing routes to instrument settings. |
-| Unavailable | Neutral bordered surface with the reason | Explain the missing configuration. Offer a connection check where useful. |
-| Loading | Neutral bordered status, `role="status"`, and busy controls | Name the pending task. Preserve the draft. |
-| Success | Green text, `role="status"` | Confirm a completed write. |
-| Warning | Warm surface or inline warning text | Explain incomplete values or a required review. |
-| Error | Red bordered summary, `role="alert"` | Keep input and selection. Give a relevant retry or correction path. |
+| Empty | Neutral surface with a concrete next action | Add data or change filters. |
+| Unavailable | Neutral text and the reason | Explain configuration or connection needs. |
+| Loading | Named status and busy controls | Preserve input and draft values. |
+| Success | Green status for a completed write | Keep the result clear. |
+| Warning | Distinct rust warning with explicit text | Explain incomplete values or required review. |
+| Error | Red alert or native error container | Preserve input and offer correction or retry. |
 
-Completeness follows existing report rules. Observation dates appear separately above totals and in the source tables. No age threshold changes valuation semantics.
-Automatic pricing shows source dates in its review table. Replacement prices still require an explicit selection.
-
-### Interaction states
-
-Fields and secondary buttons use control-border at rest, then hover and border-hover. Selected navigation and picker options share selected colors.
-All keyboard controls and disclosures use the shared focus ring and offset. Disabled controls retain their labels and use reduced opacity.
-Use the existing short background transition only when reduced motion is not requested.
+A complete valuation confirms that required observations exist. It does not claim that observations are recent.
+Automatic pricing retains source dates and explicit replacement selection. Cash snapshots remain independent of transaction cash adjustments.
 
 ## Do's and Don'ts
 
@@ -203,20 +288,13 @@ Use the existing short background transition only when reduced motion is not req
 - Do show observation dates separately from valuation completeness.
 - Do retain CSV IDs in accessible record details.
 - Do use shared field, checkbox, action, and feedback patterns.
+- Do use graphite text controls on light native surfaces.
+- Do keep Save below the scrolling native form and respect keyboard avoidance and safe areas.
 
 ### Don't:
 
-- Don’t use shadows on ordinary working panels.
-- Don’t use success styling to imply that observations are recent.
-- Don’t add an arbitrary stale-data threshold.
-- Don’t change mobile layouts or breakpoints during desktop refinements.
-
-## Desktop refinement conventions
-
-Above the existing 850px breakpoint, transaction editors group trade details and amounts. Reference and note use a named disclosure. Saved-record and metadata tables pin row actions during horizontal scrolling. Numeric headings and sort controls share the value edge. Instrument identity receives a wider column and keeps its full name.
-
-Desktop Reports combine applied scope, observation dates, and completeness guidance above the figures. The history chart precedes period comparison. Import places file selection and preview before a named column-guide disclosure. Mobile keeps its existing composition and breakpoint.
-
-Editable dates retain direct typing and their existing parsers. A calendar button opens the native date picker. Alt+Down opens it from the text field without adding a tab stop to repeated entry. Format guidance remains visible. Optional dates can stay empty. Paste review also accepts YYYY-MM-DD. Automatic pricing retains YYYY-MM-DD input and API dates. There are no editable datetime fields.
-
-The wordmark intentionally remains 1.3rem. It is an identity-specific exception to the type ramp, retained from the established Calm Ledger design.
+- Don't use brand yellow to imply warning, success, completeness, or recent observations.
+- Don't add an arbitrary stale-data threshold.
+- Don't hide financial context when reducing visible table columns.
+- Don't remove allocation, unrealized profit/loss, or observation dates from native Overview.
+- Don't treat a static phone preview as evidence of native keyboard behavior.
