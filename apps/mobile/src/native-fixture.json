@@ -1,0 +1,592 @@
+{
+  "backup": {
+    "application": "Financial Life",
+    "formatVersion": 1,
+    "applicationVersion": "0.1.0",
+    "createdAt": "2026-11-30T10:27:28.010Z",
+    "configuration": {
+      "staleDays": 7,
+      "priceDateGapDays": 7
+    },
+    "data": {
+      "accounts": [
+        {
+          "id": "e87988b2-d92b-4d5f-8bce-1300a2fd726a",
+          "name": "Example broker",
+          "institution": "Example bank",
+          "kind": "broker",
+          "tracking_start": null,
+          "tracking_end": null,
+          "holds_cash": 1
+        }
+      ],
+      "instruments": [
+        {
+          "id": "fbdd0c9d-fb60-4d5c-acbe-edff0c7b0be3",
+          "name": "Example government bond",
+          "isin": null,
+          "quotation": "percentage",
+          "asset_type": "bond",
+          "exposure": "government-bonds",
+          "default_broker_id": null,
+          "market": null,
+          "eodhd_quotation_confirmed": 1,
+          "eodhd_ticker": "EXAMPLE",
+          "eodhd_exchange": "MI"
+        }
+      ],
+      "transactions": [
+        {
+          "id": "51d0ed29-c652-476e-8015-c0ab944a64a6",
+          "account_id": "e87988b2-d92b-4d5f-8bce-1300a2fd726a",
+          "instrument_id": "fbdd0c9d-fb60-4d5c-acbe-edff0c7b0be3",
+          "date": "2026-10-02",
+          "within_day_order": 1,
+          "action": "buy",
+          "quantity": "1000.1234",
+          "quote": "98",
+          "fee": "2",
+          "actual_total": "990.1234",
+          "note": "",
+          "transaction_ref": null
+        },
+        {
+          "id": "c4f53387-340f-4972-ab80-f36fd0a8ec3d",
+          "account_id": "e87988b2-d92b-4d5f-8bce-1300a2fd726a",
+          "instrument_id": "fbdd0c9d-fb60-4d5c-acbe-edff0c7b0be3",
+          "date": "2026-10-04",
+          "within_day_order": 1,
+          "action": "sell",
+          "quantity": "100",
+          "quote": "99",
+          "fee": "1",
+          "actual_total": null,
+          "note": "",
+          "transaction_ref": null
+        }
+      ],
+      "prices": [
+        {
+          "instrument_id": "fbdd0c9d-fb60-4d5c-acbe-edff0c7b0be3",
+          "date": "2026-10-02",
+          "quote": "98"
+        },
+        {
+          "instrument_id": "fbdd0c9d-fb60-4d5c-acbe-edff0c7b0be3",
+          "date": "2026-10-04",
+          "quote": "99"
+        },
+        {
+          "instrument_id": "fbdd0c9d-fb60-4d5c-acbe-edff0c7b0be3",
+          "date": "2026-10-30",
+          "quote": "102.34"
+        }
+      ],
+      "cash_snapshots": [
+        {
+          "account_id": "e87988b2-d92b-4d5f-8bce-1300a2fd726a",
+          "date": "2026-10-01",
+          "balance": "2000.12"
+        }
+      ],
+      "import_receipts": [
+        {
+          "id": "example-import",
+          "fingerprint": "d18ce3afd329fe6d2f4cf4918342c077790bb52dfb1853c0eac2f5d8636c0e80",
+          "result": "{\"importId\":\"example-import\",\"created\":1,\"skipped\":0}"
+        }
+      ],
+      "eodhd_results": [
+        {
+          "instrument_id": "fbdd0c9d-fb60-4d5c-acbe-edff0c7b0be3",
+          "ticker": "EXAMPLE",
+          "exchange": "MI",
+          "date": "2026-10-30",
+          "quote": "102.34"
+        }
+      ],
+      "eodhd_receipts": [
+        {
+          "id": "example-prices",
+          "fingerprint": "3840adf8b9249d2a1f0546421ebe73bc8727800c037782594198b001893e48d5",
+          "result": "{\"saved\":1}"
+        }
+      ],
+      "cash_adjustments": [
+        {
+          "transaction_id": "51d0ed29-c652-476e-8015-c0ab944a64a6",
+          "account_id": "e87988b2-d92b-4d5f-8bce-1300a2fd726a",
+          "date": "2026-10-02",
+          "amount": "-990.1234"
+        }
+      ],
+      "manual_save_receipts": [
+        {
+          "save_id": "example-manual",
+          "fingerprint": "07c26912b2c8fae495929a448427aeeb7d30e15cadc90b4e7fe9984be85a0b98",
+          "result_json": "{\"accountId\":\"e87988b2-d92b-4d5f-8bce-1300a2fd726a\",\"instrumentId\":\"fbdd0c9d-fb60-4d5c-acbe-edff0c7b0be3\",\"date\":\"2026-10-02\",\"action\":\"buy\",\"quantity\":\"1000.1234\",\"quote\":\"98\",\"fee\":\"2\",\"actualTotal\":\"990.1234\",\"note\":\"\",\"transactionRef\":null,\"id\":\"51d0ed29-c652-476e-8015-c0ab944a64a6\",\"withinDayOrder\":1,\"cashAdjustment\":true}"
+        },
+        {
+          "save_id": "example-sell",
+          "fingerprint": "9be0d0c13ea7765ab52f5d87f568c99615d6d0e3d4f41ed07832c395f75c147e",
+          "result_json": "{\"accountId\":\"e87988b2-d92b-4d5f-8bce-1300a2fd726a\",\"instrumentId\":\"fbdd0c9d-fb60-4d5c-acbe-edff0c7b0be3\",\"date\":\"2026-10-04\",\"action\":\"sell\",\"quantity\":\"100\",\"quote\":\"99\",\"fee\":\"1\",\"actualTotal\":null,\"note\":\"\",\"transactionRef\":null,\"id\":\"c4f53387-340f-4972-ab80-f36fd0a8ec3d\",\"withinDayOrder\":1}"
+        }
+      ],
+      "income": [
+        {
+          "id": "552a77e6-9a31-4ffb-942b-c714fa3c4b43",
+          "date": "2026-10-20",
+          "account_id": "e87988b2-d92b-4d5f-8bce-1300a2fd726a",
+          "instrument_id": "fbdd0c9d-fb60-4d5c-acbe-edff0c7b0be3",
+          "payment_type": "coupon",
+          "amount": "12.34",
+          "note": ""
+        },
+        {
+          "id": "ce650680-8165-46d4-b09d-61579394b163",
+          "date": "2026-10-21",
+          "account_id": "e87988b2-d92b-4d5f-8bce-1300a2fd726a",
+          "instrument_id": "fbdd0c9d-fb60-4d5c-acbe-edff0c7b0be3",
+          "payment_type": "coupon",
+          "amount": "1.23",
+          "note": ""
+        }
+      ],
+      "allocation_configuration": [
+        {
+          "singleton": 1,
+          "account_ids": "[\"e87988b2-d92b-4d5f-8bce-1300a2fd726a\"]",
+          "targets": "{\"unspecified\":\"0\",\"equity\":\"0\",\"government-bonds\":\"100\",\"corporate-bonds\":\"0\",\"money-market\":\"0\",\"mixed\":\"0\",\"other\":\"0\"}"
+        }
+      ],
+      "bond_payments": [
+        {
+          "id": "4bb369c7-d3c2-4cf4-92bc-aa84fb4e5a55",
+          "instrument_id": "fbdd0c9d-fb60-4d5c-acbe-edff0c7b0be3",
+          "date": "2026-10-20",
+          "payment_type": "coupon",
+          "amount": "1.5",
+          "basis": "percentage",
+          "reference_date": null,
+          "note": ""
+        },
+        {
+          "id": "8277cc84-e0c7-4f72-b3eb-407fc0dd0cd9",
+          "instrument_id": "fbdd0c9d-fb60-4d5c-acbe-edff0c7b0be3",
+          "date": "2030-10-20",
+          "payment_type": "principal",
+          "amount": "100",
+          "basis": "percentage",
+          "reference_date": null,
+          "note": ""
+        }
+      ],
+      "bond_receipts": [
+        {
+          "payment_id": "4bb369c7-d3c2-4cf4-92bc-aa84fb4e5a55",
+          "account_id": "e87988b2-d92b-4d5f-8bce-1300a2fd726a",
+          "status": "received",
+          "note": "",
+          "quantity_override": null,
+          "quantity_date": "2026-10-19",
+          "fingerprint": "[\"2026-10-20\",\"coupon\",\"1.5\",\"percentage\",null,\"900.1234\",null,[[\"income:552a77e6-9a31-4ffb-942b-c714fa3c4b43\",false,{\"kind\":\"income\",\"id\":\"552a77e6-9a31-4ffb-942b-c714fa3c4b43\",\"instrumentId\":\"fbdd0c9d-fb60-4d5c-acbe-edff0c7b0be3\",\"accountId\":\"e87988b2-d92b-4d5f-8bce-1300a2fd726a\",\"date\":\"2026-10-20\",\"amount\":\"12.34\",\"components\":[]}]]]",
+          "needs_review": 0
+        }
+      ],
+      "bond_actual_links": [
+        {
+          "payment_id": "4bb369c7-d3c2-4cf4-92bc-aa84fb4e5a55",
+          "account_id": "e87988b2-d92b-4d5f-8bce-1300a2fd726a",
+          "source_kind": "income",
+          "source_id": "552a77e6-9a31-4ffb-942b-c714fa3c4b43",
+          "combined": 0
+        }
+      ],
+      "monthly_reviews": [
+        {
+          "month": "2026-10",
+          "status": "completed-exceptions",
+          "stale_days": 7,
+          "completed_at": "2026-11-30T10:27:28.009Z"
+        }
+      ],
+      "review_accounts": [
+        {
+          "month": "2026-10",
+          "account_id": "e87988b2-d92b-4d5f-8bce-1300a2fd726a",
+          "account_json": "{\"id\":\"e87988b2-d92b-4d5f-8bce-1300a2fd726a\",\"name\":\"Example broker\",\"institution\":\"Example bank\",\"kind\":\"broker\",\"trackingStart\":null,\"trackingEnd\":null,\"holdsCash\":true}",
+          "evidence_json": "{\"balanceDate\":\"2026-10-31\",\"issueDate\":null,\"reference\":\"Example statement €\",\"notes\":\"\",\"cash\":\"1009.9966\",\"positions\":[{\"label\":\"Known bond\",\"instrumentId\":\"fbdd0c9d-fb60-4d5c-acbe-edff0c7b0be3\",\"quantity\":\"900.1234\"},{\"label\":\"Historical removed instrument\",\"instrumentId\":null,\"quantity\":\"3\"}],\"positionsComplete\":false,\"incomeEntered\":false}",
+          "status": "completed-exceptions",
+          "not_applicable_reason": "",
+          "snapshot_history_json": "[]"
+        }
+      ],
+      "review_checks": [
+        {
+          "month": "2026-10",
+          "account_id": "e87988b2-d92b-4d5f-8bce-1300a2fd726a",
+          "check_key": "bonds",
+          "decision": "ok",
+          "reason": "",
+          "checked_at": "2026-11-30T10:27:28.005Z",
+          "fingerprint": "50e24967a653fa08c5a2d4bfe638361ac297a985894ea64b0efaf6381f2da0eb",
+          "evidence_json": "{\"account\":{\"id\":\"e87988b2-d92b-4d5f-8bce-1300a2fd726a\",\"name\":\"Example broker\",\"institution\":\"Example bank\",\"kind\":\"broker\",\"holdsCash\":true,\"trackingStart\":\"2026-10-01\",\"trackingEnd\":\"2026-10-31\"},\"basis\":{\"bonds\":[{\"id\":\"4bb369c7-d3c2-4cf4-92bc-aa84fb4e5a55:e87988b2-d92b-4d5f-8bce-1300a2fd726a\",\"paymentId\":\"4bb369c7-d3c2-4cf4-92bc-aa84fb4e5a55\",\"instrumentId\":\"fbdd0c9d-fb60-4d5c-acbe-edff0c7b0be3\",\"accountId\":\"e87988b2-d92b-4d5f-8bce-1300a2fd726a\",\"date\":\"2026-10-20\",\"paymentType\":\"coupon\",\"basis\":\"percentage\",\"referenceDate\":\"2026-10-19\",\"effectiveDate\":\"2026-10-19\",\"quantity\":\"900.1234\",\"derivedQuantity\":\"900.1234\",\"quantityOverride\":null,\"overridden\":false,\"gross\":\"13.501851\",\"status\":\"received\",\"note\":\"\",\"needsReview\":false,\"links\":[{\"kind\":\"income\",\"id\":\"552a77e6-9a31-4ffb-942b-c714fa3c4b43\",\"combined\":false}]}],\"actuals\":[{\"kind\":\"income\",\"id\":\"552a77e6-9a31-4ffb-942b-c714fa3c4b43\",\"instrumentId\":\"fbdd0c9d-fb60-4d5c-acbe-edff0c7b0be3\",\"accountId\":\"e87988b2-d92b-4d5f-8bce-1300a2fd726a\",\"date\":\"2026-10-20\",\"amount\":\"12.34\",\"components\":[\"4bb369c7-d3c2-4cf4-92bc-aa84fb4e5a55:e87988b2-d92b-4d5f-8bce-1300a2fd726a\"]}],\"payments\":[{\"id\":\"4bb369c7-d3c2-4cf4-92bc-aa84fb4e5a55\",\"instrumentId\":\"fbdd0c9d-fb60-4d5c-acbe-edff0c7b0be3\",\"date\":\"2026-10-20\",\"paymentType\":\"coupon\",\"amount\":\"1.5\",\"basis\":\"percentage\",\"referenceDate\":null,\"note\":\"\"}],\"bondQuality\":[]},\"issues\":[],\"staleDays\":7,\"comparedAt\":\"2026-11-30T10:27:28.005Z\"}",
+          "needs_review": 0
+        },
+        {
+          "month": "2026-10",
+          "account_id": "e87988b2-d92b-4d5f-8bce-1300a2fd726a",
+          "check_key": "cash",
+          "decision": "exception",
+          "reason": "Inspected example exception",
+          "checked_at": "2026-11-30T10:27:27.991Z",
+          "fingerprint": "61a222a9d40361a75e4a3c4c127829a373f834f239f7d431ca16c9d2ccc3c1eb",
+          "evidence_json": "{\"account\":{\"id\":\"e87988b2-d92b-4d5f-8bce-1300a2fd726a\",\"name\":\"Example broker\",\"institution\":\"Example bank\",\"kind\":\"broker\",\"holdsCash\":true,\"trackingStart\":\"2026-10-01\",\"trackingEnd\":\"2026-10-31\"},\"basis\":{\"cash\":{\"date\":\"2026-10-31\",\"statement\":\"1010.00\",\"sameDate\":null,\"baseline\":{\"accountId\":\"e87988b2-d92b-4d5f-8bce-1300a2fd726a\",\"date\":\"2026-10-01\",\"balance\":\"2000.12\"},\"calculated\":{\"value\":\"1009.9966\",\"calculated\":true},\"difference\":\"0.00\",\"snapshotDifference\":null,\"monthEndObserved\":false},\"adjustments\":[{\"transactionId\":\"51d0ed29-c652-476e-8015-c0ab944a64a6\",\"accountId\":\"e87988b2-d92b-4d5f-8bce-1300a2fd726a\",\"date\":\"2026-10-02\",\"amount\":\"-990.1234\"}]},\"issues\":[\"Missing observed month-end cash snapshot\"],\"staleDays\":7,\"comparedAt\":\"2026-11-30T10:27:27.991Z\"}",
+          "needs_review": 0
+        },
+        {
+          "month": "2026-10",
+          "account_id": "e87988b2-d92b-4d5f-8bce-1300a2fd726a",
+          "check_key": "income",
+          "decision": "exception",
+          "reason": "Inspected example exception",
+          "checked_at": "2026-11-30T10:27:28.001Z",
+          "fingerprint": "c1ddfad6d02fba43704f4896270e62cecaef6049252bde0fed7ce31e0cbe1f01",
+          "evidence_json": "{\"account\":{\"id\":\"e87988b2-d92b-4d5f-8bce-1300a2fd726a\",\"name\":\"Example broker\",\"institution\":\"Example bank\",\"kind\":\"broker\",\"holdsCash\":true,\"trackingStart\":\"2026-10-01\",\"trackingEnd\":\"2026-10-31\"},\"basis\":{\"income\":[{\"id\":\"552a77e6-9a31-4ffb-942b-c714fa3c4b43\",\"date\":\"2026-10-20\",\"accountId\":\"e87988b2-d92b-4d5f-8bce-1300a2fd726a\",\"instrumentId\":\"fbdd0c9d-fb60-4d5c-acbe-edff0c7b0be3\",\"paymentType\":\"coupon\",\"amount\":\"12.34\",\"note\":\"\",\"instrumentName\":\"Example government bond\"},{\"id\":\"ce650680-8165-46d4-b09d-61579394b163\",\"date\":\"2026-10-21\",\"accountId\":\"e87988b2-d92b-4d5f-8bce-1300a2fd726a\",\"instrumentId\":\"fbdd0c9d-fb60-4d5c-acbe-edff0c7b0be3\",\"paymentType\":\"coupon\",\"amount\":\"1.23\",\"note\":\"\",\"instrumentName\":\"Example government bond\"}],\"entered\":false},\"issues\":[\"Statement income is not confirmed entered\"],\"staleDays\":7,\"comparedAt\":\"2026-11-30T10:27:28.001Z\"}",
+          "needs_review": 0
+        },
+        {
+          "month": "2026-10",
+          "account_id": "e87988b2-d92b-4d5f-8bce-1300a2fd726a",
+          "check_key": "prices",
+          "decision": "ok",
+          "reason": "",
+          "checked_at": "2026-11-30T10:27:27.998Z",
+          "fingerprint": "4e14efbdf90c91f39eb8aaefddd54bf1d18438e52eb77838e2f6c951ba4f33ec",
+          "evidence_json": "{\"account\":{\"id\":\"e87988b2-d92b-4d5f-8bce-1300a2fd726a\",\"name\":\"Example broker\",\"institution\":\"Example bank\",\"kind\":\"broker\",\"holdsCash\":true,\"trackingStart\":\"2026-10-01\",\"trackingEnd\":\"2026-10-31\"},\"basis\":{\"date\":\"2026-10-31\",\"prices\":[{\"instrumentId\":\"fbdd0c9d-fb60-4d5c-acbe-edff0c7b0be3\",\"name\":\"Example government bond\",\"date\":\"2026-10-30\",\"quote\":\"102.34\",\"ageDays\":1,\"outdated\":false}]},\"issues\":[],\"staleDays\":7,\"comparedAt\":\"2026-11-30T10:27:27.998Z\"}",
+          "needs_review": 0
+        },
+        {
+          "month": "2026-10",
+          "account_id": "e87988b2-d92b-4d5f-8bce-1300a2fd726a",
+          "check_key": "quantities",
+          "decision": "exception",
+          "reason": "Inspected example exception",
+          "checked_at": "2026-11-30T10:27:27.995Z",
+          "fingerprint": "60984af378b6fcfda69b38502f506251404830ec544ae842e506d7669e6a7e13",
+          "evidence_json": "{\"account\":{\"id\":\"e87988b2-d92b-4d5f-8bce-1300a2fd726a\",\"name\":\"Example broker\",\"institution\":\"Example bank\",\"kind\":\"broker\",\"holdsCash\":true,\"trackingStart\":\"2026-10-01\",\"trackingEnd\":\"2026-10-31\"},\"basis\":{\"date\":\"2026-10-31\",\"quantities\":[{\"instrumentId\":\"fbdd0c9d-fb60-4d5c-acbe-edff0c7b0be3\",\"label\":\"Example government bond\",\"recorded\":\"900.1234\",\"statement\":\"900.1234\",\"difference\":\"0\"},{\"instrumentId\":null,\"label\":\"Historical removed instrument\",\"recorded\":null,\"statement\":\"3\",\"difference\":null}],\"positions\":[{\"label\":\"Known bond\",\"instrumentId\":\"fbdd0c9d-fb60-4d5c-acbe-edff0c7b0be3\",\"quantity\":\"900.1234\"},{\"label\":\"Historical removed instrument\",\"instrumentId\":null,\"quantity\":\"3\"}],\"complete\":false,\"transactions\":[{\"id\":\"51d0ed29-c652-476e-8015-c0ab944a64a6\",\"accountId\":\"e87988b2-d92b-4d5f-8bce-1300a2fd726a\",\"instrumentId\":\"fbdd0c9d-fb60-4d5c-acbe-edff0c7b0be3\",\"date\":\"2026-10-02\",\"withinDayOrder\":1,\"action\":\"buy\",\"quantity\":\"1000.1234\",\"quote\":\"98\",\"fee\":\"2\",\"actualTotal\":\"990.1234\",\"note\":\"\",\"transactionRef\":null,\"cashAdjustment\":true},{\"id\":\"c4f53387-340f-4972-ab80-f36fd0a8ec3d\",\"accountId\":\"e87988b2-d92b-4d5f-8bce-1300a2fd726a\",\"instrumentId\":\"fbdd0c9d-fb60-4d5c-acbe-edff0c7b0be3\",\"date\":\"2026-10-04\",\"withinDayOrder\":1,\"action\":\"sell\",\"quantity\":\"100\",\"quote\":\"99\",\"fee\":\"1\",\"actualTotal\":null,\"note\":\"\",\"transactionRef\":null}]},\"issues\":[\"Statement positions are not confirmed complete\",\"Unidentified or unavailable statement instrument: Historical removed instrument\"],\"staleDays\":7,\"comparedAt\":\"2026-11-30T10:27:27.995Z\"}",
+          "needs_review": 0
+        },
+        {
+          "month": "2026-10",
+          "account_id": "e87988b2-d92b-4d5f-8bce-1300a2fd726a",
+          "check_key": "statement",
+          "decision": "ok",
+          "reason": "",
+          "checked_at": "2026-11-30T10:27:27.987Z",
+          "fingerprint": "4412264b7ca1ca6f3677b357993a84b94da3ca3543ebab18dfb7947c6238ead6",
+          "evidence_json": "{\"account\":{\"id\":\"e87988b2-d92b-4d5f-8bce-1300a2fd726a\",\"name\":\"Example broker\",\"institution\":\"Example bank\",\"kind\":\"broker\",\"holdsCash\":true,\"trackingStart\":\"2026-10-01\",\"trackingEnd\":\"2026-10-31\"},\"basis\":{\"balanceDate\":\"2026-10-31\",\"issueDate\":null,\"reference\":\"Example statement €\",\"notes\":\"\"},\"issues\":[],\"staleDays\":7,\"comparedAt\":\"2026-11-30T10:27:27.987Z\"}",
+          "needs_review": 0
+        }
+      ],
+      "review_versions": [
+        {
+          "id": "6adc2380-8381-496a-8d6d-d685296c22db",
+          "month": "2026-10",
+          "account_id": "e87988b2-d92b-4d5f-8bce-1300a2fd726a",
+          "completed_at": "2026-11-30T10:27:28.007Z",
+          "payload_json": "{\"account\":{\"id\":\"e87988b2-d92b-4d5f-8bce-1300a2fd726a\",\"name\":\"Example broker\",\"institution\":\"Example bank\",\"kind\":\"broker\",\"trackingStart\":null,\"trackingEnd\":null,\"holdsCash\":true},\"status\":\"completed-exceptions\",\"notApplicableReason\":\"\",\"evidence\":{\"balanceDate\":\"2026-10-31\",\"issueDate\":null,\"reference\":\"Example statement €\",\"notes\":\"\",\"cash\":\"1009.9966\",\"positions\":[{\"label\":\"Known bond\",\"instrumentId\":\"fbdd0c9d-fb60-4d5c-acbe-edff0c7b0be3\",\"quantity\":\"900.1234\"},{\"label\":\"Historical removed instrument\",\"instrumentId\":null,\"quantity\":\"3\"}],\"positionsComplete\":false,\"incomeEntered\":false},\"comparisonDate\":\"2026-10-31\",\"quantities\":[{\"instrumentId\":\"fbdd0c9d-fb60-4d5c-acbe-edff0c7b0be3\",\"label\":\"Example government bond\",\"recorded\":\"900.1234\",\"statement\":\"900.1234\",\"difference\":\"0\"},{\"instrumentId\":null,\"label\":\"Historical removed instrument\",\"recorded\":null,\"statement\":\"3\",\"difference\":null}],\"prices\":[{\"instrumentId\":\"fbdd0c9d-fb60-4d5c-acbe-edff0c7b0be3\",\"name\":\"Example government bond\",\"date\":\"2026-10-30\",\"quote\":\"102.34\",\"ageDays\":1,\"outdated\":false}],\"cash\":{\"date\":\"2026-10-31\",\"statement\":\"1010.00\",\"sameDate\":null,\"baseline\":{\"accountId\":\"e87988b2-d92b-4d5f-8bce-1300a2fd726a\",\"date\":\"2026-10-01\",\"balance\":\"2000.12\"},\"calculated\":{\"value\":\"1009.9966\",\"calculated\":true},\"difference\":\"0.00\",\"snapshotDifference\":null,\"monthEndObserved\":false},\"income\":[{\"id\":\"552a77e6-9a31-4ffb-942b-c714fa3c4b43\",\"date\":\"2026-10-20\",\"accountId\":\"e87988b2-d92b-4d5f-8bce-1300a2fd726a\",\"instrumentId\":\"fbdd0c9d-fb60-4d5c-acbe-edff0c7b0be3\",\"paymentType\":\"coupon\",\"amount\":\"12.34\",\"note\":\"\",\"instrumentName\":\"Example government bond\"},{\"id\":\"ce650680-8165-46d4-b09d-61579394b163\",\"date\":\"2026-10-21\",\"accountId\":\"e87988b2-d92b-4d5f-8bce-1300a2fd726a\",\"instrumentId\":\"fbdd0c9d-fb60-4d5c-acbe-edff0c7b0be3\",\"paymentType\":\"coupon\",\"amount\":\"1.23\",\"note\":\"\",\"instrumentName\":\"Example government bond\"}],\"bonds\":[{\"id\":\"4bb369c7-d3c2-4cf4-92bc-aa84fb4e5a55:e87988b2-d92b-4d5f-8bce-1300a2fd726a\",\"paymentId\":\"4bb369c7-d3c2-4cf4-92bc-aa84fb4e5a55\",\"instrumentId\":\"fbdd0c9d-fb60-4d5c-acbe-edff0c7b0be3\",\"accountId\":\"e87988b2-d92b-4d5f-8bce-1300a2fd726a\",\"date\":\"2026-10-20\",\"paymentType\":\"coupon\",\"basis\":\"percentage\",\"referenceDate\":\"2026-10-19\",\"effectiveDate\":\"2026-10-19\",\"quantity\":\"900.1234\",\"derivedQuantity\":\"900.1234\",\"quantityOverride\":null,\"overridden\":false,\"gross\":\"13.501851\",\"status\":\"received\",\"note\":\"\",\"needsReview\":false,\"links\":[{\"kind\":\"income\",\"id\":\"552a77e6-9a31-4ffb-942b-c714fa3c4b43\",\"combined\":false}]}],\"actuals\":[{\"kind\":\"income\",\"id\":\"552a77e6-9a31-4ffb-942b-c714fa3c4b43\",\"instrumentId\":\"fbdd0c9d-fb60-4d5c-acbe-edff0c7b0be3\",\"accountId\":\"e87988b2-d92b-4d5f-8bce-1300a2fd726a\",\"date\":\"2026-10-20\",\"amount\":\"12.34\",\"components\":[\"4bb369c7-d3c2-4cf4-92bc-aa84fb4e5a55:e87988b2-d92b-4d5f-8bce-1300a2fd726a\"]}],\"actualNet\":\"12.34\",\"expectedGross\":{\"coupon\":{\"known\":\"13.501851\",\"unknown\":0},\"principal\":{\"known\":\"0\",\"unknown\":0}},\"checks\":[{\"key\":\"statement\",\"issues\":[],\"fingerprint\":\"4412264b7ca1ca6f3677b357993a84b94da3ca3543ebab18dfb7947c6238ead6\",\"decision\":\"ok\",\"reason\":\"\",\"checkedAt\":\"2026-11-30T10:27:27.987Z\",\"needsReview\":false,\"checkedEvidence\":{\"account\":{\"id\":\"e87988b2-d92b-4d5f-8bce-1300a2fd726a\",\"name\":\"Example broker\",\"institution\":\"Example bank\",\"kind\":\"broker\",\"holdsCash\":true,\"trackingStart\":\"2026-10-01\",\"trackingEnd\":\"2026-10-31\"},\"basis\":{\"balanceDate\":\"2026-10-31\",\"issueDate\":null,\"reference\":\"Example statement €\",\"notes\":\"\"},\"issues\":[],\"staleDays\":7,\"comparedAt\":\"2026-11-30T10:27:27.987Z\"}},{\"key\":\"cash\",\"issues\":[\"Missing observed month-end cash snapshot\"],\"fingerprint\":\"61a222a9d40361a75e4a3c4c127829a373f834f239f7d431ca16c9d2ccc3c1eb\",\"decision\":\"exception\",\"reason\":\"Inspected example exception\",\"checkedAt\":\"2026-11-30T10:27:27.991Z\",\"needsReview\":false,\"checkedEvidence\":{\"account\":{\"id\":\"e87988b2-d92b-4d5f-8bce-1300a2fd726a\",\"name\":\"Example broker\",\"institution\":\"Example bank\",\"kind\":\"broker\",\"holdsCash\":true,\"trackingStart\":\"2026-10-01\",\"trackingEnd\":\"2026-10-31\"},\"basis\":{\"cash\":{\"date\":\"2026-10-31\",\"statement\":\"1010.00\",\"sameDate\":null,\"baseline\":{\"accountId\":\"e87988b2-d92b-4d5f-8bce-1300a2fd726a\",\"date\":\"2026-10-01\",\"balance\":\"2000.12\"},\"calculated\":{\"value\":\"1009.9966\",\"calculated\":true},\"difference\":\"0.00\",\"snapshotDifference\":null,\"monthEndObserved\":false},\"adjustments\":[{\"transactionId\":\"51d0ed29-c652-476e-8015-c0ab944a64a6\",\"accountId\":\"e87988b2-d92b-4d5f-8bce-1300a2fd726a\",\"date\":\"2026-10-02\",\"amount\":\"-990.1234\"}]},\"issues\":[\"Missing observed month-end cash snapshot\"],\"staleDays\":7,\"comparedAt\":\"2026-11-30T10:27:27.991Z\"}},{\"key\":\"quantities\",\"issues\":[\"Statement positions are not confirmed complete\",\"Unidentified or unavailable statement instrument: Historical removed instrument\"],\"fingerprint\":\"60984af378b6fcfda69b38502f506251404830ec544ae842e506d7669e6a7e13\",\"decision\":\"exception\",\"reason\":\"Inspected example exception\",\"checkedAt\":\"2026-11-30T10:27:27.995Z\",\"needsReview\":false,\"checkedEvidence\":{\"account\":{\"id\":\"e87988b2-d92b-4d5f-8bce-1300a2fd726a\",\"name\":\"Example broker\",\"institution\":\"Example bank\",\"kind\":\"broker\",\"holdsCash\":true,\"trackingStart\":\"2026-10-01\",\"trackingEnd\":\"2026-10-31\"},\"basis\":{\"date\":\"2026-10-31\",\"quantities\":[{\"instrumentId\":\"fbdd0c9d-fb60-4d5c-acbe-edff0c7b0be3\",\"label\":\"Example government bond\",\"recorded\":\"900.1234\",\"statement\":\"900.1234\",\"difference\":\"0\"},{\"instrumentId\":null,\"label\":\"Historical removed instrument\",\"recorded\":null,\"statement\":\"3\",\"difference\":null}],\"positions\":[{\"label\":\"Known bond\",\"instrumentId\":\"fbdd0c9d-fb60-4d5c-acbe-edff0c7b0be3\",\"quantity\":\"900.1234\"},{\"label\":\"Historical removed instrument\",\"instrumentId\":null,\"quantity\":\"3\"}],\"complete\":false,\"transactions\":[{\"id\":\"51d0ed29-c652-476e-8015-c0ab944a64a6\",\"accountId\":\"e87988b2-d92b-4d5f-8bce-1300a2fd726a\",\"instrumentId\":\"fbdd0c9d-fb60-4d5c-acbe-edff0c7b0be3\",\"date\":\"2026-10-02\",\"withinDayOrder\":1,\"action\":\"buy\",\"quantity\":\"1000.1234\",\"quote\":\"98\",\"fee\":\"2\",\"actualTotal\":\"990.1234\",\"note\":\"\",\"transactionRef\":null,\"cashAdjustment\":true},{\"id\":\"c4f53387-340f-4972-ab80-f36fd0a8ec3d\",\"accountId\":\"e87988b2-d92b-4d5f-8bce-1300a2fd726a\",\"instrumentId\":\"fbdd0c9d-fb60-4d5c-acbe-edff0c7b0be3\",\"date\":\"2026-10-04\",\"withinDayOrder\":1,\"action\":\"sell\",\"quantity\":\"100\",\"quote\":\"99\",\"fee\":\"1\",\"actualTotal\":null,\"note\":\"\",\"transactionRef\":null}]},\"issues\":[\"Statement positions are not confirmed complete\",\"Unidentified or unavailable statement instrument: Historical removed instrument\"],\"staleDays\":7,\"comparedAt\":\"2026-11-30T10:27:27.995Z\"}},{\"key\":\"prices\",\"issues\":[],\"fingerprint\":\"4e14efbdf90c91f39eb8aaefddd54bf1d18438e52eb77838e2f6c951ba4f33ec\",\"decision\":\"ok\",\"reason\":\"\",\"checkedAt\":\"2026-11-30T10:27:27.998Z\",\"needsReview\":false,\"checkedEvidence\":{\"account\":{\"id\":\"e87988b2-d92b-4d5f-8bce-1300a2fd726a\",\"name\":\"Example broker\",\"institution\":\"Example bank\",\"kind\":\"broker\",\"holdsCash\":true,\"trackingStart\":\"2026-10-01\",\"trackingEnd\":\"2026-10-31\"},\"basis\":{\"date\":\"2026-10-31\",\"prices\":[{\"instrumentId\":\"fbdd0c9d-fb60-4d5c-acbe-edff0c7b0be3\",\"name\":\"Example government bond\",\"date\":\"2026-10-30\",\"quote\":\"102.34\",\"ageDays\":1,\"outdated\":false}]},\"issues\":[],\"staleDays\":7,\"comparedAt\":\"2026-11-30T10:27:27.998Z\"}},{\"key\":\"income\",\"issues\":[\"Statement income is not confirmed entered\"],\"fingerprint\":\"c1ddfad6d02fba43704f4896270e62cecaef6049252bde0fed7ce31e0cbe1f01\",\"decision\":\"exception\",\"reason\":\"Inspected example exception\",\"checkedAt\":\"2026-11-30T10:27:28.001Z\",\"needsReview\":false,\"checkedEvidence\":{\"account\":{\"id\":\"e87988b2-d92b-4d5f-8bce-1300a2fd726a\",\"name\":\"Example broker\",\"institution\":\"Example bank\",\"kind\":\"broker\",\"holdsCash\":true,\"trackingStart\":\"2026-10-01\",\"trackingEnd\":\"2026-10-31\"},\"basis\":{\"income\":[{\"id\":\"552a77e6-9a31-4ffb-942b-c714fa3c4b43\",\"date\":\"2026-10-20\",\"accountId\":\"e87988b2-d92b-4d5f-8bce-1300a2fd726a\",\"instrumentId\":\"fbdd0c9d-fb60-4d5c-acbe-edff0c7b0be3\",\"paymentType\":\"coupon\",\"amount\":\"12.34\",\"note\":\"\",\"instrumentName\":\"Example government bond\"},{\"id\":\"ce650680-8165-46d4-b09d-61579394b163\",\"date\":\"2026-10-21\",\"accountId\":\"e87988b2-d92b-4d5f-8bce-1300a2fd726a\",\"instrumentId\":\"fbdd0c9d-fb60-4d5c-acbe-edff0c7b0be3\",\"paymentType\":\"coupon\",\"amount\":\"1.23\",\"note\":\"\",\"instrumentName\":\"Example government bond\"}],\"entered\":false},\"issues\":[\"Statement income is not confirmed entered\"],\"staleDays\":7,\"comparedAt\":\"2026-11-30T10:27:28.001Z\"}},{\"key\":\"bonds\",\"issues\":[],\"fingerprint\":\"50e24967a653fa08c5a2d4bfe638361ac297a985894ea64b0efaf6381f2da0eb\",\"decision\":\"ok\",\"reason\":\"\",\"checkedAt\":\"2026-11-30T10:27:28.005Z\",\"needsReview\":false,\"checkedEvidence\":{\"account\":{\"id\":\"e87988b2-d92b-4d5f-8bce-1300a2fd726a\",\"name\":\"Example broker\",\"institution\":\"Example bank\",\"kind\":\"broker\",\"holdsCash\":true,\"trackingStart\":\"2026-10-01\",\"trackingEnd\":\"2026-10-31\"},\"basis\":{\"bonds\":[{\"id\":\"4bb369c7-d3c2-4cf4-92bc-aa84fb4e5a55:e87988b2-d92b-4d5f-8bce-1300a2fd726a\",\"paymentId\":\"4bb369c7-d3c2-4cf4-92bc-aa84fb4e5a55\",\"instrumentId\":\"fbdd0c9d-fb60-4d5c-acbe-edff0c7b0be3\",\"accountId\":\"e87988b2-d92b-4d5f-8bce-1300a2fd726a\",\"date\":\"2026-10-20\",\"paymentType\":\"coupon\",\"basis\":\"percentage\",\"referenceDate\":\"2026-10-19\",\"effectiveDate\":\"2026-10-19\",\"quantity\":\"900.1234\",\"derivedQuantity\":\"900.1234\",\"quantityOverride\":null,\"overridden\":false,\"gross\":\"13.501851\",\"status\":\"received\",\"note\":\"\",\"needsReview\":false,\"links\":[{\"kind\":\"income\",\"id\":\"552a77e6-9a31-4ffb-942b-c714fa3c4b43\",\"combined\":false}]}],\"actuals\":[{\"kind\":\"income\",\"id\":\"552a77e6-9a31-4ffb-942b-c714fa3c4b43\",\"instrumentId\":\"fbdd0c9d-fb60-4d5c-acbe-edff0c7b0be3\",\"accountId\":\"e87988b2-d92b-4d5f-8bce-1300a2fd726a\",\"date\":\"2026-10-20\",\"amount\":\"12.34\",\"components\":[\"4bb369c7-d3c2-4cf4-92bc-aa84fb4e5a55:e87988b2-d92b-4d5f-8bce-1300a2fd726a\"]}],\"payments\":[{\"id\":\"4bb369c7-d3c2-4cf4-92bc-aa84fb4e5a55\",\"instrumentId\":\"fbdd0c9d-fb60-4d5c-acbe-edff0c7b0be3\",\"date\":\"2026-10-20\",\"paymentType\":\"coupon\",\"amount\":\"1.5\",\"basis\":\"percentage\",\"referenceDate\":null,\"note\":\"\"}],\"bondQuality\":[]},\"issues\":[],\"staleDays\":7,\"comparedAt\":\"2026-11-30T10:27:28.005Z\"}}],\"snapshotHistory\":[],\"sources\":{\"transactions\":[{\"id\":\"51d0ed29-c652-476e-8015-c0ab944a64a6\",\"accountId\":\"e87988b2-d92b-4d5f-8bce-1300a2fd726a\",\"instrumentId\":\"fbdd0c9d-fb60-4d5c-acbe-edff0c7b0be3\",\"date\":\"2026-10-02\",\"withinDayOrder\":1,\"action\":\"buy\",\"quantity\":\"1000.1234\",\"quote\":\"98\",\"fee\":\"2\",\"actualTotal\":\"990.1234\",\"note\":\"\",\"transactionRef\":null,\"cashAdjustment\":true},{\"id\":\"c4f53387-340f-4972-ab80-f36fd0a8ec3d\",\"accountId\":\"e87988b2-d92b-4d5f-8bce-1300a2fd726a\",\"instrumentId\":\"fbdd0c9d-fb60-4d5c-acbe-edff0c7b0be3\",\"date\":\"2026-10-04\",\"withinDayOrder\":1,\"action\":\"sell\",\"quantity\":\"100\",\"quote\":\"99\",\"fee\":\"1\",\"actualTotal\":null,\"note\":\"\",\"transactionRef\":null}],\"prices\":[{\"instrumentId\":\"fbdd0c9d-fb60-4d5c-acbe-edff0c7b0be3\",\"date\":\"2026-10-30\",\"quote\":\"102.34\"}],\"cash\":[{\"accountId\":\"e87988b2-d92b-4d5f-8bce-1300a2fd726a\",\"date\":\"2026-10-01\",\"balance\":\"2000.12\"}],\"instruments\":[{\"id\":\"fbdd0c9d-fb60-4d5c-acbe-edff0c7b0be3\",\"name\":\"Example government bond\",\"isin\":null,\"assetType\":\"bond\",\"exposure\":\"government-bonds\",\"quotation\":\"percentage\",\"defaultBrokerId\":null,\"market\":null,\"eodhdTicker\":\"EXAMPLE\",\"eodhdExchange\":\"MI\",\"eodhdQuotationConfirmed\":true}],\"payments\":[{\"id\":\"4bb369c7-d3c2-4cf4-92bc-aa84fb4e5a55\",\"instrumentId\":\"fbdd0c9d-fb60-4d5c-acbe-edff0c7b0be3\",\"date\":\"2026-10-20\",\"paymentType\":\"coupon\",\"amount\":\"1.5\",\"basis\":\"percentage\",\"referenceDate\":null,\"note\":\"\"}]},\"unavailable\":false}"
+        },
+        {
+          "id": "a551d1da-5346-42aa-a135-acbda8d69e6e",
+          "month": "2026-10",
+          "account_id": null,
+          "completed_at": "2026-11-30T10:27:28.009Z",
+          "payload_json": "{\"month\":\"2026-10\",\"from\":\"2026-10-01\",\"to\":\"2026-10-31\",\"today\":\"2026-11-29\",\"staleDays\":7,\"status\":\"completed-exceptions\",\"canComplete\":true,\"accounts\":[{\"account\":{\"id\":\"e87988b2-d92b-4d5f-8bce-1300a2fd726a\",\"name\":\"Example broker\",\"institution\":\"Example bank\",\"kind\":\"broker\",\"trackingStart\":null,\"trackingEnd\":null,\"holdsCash\":true},\"status\":\"completed-exceptions\",\"notApplicableReason\":\"\",\"evidence\":{\"balanceDate\":\"2026-10-31\",\"issueDate\":null,\"reference\":\"Example statement €\",\"notes\":\"\",\"cash\":\"1009.9966\",\"positions\":[{\"label\":\"Known bond\",\"instrumentId\":\"fbdd0c9d-fb60-4d5c-acbe-edff0c7b0be3\",\"quantity\":\"900.1234\"},{\"label\":\"Historical removed instrument\",\"instrumentId\":null,\"quantity\":\"3\"}],\"positionsComplete\":false,\"incomeEntered\":false},\"comparisonDate\":\"2026-10-31\",\"quantities\":[{\"instrumentId\":\"fbdd0c9d-fb60-4d5c-acbe-edff0c7b0be3\",\"label\":\"Example government bond\",\"recorded\":\"900.1234\",\"statement\":\"900.1234\",\"difference\":\"0\"},{\"instrumentId\":null,\"label\":\"Historical removed instrument\",\"recorded\":null,\"statement\":\"3\",\"difference\":null}],\"prices\":[{\"instrumentId\":\"fbdd0c9d-fb60-4d5c-acbe-edff0c7b0be3\",\"name\":\"Example government bond\",\"date\":\"2026-10-30\",\"quote\":\"102.34\",\"ageDays\":1,\"outdated\":false}],\"cash\":{\"date\":\"2026-10-31\",\"statement\":\"1010.00\",\"sameDate\":null,\"baseline\":{\"accountId\":\"e87988b2-d92b-4d5f-8bce-1300a2fd726a\",\"date\":\"2026-10-01\",\"balance\":\"2000.12\"},\"calculated\":{\"value\":\"1009.9966\",\"calculated\":true},\"difference\":\"0.00\",\"snapshotDifference\":null,\"monthEndObserved\":false},\"income\":[{\"id\":\"552a77e6-9a31-4ffb-942b-c714fa3c4b43\",\"date\":\"2026-10-20\",\"accountId\":\"e87988b2-d92b-4d5f-8bce-1300a2fd726a\",\"instrumentId\":\"fbdd0c9d-fb60-4d5c-acbe-edff0c7b0be3\",\"paymentType\":\"coupon\",\"amount\":\"12.34\",\"note\":\"\",\"instrumentName\":\"Example government bond\"},{\"id\":\"ce650680-8165-46d4-b09d-61579394b163\",\"date\":\"2026-10-21\",\"accountId\":\"e87988b2-d92b-4d5f-8bce-1300a2fd726a\",\"instrumentId\":\"fbdd0c9d-fb60-4d5c-acbe-edff0c7b0be3\",\"paymentType\":\"coupon\",\"amount\":\"1.23\",\"note\":\"\",\"instrumentName\":\"Example government bond\"}],\"bonds\":[{\"id\":\"4bb369c7-d3c2-4cf4-92bc-aa84fb4e5a55:e87988b2-d92b-4d5f-8bce-1300a2fd726a\",\"paymentId\":\"4bb369c7-d3c2-4cf4-92bc-aa84fb4e5a55\",\"instrumentId\":\"fbdd0c9d-fb60-4d5c-acbe-edff0c7b0be3\",\"accountId\":\"e87988b2-d92b-4d5f-8bce-1300a2fd726a\",\"date\":\"2026-10-20\",\"paymentType\":\"coupon\",\"basis\":\"percentage\",\"referenceDate\":\"2026-10-19\",\"effectiveDate\":\"2026-10-19\",\"quantity\":\"900.1234\",\"derivedQuantity\":\"900.1234\",\"quantityOverride\":null,\"overridden\":false,\"gross\":\"13.501851\",\"status\":\"received\",\"note\":\"\",\"needsReview\":false,\"links\":[{\"kind\":\"income\",\"id\":\"552a77e6-9a31-4ffb-942b-c714fa3c4b43\",\"combined\":false}]}],\"actuals\":[{\"kind\":\"income\",\"id\":\"552a77e6-9a31-4ffb-942b-c714fa3c4b43\",\"instrumentId\":\"fbdd0c9d-fb60-4d5c-acbe-edff0c7b0be3\",\"accountId\":\"e87988b2-d92b-4d5f-8bce-1300a2fd726a\",\"date\":\"2026-10-20\",\"amount\":\"12.34\",\"components\":[\"4bb369c7-d3c2-4cf4-92bc-aa84fb4e5a55:e87988b2-d92b-4d5f-8bce-1300a2fd726a\"]}],\"actualNet\":\"12.34\",\"expectedGross\":{\"coupon\":{\"known\":\"13.501851\",\"unknown\":0},\"principal\":{\"known\":\"0\",\"unknown\":0}},\"checks\":[{\"key\":\"statement\",\"issues\":[],\"fingerprint\":\"4412264b7ca1ca6f3677b357993a84b94da3ca3543ebab18dfb7947c6238ead6\",\"decision\":\"ok\",\"reason\":\"\",\"checkedAt\":\"2026-11-30T10:27:27.987Z\",\"needsReview\":false,\"checkedEvidence\":{\"account\":{\"id\":\"e87988b2-d92b-4d5f-8bce-1300a2fd726a\",\"name\":\"Example broker\",\"institution\":\"Example bank\",\"kind\":\"broker\",\"holdsCash\":true,\"trackingStart\":\"2026-10-01\",\"trackingEnd\":\"2026-10-31\"},\"basis\":{\"balanceDate\":\"2026-10-31\",\"issueDate\":null,\"reference\":\"Example statement €\",\"notes\":\"\"},\"issues\":[],\"staleDays\":7,\"comparedAt\":\"2026-11-30T10:27:27.987Z\"}},{\"key\":\"cash\",\"issues\":[\"Missing observed month-end cash snapshot\"],\"fingerprint\":\"61a222a9d40361a75e4a3c4c127829a373f834f239f7d431ca16c9d2ccc3c1eb\",\"decision\":\"exception\",\"reason\":\"Inspected example exception\",\"checkedAt\":\"2026-11-30T10:27:27.991Z\",\"needsReview\":false,\"checkedEvidence\":{\"account\":{\"id\":\"e87988b2-d92b-4d5f-8bce-1300a2fd726a\",\"name\":\"Example broker\",\"institution\":\"Example bank\",\"kind\":\"broker\",\"holdsCash\":true,\"trackingStart\":\"2026-10-01\",\"trackingEnd\":\"2026-10-31\"},\"basis\":{\"cash\":{\"date\":\"2026-10-31\",\"statement\":\"1010.00\",\"sameDate\":null,\"baseline\":{\"accountId\":\"e87988b2-d92b-4d5f-8bce-1300a2fd726a\",\"date\":\"2026-10-01\",\"balance\":\"2000.12\"},\"calculated\":{\"value\":\"1009.9966\",\"calculated\":true},\"difference\":\"0.00\",\"snapshotDifference\":null,\"monthEndObserved\":false},\"adjustments\":[{\"transactionId\":\"51d0ed29-c652-476e-8015-c0ab944a64a6\",\"accountId\":\"e87988b2-d92b-4d5f-8bce-1300a2fd726a\",\"date\":\"2026-10-02\",\"amount\":\"-990.1234\"}]},\"issues\":[\"Missing observed month-end cash snapshot\"],\"staleDays\":7,\"comparedAt\":\"2026-11-30T10:27:27.991Z\"}},{\"key\":\"quantities\",\"issues\":[\"Statement positions are not confirmed complete\",\"Unidentified or unavailable statement instrument: Historical removed instrument\"],\"fingerprint\":\"60984af378b6fcfda69b38502f506251404830ec544ae842e506d7669e6a7e13\",\"decision\":\"exception\",\"reason\":\"Inspected example exception\",\"checkedAt\":\"2026-11-30T10:27:27.995Z\",\"needsReview\":false,\"checkedEvidence\":{\"account\":{\"id\":\"e87988b2-d92b-4d5f-8bce-1300a2fd726a\",\"name\":\"Example broker\",\"institution\":\"Example bank\",\"kind\":\"broker\",\"holdsCash\":true,\"trackingStart\":\"2026-10-01\",\"trackingEnd\":\"2026-10-31\"},\"basis\":{\"date\":\"2026-10-31\",\"quantities\":[{\"instrumentId\":\"fbdd0c9d-fb60-4d5c-acbe-edff0c7b0be3\",\"label\":\"Example government bond\",\"recorded\":\"900.1234\",\"statement\":\"900.1234\",\"difference\":\"0\"},{\"instrumentId\":null,\"label\":\"Historical removed instrument\",\"recorded\":null,\"statement\":\"3\",\"difference\":null}],\"positions\":[{\"label\":\"Known bond\",\"instrumentId\":\"fbdd0c9d-fb60-4d5c-acbe-edff0c7b0be3\",\"quantity\":\"900.1234\"},{\"label\":\"Historical removed instrument\",\"instrumentId\":null,\"quantity\":\"3\"}],\"complete\":false,\"transactions\":[{\"id\":\"51d0ed29-c652-476e-8015-c0ab944a64a6\",\"accountId\":\"e87988b2-d92b-4d5f-8bce-1300a2fd726a\",\"instrumentId\":\"fbdd0c9d-fb60-4d5c-acbe-edff0c7b0be3\",\"date\":\"2026-10-02\",\"withinDayOrder\":1,\"action\":\"buy\",\"quantity\":\"1000.1234\",\"quote\":\"98\",\"fee\":\"2\",\"actualTotal\":\"990.1234\",\"note\":\"\",\"transactionRef\":null,\"cashAdjustment\":true},{\"id\":\"c4f53387-340f-4972-ab80-f36fd0a8ec3d\",\"accountId\":\"e87988b2-d92b-4d5f-8bce-1300a2fd726a\",\"instrumentId\":\"fbdd0c9d-fb60-4d5c-acbe-edff0c7b0be3\",\"date\":\"2026-10-04\",\"withinDayOrder\":1,\"action\":\"sell\",\"quantity\":\"100\",\"quote\":\"99\",\"fee\":\"1\",\"actualTotal\":null,\"note\":\"\",\"transactionRef\":null}]},\"issues\":[\"Statement positions are not confirmed complete\",\"Unidentified or unavailable statement instrument: Historical removed instrument\"],\"staleDays\":7,\"comparedAt\":\"2026-11-30T10:27:27.995Z\"}},{\"key\":\"prices\",\"issues\":[],\"fingerprint\":\"4e14efbdf90c91f39eb8aaefddd54bf1d18438e52eb77838e2f6c951ba4f33ec\",\"decision\":\"ok\",\"reason\":\"\",\"checkedAt\":\"2026-11-30T10:27:27.998Z\",\"needsReview\":false,\"checkedEvidence\":{\"account\":{\"id\":\"e87988b2-d92b-4d5f-8bce-1300a2fd726a\",\"name\":\"Example broker\",\"institution\":\"Example bank\",\"kind\":\"broker\",\"holdsCash\":true,\"trackingStart\":\"2026-10-01\",\"trackingEnd\":\"2026-10-31\"},\"basis\":{\"date\":\"2026-10-31\",\"prices\":[{\"instrumentId\":\"fbdd0c9d-fb60-4d5c-acbe-edff0c7b0be3\",\"name\":\"Example government bond\",\"date\":\"2026-10-30\",\"quote\":\"102.34\",\"ageDays\":1,\"outdated\":false}]},\"issues\":[],\"staleDays\":7,\"comparedAt\":\"2026-11-30T10:27:27.998Z\"}},{\"key\":\"income\",\"issues\":[\"Statement income is not confirmed entered\"],\"fingerprint\":\"c1ddfad6d02fba43704f4896270e62cecaef6049252bde0fed7ce31e0cbe1f01\",\"decision\":\"exception\",\"reason\":\"Inspected example exception\",\"checkedAt\":\"2026-11-30T10:27:28.001Z\",\"needsReview\":false,\"checkedEvidence\":{\"account\":{\"id\":\"e87988b2-d92b-4d5f-8bce-1300a2fd726a\",\"name\":\"Example broker\",\"institution\":\"Example bank\",\"kind\":\"broker\",\"holdsCash\":true,\"trackingStart\":\"2026-10-01\",\"trackingEnd\":\"2026-10-31\"},\"basis\":{\"income\":[{\"id\":\"552a77e6-9a31-4ffb-942b-c714fa3c4b43\",\"date\":\"2026-10-20\",\"accountId\":\"e87988b2-d92b-4d5f-8bce-1300a2fd726a\",\"instrumentId\":\"fbdd0c9d-fb60-4d5c-acbe-edff0c7b0be3\",\"paymentType\":\"coupon\",\"amount\":\"12.34\",\"note\":\"\",\"instrumentName\":\"Example government bond\"},{\"id\":\"ce650680-8165-46d4-b09d-61579394b163\",\"date\":\"2026-10-21\",\"accountId\":\"e87988b2-d92b-4d5f-8bce-1300a2fd726a\",\"instrumentId\":\"fbdd0c9d-fb60-4d5c-acbe-edff0c7b0be3\",\"paymentType\":\"coupon\",\"amount\":\"1.23\",\"note\":\"\",\"instrumentName\":\"Example government bond\"}],\"entered\":false},\"issues\":[\"Statement income is not confirmed entered\"],\"staleDays\":7,\"comparedAt\":\"2026-11-30T10:27:28.001Z\"}},{\"key\":\"bonds\",\"issues\":[],\"fingerprint\":\"50e24967a653fa08c5a2d4bfe638361ac297a985894ea64b0efaf6381f2da0eb\",\"decision\":\"ok\",\"reason\":\"\",\"checkedAt\":\"2026-11-30T10:27:28.005Z\",\"needsReview\":false,\"checkedEvidence\":{\"account\":{\"id\":\"e87988b2-d92b-4d5f-8bce-1300a2fd726a\",\"name\":\"Example broker\",\"institution\":\"Example bank\",\"kind\":\"broker\",\"holdsCash\":true,\"trackingStart\":\"2026-10-01\",\"trackingEnd\":\"2026-10-31\"},\"basis\":{\"bonds\":[{\"id\":\"4bb369c7-d3c2-4cf4-92bc-aa84fb4e5a55:e87988b2-d92b-4d5f-8bce-1300a2fd726a\",\"paymentId\":\"4bb369c7-d3c2-4cf4-92bc-aa84fb4e5a55\",\"instrumentId\":\"fbdd0c9d-fb60-4d5c-acbe-edff0c7b0be3\",\"accountId\":\"e87988b2-d92b-4d5f-8bce-1300a2fd726a\",\"date\":\"2026-10-20\",\"paymentType\":\"coupon\",\"basis\":\"percentage\",\"referenceDate\":\"2026-10-19\",\"effectiveDate\":\"2026-10-19\",\"quantity\":\"900.1234\",\"derivedQuantity\":\"900.1234\",\"quantityOverride\":null,\"overridden\":false,\"gross\":\"13.501851\",\"status\":\"received\",\"note\":\"\",\"needsReview\":false,\"links\":[{\"kind\":\"income\",\"id\":\"552a77e6-9a31-4ffb-942b-c714fa3c4b43\",\"combined\":false}]}],\"actuals\":[{\"kind\":\"income\",\"id\":\"552a77e6-9a31-4ffb-942b-c714fa3c4b43\",\"instrumentId\":\"fbdd0c9d-fb60-4d5c-acbe-edff0c7b0be3\",\"accountId\":\"e87988b2-d92b-4d5f-8bce-1300a2fd726a\",\"date\":\"2026-10-20\",\"amount\":\"12.34\",\"components\":[\"4bb369c7-d3c2-4cf4-92bc-aa84fb4e5a55:e87988b2-d92b-4d5f-8bce-1300a2fd726a\"]}],\"payments\":[{\"id\":\"4bb369c7-d3c2-4cf4-92bc-aa84fb4e5a55\",\"instrumentId\":\"fbdd0c9d-fb60-4d5c-acbe-edff0c7b0be3\",\"date\":\"2026-10-20\",\"paymentType\":\"coupon\",\"amount\":\"1.5\",\"basis\":\"percentage\",\"referenceDate\":null,\"note\":\"\"}],\"bondQuality\":[]},\"issues\":[],\"staleDays\":7,\"comparedAt\":\"2026-11-30T10:27:28.005Z\"}}],\"snapshotHistory\":[],\"sources\":{\"transactions\":[{\"id\":\"51d0ed29-c652-476e-8015-c0ab944a64a6\",\"accountId\":\"e87988b2-d92b-4d5f-8bce-1300a2fd726a\",\"instrumentId\":\"fbdd0c9d-fb60-4d5c-acbe-edff0c7b0be3\",\"date\":\"2026-10-02\",\"withinDayOrder\":1,\"action\":\"buy\",\"quantity\":\"1000.1234\",\"quote\":\"98\",\"fee\":\"2\",\"actualTotal\":\"990.1234\",\"note\":\"\",\"transactionRef\":null,\"cashAdjustment\":true},{\"id\":\"c4f53387-340f-4972-ab80-f36fd0a8ec3d\",\"accountId\":\"e87988b2-d92b-4d5f-8bce-1300a2fd726a\",\"instrumentId\":\"fbdd0c9d-fb60-4d5c-acbe-edff0c7b0be3\",\"date\":\"2026-10-04\",\"withinDayOrder\":1,\"action\":\"sell\",\"quantity\":\"100\",\"quote\":\"99\",\"fee\":\"1\",\"actualTotal\":null,\"note\":\"\",\"transactionRef\":null}],\"prices\":[{\"instrumentId\":\"fbdd0c9d-fb60-4d5c-acbe-edff0c7b0be3\",\"date\":\"2026-10-30\",\"quote\":\"102.34\"}],\"cash\":[{\"accountId\":\"e87988b2-d92b-4d5f-8bce-1300a2fd726a\",\"date\":\"2026-10-01\",\"balance\":\"2000.12\"}],\"instruments\":[{\"id\":\"fbdd0c9d-fb60-4d5c-acbe-edff0c7b0be3\",\"name\":\"Example government bond\",\"isin\":null,\"assetType\":\"bond\",\"exposure\":\"government-bonds\",\"quotation\":\"percentage\",\"defaultBrokerId\":null,\"market\":null,\"eodhdTicker\":\"EXAMPLE\",\"eodhdExchange\":\"MI\",\"eodhdQuotationConfirmed\":true}],\"payments\":[{\"id\":\"4bb369c7-d3c2-4cf4-92bc-aa84fb4e5a55\",\"instrumentId\":\"fbdd0c9d-fb60-4d5c-acbe-edff0c7b0be3\",\"date\":\"2026-10-20\",\"paymentType\":\"coupon\",\"amount\":\"1.5\",\"basis\":\"percentage\",\"referenceDate\":null,\"note\":\"\"}]},\"unavailable\":false}],\"versions\":[],\"earlierExceptions\":[]}"
+        }
+      ],
+      "review_dependencies": [
+        {
+          "month": "2026-10",
+          "account_id": "e87988b2-d92b-4d5f-8bce-1300a2fd726a",
+          "check_key": "bonds",
+          "source_kind": "accounts",
+          "source_id": "e87988b2-d92b-4d5f-8bce-1300a2fd726a",
+          "scope_account": null,
+          "scope_instrument": null,
+          "from_date": null,
+          "to_date": null
+        },
+        {
+          "month": "2026-10",
+          "account_id": "e87988b2-d92b-4d5f-8bce-1300a2fd726a",
+          "check_key": "bonds",
+          "source_kind": "bond_actual_links",
+          "source_id": "4bb369c7-d3c2-4cf4-92bc-aa84fb4e5a55",
+          "scope_account": "e87988b2-d92b-4d5f-8bce-1300a2fd726a",
+          "scope_instrument": null,
+          "from_date": null,
+          "to_date": null
+        },
+        {
+          "month": "2026-10",
+          "account_id": "e87988b2-d92b-4d5f-8bce-1300a2fd726a",
+          "check_key": "bonds",
+          "source_kind": "bond_payments",
+          "source_id": null,
+          "scope_account": null,
+          "scope_instrument": "fbdd0c9d-fb60-4d5c-acbe-edff0c7b0be3",
+          "from_date": null,
+          "to_date": "2026-10-31"
+        },
+        {
+          "month": "2026-10",
+          "account_id": "e87988b2-d92b-4d5f-8bce-1300a2fd726a",
+          "check_key": "bonds",
+          "source_kind": "bond_payments",
+          "source_id": "4bb369c7-d3c2-4cf4-92bc-aa84fb4e5a55",
+          "scope_account": null,
+          "scope_instrument": null,
+          "from_date": null,
+          "to_date": null
+        },
+        {
+          "month": "2026-10",
+          "account_id": "e87988b2-d92b-4d5f-8bce-1300a2fd726a",
+          "check_key": "bonds",
+          "source_kind": "bond_receipts",
+          "source_id": "4bb369c7-d3c2-4cf4-92bc-aa84fb4e5a55",
+          "scope_account": "e87988b2-d92b-4d5f-8bce-1300a2fd726a",
+          "scope_instrument": null,
+          "from_date": null,
+          "to_date": null
+        },
+        {
+          "month": "2026-10",
+          "account_id": "e87988b2-d92b-4d5f-8bce-1300a2fd726a",
+          "check_key": "bonds",
+          "source_kind": "income",
+          "source_id": "552a77e6-9a31-4ffb-942b-c714fa3c4b43",
+          "scope_account": null,
+          "scope_instrument": null,
+          "from_date": null,
+          "to_date": null
+        },
+        {
+          "month": "2026-10",
+          "account_id": "e87988b2-d92b-4d5f-8bce-1300a2fd726a",
+          "check_key": "bonds",
+          "source_kind": "transactions",
+          "source_id": null,
+          "scope_account": "e87988b2-d92b-4d5f-8bce-1300a2fd726a",
+          "scope_instrument": "fbdd0c9d-fb60-4d5c-acbe-edff0c7b0be3",
+          "from_date": null,
+          "to_date": "2026-10-19"
+        },
+        {
+          "month": "2026-10",
+          "account_id": "e87988b2-d92b-4d5f-8bce-1300a2fd726a",
+          "check_key": "cash",
+          "source_kind": "accounts",
+          "source_id": "e87988b2-d92b-4d5f-8bce-1300a2fd726a",
+          "scope_account": null,
+          "scope_instrument": null,
+          "from_date": null,
+          "to_date": null
+        },
+        {
+          "month": "2026-10",
+          "account_id": "e87988b2-d92b-4d5f-8bce-1300a2fd726a",
+          "check_key": "cash",
+          "source_kind": "cash_adjustments",
+          "source_id": null,
+          "scope_account": "e87988b2-d92b-4d5f-8bce-1300a2fd726a",
+          "scope_instrument": null,
+          "from_date": "2026-10-01",
+          "to_date": "2026-10-31"
+        },
+        {
+          "month": "2026-10",
+          "account_id": "e87988b2-d92b-4d5f-8bce-1300a2fd726a",
+          "check_key": "cash",
+          "source_kind": "cash_snapshots",
+          "source_id": null,
+          "scope_account": "e87988b2-d92b-4d5f-8bce-1300a2fd726a",
+          "scope_instrument": null,
+          "from_date": "2026-10-01",
+          "to_date": "2026-10-31"
+        },
+        {
+          "month": "2026-10",
+          "account_id": "e87988b2-d92b-4d5f-8bce-1300a2fd726a",
+          "check_key": "cash",
+          "source_kind": "cash_snapshots",
+          "source_id": null,
+          "scope_account": "e87988b2-d92b-4d5f-8bce-1300a2fd726a",
+          "scope_instrument": null,
+          "from_date": "2026-10-31",
+          "to_date": "2026-10-31"
+        },
+        {
+          "month": "2026-10",
+          "account_id": "e87988b2-d92b-4d5f-8bce-1300a2fd726a",
+          "check_key": "income",
+          "source_kind": "accounts",
+          "source_id": "e87988b2-d92b-4d5f-8bce-1300a2fd726a",
+          "scope_account": null,
+          "scope_instrument": null,
+          "from_date": null,
+          "to_date": null
+        },
+        {
+          "month": "2026-10",
+          "account_id": "e87988b2-d92b-4d5f-8bce-1300a2fd726a",
+          "check_key": "income",
+          "source_kind": "income",
+          "source_id": null,
+          "scope_account": "e87988b2-d92b-4d5f-8bce-1300a2fd726a",
+          "scope_instrument": null,
+          "from_date": "2026-10-01",
+          "to_date": "2026-10-31"
+        },
+        {
+          "month": "2026-10",
+          "account_id": "e87988b2-d92b-4d5f-8bce-1300a2fd726a",
+          "check_key": "prices",
+          "source_kind": "accounts",
+          "source_id": "e87988b2-d92b-4d5f-8bce-1300a2fd726a",
+          "scope_account": null,
+          "scope_instrument": null,
+          "from_date": null,
+          "to_date": null
+        },
+        {
+          "month": "2026-10",
+          "account_id": "e87988b2-d92b-4d5f-8bce-1300a2fd726a",
+          "check_key": "prices",
+          "source_kind": "instruments",
+          "source_id": "fbdd0c9d-fb60-4d5c-acbe-edff0c7b0be3",
+          "scope_account": null,
+          "scope_instrument": null,
+          "from_date": null,
+          "to_date": null
+        },
+        {
+          "month": "2026-10",
+          "account_id": "e87988b2-d92b-4d5f-8bce-1300a2fd726a",
+          "check_key": "prices",
+          "source_kind": "prices",
+          "source_id": null,
+          "scope_account": null,
+          "scope_instrument": "fbdd0c9d-fb60-4d5c-acbe-edff0c7b0be3",
+          "from_date": "2026-10-30",
+          "to_date": "2026-10-31"
+        },
+        {
+          "month": "2026-10",
+          "account_id": "e87988b2-d92b-4d5f-8bce-1300a2fd726a",
+          "check_key": "prices",
+          "source_kind": "transactions",
+          "source_id": null,
+          "scope_account": "e87988b2-d92b-4d5f-8bce-1300a2fd726a",
+          "scope_instrument": null,
+          "from_date": null,
+          "to_date": "2026-10-31"
+        },
+        {
+          "month": "2026-10",
+          "account_id": "e87988b2-d92b-4d5f-8bce-1300a2fd726a",
+          "check_key": "quantities",
+          "source_kind": "accounts",
+          "source_id": "e87988b2-d92b-4d5f-8bce-1300a2fd726a",
+          "scope_account": null,
+          "scope_instrument": null,
+          "from_date": null,
+          "to_date": null
+        },
+        {
+          "month": "2026-10",
+          "account_id": "e87988b2-d92b-4d5f-8bce-1300a2fd726a",
+          "check_key": "quantities",
+          "source_kind": "instruments",
+          "source_id": "fbdd0c9d-fb60-4d5c-acbe-edff0c7b0be3",
+          "scope_account": null,
+          "scope_instrument": null,
+          "from_date": null,
+          "to_date": null
+        },
+        {
+          "month": "2026-10",
+          "account_id": "e87988b2-d92b-4d5f-8bce-1300a2fd726a",
+          "check_key": "quantities",
+          "source_kind": "transactions",
+          "source_id": null,
+          "scope_account": "e87988b2-d92b-4d5f-8bce-1300a2fd726a",
+          "scope_instrument": null,
+          "from_date": null,
+          "to_date": "2026-10-31"
+        },
+        {
+          "month": "2026-10",
+          "account_id": "e87988b2-d92b-4d5f-8bce-1300a2fd726a",
+          "check_key": "statement",
+          "source_kind": "accounts",
+          "source_id": "e87988b2-d92b-4d5f-8bce-1300a2fd726a",
+          "scope_account": null,
+          "scope_instrument": null,
+          "from_date": null,
+          "to_date": null
+        }
+      ]
+    },
+    "checksum": "0977b1c7bb96b1807ba2c92dc11610cba85f1d988d9c4e6d78516f9991612b18"
+  },
+  "report": {
+    "date": "2026-10-31",
+    "holdings": [
+      {
+        "quantity": "900.1234",
+        "remainingCost": "891.1232766152256811509459732668988646801",
+        "averageCost": "0.990001233847743188490540267331011353199",
+        "accountId": "e87988b2-d92b-4d5f-8bce-1300a2fd726a",
+        "accountName": "Example broker",
+        "instrumentId": "fbdd0c9d-fb60-4d5c-acbe-edff0c7b0be3",
+        "instrumentName": "Example government bond",
+        "assetType": "bond",
+        "exposure": "government-bonds",
+        "quotation": "percentage",
+        "value": "921.18628756",
+        "unrealizedProfitLoss": "30.0630109447743188490540267331011353199",
+        "priceDate": "2026-10-30",
+        "quote": "102.34"
+      }
+    ],
+    "cash": [
+      {
+        "accountId": "e87988b2-d92b-4d5f-8bce-1300a2fd726a",
+        "accountName": "Example broker",
+        "value": "1009.9966",
+        "calculated": true,
+        "sourceDate": "2026-10-01"
+      }
+    ],
+    "complete": true,
+    "total": "1931.18288756",
+    "knownSubtotal": "1931.18288756",
+    "investmentValue": "921.18628756",
+    "cashValue": "1009.9966",
+    "purchaseCost": "891.1232766152256811509459732668988646801",
+    "unrealizedProfitLoss": "30.0630109447743188490540267331011353199",
+    "sources": [
+      {
+        "component": "Example broker · Example government bond",
+        "date": "2026-10-30"
+      },
+      {
+        "component": "Example broker · Cash",
+        "date": "2026-10-01"
+      }
+    ],
+    "missing": []
+  }
+}

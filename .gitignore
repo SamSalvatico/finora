@@ -18,3 +18,4 @@ apps/mobile/ios/
 apps/mobile/artifacts/
 *.keystore
 *.jks
+apps/mobile/.android-signing.json

@@ -133,3 +133,22 @@ test('in-flight quote response cannot mutate a replacement dataset',async()=>{
     assert.equal(backups.createBackup(db,config).data.eodhd_results.length,0);
   }finally{db.close();}
 });
+
+test('all 20 populated desktop tables round trip through the adapter without losing evidence',()=>{
+  const fixture=JSON.parse(readFileSync('apps/mobile/src/native-fixture.json','utf8'));
+  const db=mobile(),desktop=openDatabase(':memory:');
+  try{
+    for(const rows of Object.values(fixture.backup.data))assert.ok((rows as unknown[]).length>0);
+    const p=backups.previewRestore(db,fixture.backup,config);backups.restoreBackup(db,fixture.backup,config,p.token,'all-tables');
+    assert.deepEqual(backups.createBackup(db,config).data,fixture.backup.data);
+    assert.deepEqual(holdingsAt(db,'2026-10-31',{includeCash:true}),fixture.report);
+    const exported=backups.createBackup(db,config),preview=desktopPreview(desktop,exported,config);
+    desktopRestore(desktop,exported,config,preview.token,'all-tables-desktop');
+    assert.deepEqual(desktopBackup(desktop,config).data,fixture.backup.data);
+  }finally{db.close();desktop.close();}
+});
+test('newer native database schema is rejected without resetting data',()=>{
+  const dir=mkdtempSync(join(tmpdir(),'expo-newer-')),path=join(dir,'db.sqlite');
+  const native=new NativeDatabase(path);native.exec('PRAGMA user_version=999; CREATE TABLE future_record(value TEXT); INSERT INTO future_record VALUES(\'preserve\')');native.close();
+  try{assert.throws(()=>mobile(path),/newer schema/);const verify=new NativeDatabase(path);assert.deepEqual(verify.prepare('SELECT * FROM future_record').all(),[{value:'preserve'}]);verify.close();}finally{rmSync(dir,{recursive:true,force:true});}
+});

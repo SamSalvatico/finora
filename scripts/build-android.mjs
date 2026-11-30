@@ -1,0 +1,40 @@
+import { spawnSync } from 'node:child_process';
+import { randomBytes, createHash } from 'node:crypto';
+import { existsSync, readFileSync, writeFileSync, mkdirSync, copyFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { resolve } from 'node:path';
+const app=fileURLToPath(new URL('../apps/mobile/',import.meta.url));
+const check=process.argv.includes('--checks');
+const env={...process.env,ANDROID_HOME:process.env.ANDROID_HOME??resolve(process.env.HOME,'Library/Android/sdk'),EXPO_PUBLIC_NATIVE_CHECKS:check?'1':'0'};
+function run(command,args,cwd=app){const result=spawnSync(command,args,{cwd,env,stdio:'inherit'});if(result.status!==0)throw new Error(`${command} failed (${result.status})`);}
+// Keep the personal signing identity stable across local rebuilds and APK upgrades.
+const signingPath=resolve(app,'.android-signing.json'),keystore=resolve(app,'financial-life.keystore');
+let signing;
+if(existsSync(signingPath))signing=JSON.parse(readFileSync(signingPath,'utf8'));
+else{
+  if(existsSync(keystore))throw new Error('Signing configuration is missing. Recover .android-signing.json before rebuilding.');
+  signing={password:randomBytes(32).toString('hex')};writeFileSync(signingPath,JSON.stringify(signing),{mode:0o600});
+}
+env.FL_STORE_PASSWORD=signing.password;env.FL_KEYSTORE=keystore;
+if(!existsSync(keystore))run('keytool',['-genkeypair','-keystore',keystore,'-alias','financial-life','-keyalg','RSA','-keysize','3072','-validity','10000','-storepass:env','FL_STORE_PASSWORD','-keypass:env','FL_STORE_PASSWORD','-dname','CN=Financial Life Personal Android']);
+run('pnpm',['exec','expo','prebuild','--platform','android','--no-install']);
+const gradlePath=resolve(app,'android/app/build.gradle');let gradle=readFileSync(gradlePath,'utf8');
+if(!gradle.includes('FL_KEYSTORE')){
+  gradle=gradle.replace('signingConfigs {',`signingConfigs {
+        personal {
+            storeFile file(System.getenv('FL_KEYSTORE'))
+            storePassword System.getenv('FL_STORE_PASSWORD')
+            keyAlias 'financial-life'
+            keyPassword System.getenv('FL_STORE_PASSWORD')
+        }`);
+  gradle=gradle.replace(/(release\s*\{[\s\S]*?)signingConfig signingConfigs.debug/,'$1signingConfig signingConfigs.personal');
+}
+// Check APKs use a separate application ID and cannot open personal app storage.
+gradle=gradle.replace(/applicationId 'app.financiallife.companion(?:.checks)?'/,`applicationId 'app.financiallife.companion${check?'.checks':''}'`);
+writeFileSync(gradlePath,gradle);
+run('./gradlew',[':app:assembleRelease','-PreactNativeArchitectures=arm64-v8a','--console=plain','--max-workers=4'],resolve(app,'android'));
+const destination=resolve(app,'artifacts');mkdirSync(destination,{recursive:true});
+const output=resolve(destination,check?'financial-life-native-checks.apk':'financial-life.apk');
+copyFileSync(resolve(app,'android/app/build/outputs/apk/release/app-release.apk'),output);
+const checksum=createHash('sha256').update(readFileSync(output)).digest('hex');writeFileSync(output+'.sha256',checksum+'  '+output.split('/').at(-1)+'\n');
+console.log(`APK: ${output}\nSHA-256: ${checksum}`);

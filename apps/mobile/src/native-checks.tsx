@@ -1,0 +1,83 @@
+import { useEffect, useState } from 'react';
+import { Linking, ScrollView, Text } from 'react-native';
+import { File, Paths } from 'expo-file-system';
+import * as SecureStore from 'expo-secure-store';
+import fixture from './native-fixture.json';
+import { backups, openLocalDatabase } from './storage';
+import { createMetadata, listRecords, mutateRecord, saveBatch, saveManualTransaction } from '@financial-life/data/portable/records';
+import { holdingsAt } from '@financial-life/data/portable/reports';
+import { portableTables, checksum } from '@financial-life/data/portable/backups';
+import { monthlyReview } from '@financial-life/data/portable/reviews';
+const config={staleDays:7,priceDateGapDays:7};
+function equal(actual:unknown,expected:unknown,label:string){if(checksum({value:actual})!==checksum({value:expected}))throw new Error(label+' differs');}
+function expectThrow(operation:()=>unknown,label:string){try{operation();}catch{return;}throw new Error(label+' did not reject');}
+const marker=new File(Paths.document,'interruption-expected.json');
+async function checks(phase:string,log:(message:string)=>void){
+  const db=openLocalDatabase('native-checks.sqlite');
+  try{
+    if(phase==='recover'){
+      const expected=JSON.parse(await marker.text());
+      equal(backups.createBackup(db,config).data,expected.data,'post-kill dataset');
+      equal(backups.backupStatus(db).recovery,expected.recovery,'post-kill recovery');
+      const result=backups.backupStatus(db,'interrupted-native-restore').operation;
+      if(result?.status!=='not-applied')throw new Error('Interrupted operation status was not durable');
+      log('PASS: force-stop rollback, previous dataset, recovery and not-applied receipt survive process death');
+      return;
+    }
+    const preview=backups.previewRestore(db,fixture.backup,config);
+    backups.restoreBackup(db,fixture.backup,config,preview.token,'native-'+Date.now());
+    equal(backups.createBackup(db,config).data,fixture.backup.data,'complete 20-table import');
+    equal(holdingsAt(db,'2026-10-31',{includeCash:true}),fixture.report,'desktop holdings parity');
+    log('PASS: actual Expo SQLite matches desktop financial report and all 20 portable tables');
+    const a=createMetadata(db,'accounts',{name:'Phone offline account',institution:'Example',kind:'broker',holdsCash:true});
+    const i=createMetadata(db,'instruments',{name:'Phone offline instrument',assetType:'etf',exposure:'equity',quotation:'per-unit'});
+    saveBatch(db,{kind:'cash',rows:[{accountId:a.id,date:'2026-11-01',balance:'-12.34'}]});
+    const input={accountId:a.id,instrumentId:i.id,date:'2026-11-02',action:'buy' as const,quantity:'5',quote:'10',fee:'2',actualTotal:null,saveId:'native-manual-'+Date.now()};
+    const buy=saveManualTransaction(db,input);equal(saveManualTransaction(db,input),buy,'manual retry');
+    saveManualTransaction(db,{...input,date:'2026-11-03',action:'sell',quantity:'2',fee:'0',saveId:input.saveId+'sell'});
+    expectThrow(()=>mutateRecord(db,'transactions',[buy.id]),'invalid history deletion');
+    const holding=holdingsAt(db,'2026-11-30',{includeCash:true}).holdings.find(h=>h.instrumentId===i.id);
+    equal(holding?.quantity,'3','remaining quantity');equal(holding?.remainingCost,'31.2','weighted cost');
+    equal(listRecords(db,'cash').find(c=>c.accountId===a.id)?.balance,'-12.34','independent negative snapshot');
+    expectThrow(()=>mutateRecord(db,'accounts',[a.id]),'dependent account deletion');
+    const before=backups.createBackup(db,config);
+    expectThrow(()=>db.transaction(()=>{db.exec("UPDATE accounts SET name='Uncommitted'");db.transaction(()=>{throw new Error('interrupt');}).immediate();}).immediate(),'nested rollback');
+    equal(backups.createBackup(db,config).data,before.data,'nested rollback data');
+    log('PASS: offline CRUD, weighted cost, negative cash, sale validation, nested rollback, duplicate retry');
+    const secret='native-test-provider-secret';await SecureStore.setItemAsync('financial-life-native-check-key',secret);
+    equal(await SecureStore.getItemAsync('financial-life-native-check-key'),secret,'secure credential');
+    if(JSON.stringify(backups.createBackup(db,config)).includes(secret))throw new Error('Credential entered backup');
+    await SecureStore.deleteItemAsync('financial-life-native-check-key');
+    log('PASS: Android SecureStore works and credentials stay outside financial backups');
+    // Preserve review versions and re-evaluate current flags exactly as desktop does after editing.
+    mutateRecord(db,'accounts',[String(fixture.backup.data.accounts[0].id)],{name:'Edited on Android'});
+    monthlyReview(db,'2026-10',{staleDays:7,today:'2026-11-30'});
+    const exported=backups.createBackup(db,config);
+    equal(exported.data.review_versions,fixture.backup.data.review_versions,'retained completion evidence');
+    const exportFile=new File(Paths.document,'native-export.json');exportFile.create({overwrite:true});exportFile.write(JSON.stringify(exported));
+    const serialized=JSON.stringify(exported);
+    for(let offset=0;offset<serialized.length;offset+=2500)console.log('FL_EXPORT '+serialized.slice(offset,offset+2500));
+    log('PASS: edited native export retains complete desktop evidence');
+    const p=backups.previewRestore(db,fixture.backup,config);
+    backups.restoreBackup(db,fixture.backup,config,p.token,'retry-'+phase);
+    const recovery=backups.backupStatus(db).recovery;
+    backups.restoreBackup(db,fixture.backup,config,p.token,'retry-'+phase);
+    equal(backups.backupStatus(db).recovery,recovery,'restore retry recovery');
+    log('PASS: restore retry does not rotate recovery');
+    if(phase==='prepare-crash'){
+      const current=backups.createBackup(db,config);
+      marker.create({overwrite:true});marker.write(JSON.stringify({data:current.data,recovery:backups.backupStatus(db).recovery}));
+      db.prepare('INSERT OR REPLACE INTO restore_operations VALUES(?,?,?)').run('interrupted-native-restore','test',JSON.stringify({id:'interrupted-native-restore',status:'not-applied',at:new Date().toISOString(),message:'Previous dataset remains',generation:backups.backupStatus(db).generation}));
+      db.exec('BEGIN IMMEDIATE');
+      for(const table of [...portableTables].reverse())db.exec('DELETE FROM '+table);
+      db.exec("UPDATE backup_recovery SET backup_json='broken-uncommitted'");
+      log('READY_TO_KILL: uncommitted replacement and recovery mutation');
+      // Deliberately retain the open transaction until adb force-stop kills this test process.
+      return 'keep-open';
+    }
+  }finally{if(phase!=='prepare-crash')db.close();}
+}
+export default function NativeChecks(){const [lines,setLines]=useState<string[]>([]);useEffect(()=>{
+  const log=(line:string)=>{console.log('FL_CHECK '+line);setLines(previous=>[...previous,line]);};
+  Linking.getInitialURL().then(url=>{const phase=url?new URL(url).searchParams.get('phase')??'run':'run';return checks(phase,log);}).then(result=>{if(result!=='keep-open')log('ALL_NATIVE_CHECKS_PASSED');}).catch(error=>log('FAIL: '+String(error?.stack??error)));
+},[]);return <ScrollView contentContainerStyle={{padding:32,paddingTop:64}}>{lines.map((line,index)=><Text key={index} style={{fontSize:16,marginBottom:16}}>{line}</Text>)}</ScrollView>;}
