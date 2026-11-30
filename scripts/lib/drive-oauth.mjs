@@ -40,10 +40,40 @@ async function exchange(config, parameters, fetcher) {
       body,
       signal: controller.signal,
     });
-    if (!response.ok)
+    if (!response.ok) {
+      // Only known codes can reach the terminal. Provider descriptions can contain secrets.
+      const known = new Set([
+        "invalid_client",
+        "invalid_grant",
+        "invalid_request",
+        "unauthorized_client",
+        "unsupported_grant_type",
+        "redirect_uri_mismatch",
+        "deleted_client",
+        "invalid_scope",
+        "access_denied",
+        "server_error",
+        "temporarily_unavailable",
+      ]);
+      let code = "unknown_oauth_error";
+      try {
+        const value = await response.json();
+        if (known.has(value?.error)) code = value.error;
+      } catch {
+        /* Non-JSON error bodies must not enter the terminal. */
+      }
+      const stage =
+        parameters.grant_type === "refresh_token"
+          ? "refresh-token"
+          : "authorization-code";
+      const action =
+        code === "invalid_client"
+          ? "Check the Desktop OAuth client ID and its matching secret. Re-run bash scripts/setup-google-drive.sh to correct them."
+          : "Retry authorization and check the OAuth client configuration.";
       throw new Error(
-        "Google token exchange failed. Check the OAuth client and grant access again.",
+        `Google ${stage} exchange failed (HTTP ${response.status}; ${code}). ${action}`,
       );
+    }
     const value = await response.json();
     if (typeof value.access_token !== "string" || !value.access_token)
       throw new Error("Google did not return an access token");
@@ -123,7 +153,7 @@ export async function authorizeDesktop(
           return;
         }
         response.end(
-          "Authorization received. You can close this tab and return to the terminal.",
+          "Authorization code received. Check the terminal for the token exchange result. You can close this tab.",
         );
         done(null, code);
       });

@@ -58,6 +58,19 @@ A successful sign-in alone does not pass the gate. The final desktop command mus
 
 Rerunning desktop init reuses the same local descriptor and remote IDs. Retrying Android reuses the pending reply bytes. Do not edit the descriptor manually. To start a fresh probe, retain or remove its disposable Drive folder yourself and move `.drive/probe.json` aside before init.
 
+## Token exchange errors
+
+The browser callback confirms receipt of the authorization code. The terminal must still exchange that code and verify token refresh. A callback message alone does not confirm success.
+
+If the terminal reports `HTTP 401; invalid_client`, Google rejected the saved OAuth client credentials. Check the **Desktop app** client ID and its matching client secret. Do not use the Web client secret or a masked secret shown in the console. See [Google's OAuth error reference](https://developers.google.com/identity/openid-connect/reference).
+
+1. Open Google Auth Platform → Clients in the same Cloud project.
+2. Select the **Desktop app** client. Obtain the full client secret from its downloaded JSON. If it is unavailable or disabled, reset it or create a replacement Desktop client and download its JSON.
+3. Run `bash scripts/setup-google-drive.sh` again. Keep unchanged values with Enter. At the Desktop client stage, enter the ID and secret from that same client.
+4. Run `pnpm drive:probe init` again. Use the new browser flow; do not reload an old callback URL.
+
+The CLI distinguishes authorization-code failures from refresh-token failures. It shows the HTTP status and a known OAuth error code. It does not print provider descriptions, response bodies, credentials, or tokens.
+
 ## Build and development
 
 ```sh
