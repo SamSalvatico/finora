@@ -13,7 +13,8 @@ export async function pickBackup(): Promise<unknown|null> {
   }catch(error){if(error instanceof SyntaxError)throw new Error('The selected file is not valid JSON. Select a Financial Life backup.');throw error;}
   finally {if(file.uri.startsWith(Paths.cache.uri))file.delete();}
 }
-export async function shareBackup(backup:PortableBackup,label='backup') {
+export const shareBackup=(backup:PortableBackup,label='backup')=>shareJson(backup,label);
+export async function shareJson(backup:unknown,label:string) {
   if(!await Sharing.isAvailableAsync())throw new Error('Android sharing is unavailable on this device.');
   const file=new File(Paths.cache,`financial-life-${label}-${Date.now()}.json`);
   file.create({overwrite:true});await file.write(JSON.stringify(backup,null,2));

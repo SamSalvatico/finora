@@ -1,3 +1,4 @@
+import { useFinancialReadOnly } from "./financial-access.tsx";
 import { useEffect, useRef, useState } from "react";
 import { Decimal } from "decimal.js";
 import type { Account, Exposure } from "@financial-life/domain/contracts";
@@ -20,6 +21,7 @@ function signed(value: string | null) {
 }
 
 export function Planning({ accounts, revision, loaded, onPendingChange }: { accounts: Account[]; revision: number; loaded: boolean; onPendingChange?: (pending: boolean) => void }) {
+ const readOnly=useFinancialReadOnly();
   const [configuration, setConfiguration] = useState<PlanningConfiguration | null>();
   const [accountIds, setAccountIds] = useState<string[]>([]);
   const [targets, setTargets] = useState(emptyTargets);
@@ -116,7 +118,7 @@ export function Planning({ accounts, revision, loaded, onPendingChange }: { acco
             </div>
           </fieldset>
           {saveError && <p role="alert" className="error-list">{saveError}</p>}
-          <div className="form-actions"><button type="submit" className="primary" disabled={saving || !accounts.length}>{saving ? "Saving targets…" : "Save targets and accounts"}</button></div>
+          <div className="form-actions"><button type="submit" className="primary" disabled={readOnly || saving || !accounts.length}>{saving ? "Saving targets…" : "Save targets and accounts"}</button></div>
           <p className="field-help">Unsaved changes do not affect the plan. Target percentages remain under your control.</p>
         </form>
       </details>

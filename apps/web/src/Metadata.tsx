@@ -1,3 +1,4 @@
+import { useFinancialReadOnly } from "./financial-access.tsx";
 import { useDesktop } from "./useDesktop.ts";
 import { DateInput } from "./DateInput.tsx";
 import { useEffect, useRef, useState } from "react";
@@ -28,6 +29,7 @@ export function Metadata({
   active: boolean;
   loaded: boolean;
 }) {
+ const readOnly=useFinancialReadOnly();
   const desktop = useDesktop();
   const today = new Date().toLocaleDateString("en-CA");
   const [observations, setObservations] = useState<{
@@ -194,7 +196,7 @@ export function Metadata({
       <section aria-label="Accounts">
         <div className="record-heading">
           <h2>Accounts</h2>
-          <button ref={accountEditor.toggleRef} type="button" aria-expanded={accountEditor.isOpen} aria-controls="account-editor"
+          <button disabled={readOnly} ref={accountEditor.toggleRef} type="button" aria-expanded={accountEditor.isOpen} aria-controls="account-editor"
             onClick={(e) => accountEditor.isOpen ? accountEditor.close() : accountEditor.show(e.currentTarget)}>
             {accountEditor.isOpen ? "Hide account form" : "Add account"}
           </button>
@@ -269,10 +271,10 @@ export function Metadata({
                 onChange={value => setAccount({ ...account, trackingEnd: value })} />
             </label>
             <div className="form-actions">
-              <button className="primary" disabled={busy}>
+              <button className="primary" disabled={readOnly || busy}>
                 Save account
               </button>
-              <button disabled={busy} type="submit" value="another">Save and add another account</button>
+              <button disabled={readOnly || busy} type="submit" value="another">Save and add another account</button>
               <button type="button" onClick={() => cancel("accounts")}>
                 {accountId ? "Cancel account edit" : "Cancel account"}
               </button>
@@ -331,7 +333,7 @@ export function Metadata({
                       >
                         Edit account
                       </button>
-                      <button onClick={() => void remove("accounts", a.id)}>
+                      <button disabled={readOnly} onClick={() => void remove("accounts", a.id)}>
                         Delete account
                       </button>
                     </div>
@@ -348,7 +350,7 @@ export function Metadata({
       <section aria-label="Instruments">
         <div className="record-heading">
           <h2 id="instrument-settings" tabIndex={-1} onFocus={() => instrumentEditor.reveal()}>Instruments</h2>
-          <button ref={instrumentEditor.toggleRef} type="button" aria-expanded={instrumentEditor.isOpen} aria-controls="instrument-editor"
+          <button disabled={readOnly} ref={instrumentEditor.toggleRef} type="button" aria-expanded={instrumentEditor.isOpen} aria-controls="instrument-editor"
             onClick={(e) => instrumentEditor.isOpen ? instrumentEditor.close() : instrumentEditor.show(e.currentTarget)}>
             {instrumentEditor.isOpen ? "Hide instrument form" : "Add instrument"}
           </button>
@@ -478,10 +480,10 @@ export function Metadata({
               </div>
             </details>
             <div className="form-actions">
-              <button className="primary" disabled={busy}>
+              <button className="primary" disabled={readOnly || busy}>
                 Save instrument
               </button>
-              <button disabled={busy} type="submit" value="another">Save and add another instrument</button>
+              <button disabled={readOnly || busy} type="submit" value="another">Save and add another instrument</button>
               <button type="button" onClick={() => cancel("instruments")}>
                 {instrumentId ? "Cancel instrument edit" : "Cancel instrument"}
               </button>
@@ -522,7 +524,7 @@ export function Metadata({
                   <td>{observationDate(observations?.prices[i.id], "No price", !observations?.fullySold.has(i.id))}</td>
                   <td className="row-action-cell">
                     <div className="row-actions">
-                      <button aria-label="Edit instrument"
+                      <button disabled={readOnly} aria-label="Edit instrument"
                         onClick={(e) => {
                           instrumentEditor.show(e.currentTarget);
                           const { id, ...fields } = i;
@@ -532,7 +534,7 @@ export function Metadata({
                       >
                         {desktop ? "Edit" : "Edit instrument"}
                       </button>
-                      <button aria-label="Delete instrument" onClick={() => void remove("instruments", i.id)}>
+                      <button disabled={readOnly} aria-label="Delete instrument" onClick={() => void remove("instruments", i.id)}>
                         {desktop ? "Delete" : "Delete instrument"}
                       </button>
                     </div>

@@ -44,7 +44,7 @@ export async function request<T>(path: string, init?: RequestInit): Promise<T> {
   if(expectedGeneration!==generation)throw replaced();
   if(observed&&generation&&observed!==generation){
     announceDatasetReplacement(observed);
-    if(!path.startsWith('/api/backups/restore'))throw replaced();
+    if(!path.startsWith('/api/backups/restore')&&!path.startsWith('/api/sync/'))throw replaced();
   }else if(observed&&!generation)generation=observed;
   if (!response.ok) {
     let failure: ApiFailure;

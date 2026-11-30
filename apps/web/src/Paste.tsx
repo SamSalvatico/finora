@@ -1,3 +1,4 @@
+import { useFinancialReadOnly } from "./financial-access.tsx";
 import { DateInput } from "./DateInput.tsx";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type {
@@ -31,6 +32,7 @@ export function Paste({
   onPendingChange?: (pending: boolean) => void;
   onClose: () => void;
 }) {
+ const readOnly=useFinancialReadOnly();
   const [text, setText] = useState(""),
     [raw, setRaw] = useState<RawPasteRow[]>([]),
     [preview, setPreview] = useState<BatchPreview | null>(null),
@@ -243,7 +245,7 @@ export function Paste({
         thousands separators. Blank account/instrument cells inherit the
         selected context or preceding resolved row.
       </p>
-      <button onClick={parse} disabled={busy}>
+      <button onClick={parse} disabled={readOnly || busy}>
         Preview rows
       </button>
       {raw.length > 0 && (
@@ -385,13 +387,13 @@ export function Paste({
             </div>
           )}
           <div className="form-actions">
-            <button onClick={() => void review()} disabled={busy}>
+            <button onClick={() => void review()} disabled={readOnly || busy}>
               Review changes
             </button>
             <button
               className="primary"
               onClick={() => void save()}
-              disabled={busy || !canSave}
+              disabled={readOnly || busy || !canSave}
             >
               {busy ? "Working…" : "Save batch"}
             </button>

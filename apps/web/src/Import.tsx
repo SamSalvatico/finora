@@ -1,3 +1,4 @@
+import { useFinancialReadOnly } from "./financial-access.tsx";
 import { useDesktop } from "./useDesktop.ts";
 import { useEffect, useRef, useState } from "react";
 import { csvTemplate, importFormats } from "@financial-life/domain/imports";
@@ -5,6 +6,7 @@ import type { ImportKind, ImportChoices, ImportPreview, ImportCommitRequest, Imp
 import { RequestError, write, displayField } from "./api.ts";
 
 export function Import({ onSaved, onPendingChange }: { onSaved: () => void; onPendingChange?: (pending: boolean) => void }) {
+ const readOnly=useFinancialReadOnly();
  const [kind, setKind] = useState<ImportKind>("accounts"), [csv, setCsv] = useState(""), [loaded, setLoaded] = useState(false), [fileName, setFileName] = useState(""), [preview, setPreview] = useState<ImportPreview | null>(null), [choices, setChoices] = useState<ImportChoices>({}), [busy, setBusy] = useState(false), [error, setError] = useState(""), [status, setStatus] = useState("");
  const generation = useRef(0), saving = useRef(false), frozen = useRef<ImportCommitRequest | null>(null), identity = useRef(crypto.randomUUID()), fileInput = useRef<HTMLInputElement>(null);
  const alertRef = useRef<HTMLDivElement>(null);
@@ -58,7 +60,7 @@ export function Import({ onSaved, onPendingChange }: { onSaved: () => void; onPe
   <label className="field field-short">CSV type <select aria-label="CSV type" value={kind} onChange={e => { reset(); setKind(e.target.value as ImportKind); setBusy(false); }}>{(Object.keys(importFormats) as ImportKind[]).map(k => <option key={k} value={k}>{importFormats[k].label}</option>)}</select></label>
   {!desktop && columnGuide}
 
-  <div className="form-actions import-source"><button type="button" onClick={download}>Download template</button><label className="field">CSV file <input aria-describedby="csv-file-help" ref={fileInput} type="file" accept=".csv,text/csv" onChange={e => void upload(e.target.files?.[0])} /></label><button className={preview?.canSave ? undefined : "primary"} type="button" disabled={!loaded || busy || !!frozen.current} onClick={() => void review(choices, true)}>Preview</button></div>
+  <div className="form-actions import-source"><button type="button" onClick={download}>Download template</button><label className="field">CSV file <input aria-describedby="csv-file-help" ref={fileInput} type="file" accept=".csv,text/csv" onChange={e => void upload(e.target.files?.[0])} /></label><button className={preview?.canSave ? undefined : "primary"} type="button" disabled={readOnly || !loaded || busy || !!frozen.current} onClick={() => void review(choices, true)}>Preview</button></div>
   <p className="field-help" id="csv-file-help">Choose a CSV file, preview its rows, then save the reviewed import.</p>
   {desktop && <details className="column-guide"><summary>{format.label} CSV column guide and formats</summary>{columnGuide}</details>}
   <p role="status" className={busy ? "loading" : "success"}>{busy ? (saving.current ? "Saving the reviewed import…" : "Preparing the import preview…") : status}</p>
@@ -68,6 +70,6 @@ export function Import({ onSaved, onPendingChange }: { onSaved: () => void; onPe
    {preview.errors.length > 0 && <div ref={alertRef} role="alert" className="error-list" tabIndex={-1}>{preview.errors.map((e, i) => <p key={i}>{e.row ? `Row ${e.row}: ` : ""}{e.field ? `${e.field}: ` : ""}{e.message}</p>)}</div>}
    <div className="table-scroll"><table aria-label="Import preview"><thead><tr><th>Row</th><th>Values</th><th>Result</th><th>Duplicate decision</th></tr></thead><tbody>{preview.rows.map(row => <tr key={row.row}><td>{row.row}</td><td>{Object.entries(row.values).map(([key, value]) => <div key={key}><strong>{key}:</strong> {displayField(key, value) ?? ""}</div>)}</td><td>{row.disposition}{row.resolved?.account && <div>{preview.kind === "instruments" ? "Default broker" : "Account"}: {row.resolved.account.name}</div>}{row.resolved?.instrument && <div>Instrument: {row.resolved.instrument.name}</div>}</td><td>{row.duplicateKey && <label className="field">Row {row.row} decision <select value={choices[row.duplicateKey] ?? ""} disabled={busy || !!frozen.current} onChange={e => { const next = { ...choices }; if (e.target.value) next[row.duplicateKey!] = e.target.value as "keep" | "skip"; else delete next[row.duplicateKey!]; setChoices(next); void review(next); }}><option value="">Choose</option><option value="keep">Keep</option><option value="skip">Skip</option></select></label>}</td></tr>)}</tbody></table></div>
   </>}
-  <div className="form-actions flush-actions"><button className={frozen.current || preview?.canSave ? "primary" : undefined} type="button" disabled={busy || (!frozen.current && !preview?.canSave)} onClick={() => void save()}>{frozen.current ? "Retry save" : "Save import"}</button></div>
+  <div className="form-actions flush-actions"><button className={frozen.current || preview?.canSave ? "primary" : undefined} type="button" disabled={readOnly || busy || (!frozen.current && !preview?.canSave)} onClick={() => void save()}>{frozen.current ? "Retry save" : "Save import"}</button></div>
  </section>;
 }

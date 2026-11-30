@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import {replicaStatus} from '@financial-life/sync/local';
 import {assertFinancialWrite} from '@financial-life/sync/access';
 import { BackHandler, View } from 'react-native';
 import { Appbar, Button, Checkbox, Text, useTheme } from 'react-native-paper';
@@ -20,7 +21,7 @@ function initialForm({kind,row}:EditRequest):Form {
 export function Editor({db,request,onClose,onSaved}:{db:Database;request:EditRequest;onClose:()=>void;onSaved:()=>void}) {
   const [initial]=useState(()=>initialForm(request)),[form,setForm]=useState(initial),[error,setError]=useState(''),[busy,setBusy]=useState(false);
   const [saveId]=useState(Crypto.randomUUID),[generation]=useState(()=>datasetGeneration(db));const submitting=useRef(false);
-  const theme=useTheme();
+  const theme=useTheme(),readOnly=replicaStatus(db).blocked;
   const {kind,row}=request;const accounts=listRecords(db,'accounts'),instruments=listRecords(db,'instruments');
   const title=kind==='cash'?'cash snapshot':kind==='transactions'?'transaction':kind==='accounts'?'account':'instrument';
   const dirty=JSON.stringify(initial)!==JSON.stringify(form);
@@ -77,9 +78,10 @@ export function Editor({db,request,onClose,onSaved}:{db:Database;request:EditReq
       <Notice>Cash snapshots do not change. A purchase saves its transaction quote as a price only if that date has no saved price.</Notice>
       {row&&<Notice>Within-day order: {(row as Transaction).withinDayOrder}. Use desktop to reorder same-day transactions.</Notice>}
     </>}
+    {readOnly&&<Notice>Read only. Resolve conflicts in Sync before saving or deleting records.</Notice>}
     {error&&<Notice error>{error}</Notice>}
-    <Button mode="contained" onPress={()=>apply()} disabled={busy} loading={busy} contentStyle={{minHeight:48}}>Save {title}</Button>
+    <Button mode="contained" onPress={()=>apply()} disabled={busy||readOnly} loading={busy} contentStyle={{minHeight:48}}>Save {title}</Button>
     <Button mode="outlined" onPress={close} disabled={busy} contentStyle={{minHeight:48}}>Cancel</Button>
-    {row&&<Button textColor={theme.colors.error} onPress={()=>confirm('Delete '+title+'?','This removes the record. Financial history and dependency checks must still pass.',()=>apply(true),true)} disabled={busy} contentStyle={{minHeight:48}}>Delete {title}</Button>}
+    {row&&<Button textColor={theme.colors.error} onPress={()=>confirm('Delete '+title+'?','This removes the record. Financial history and dependency checks must still pass.',()=>apply(true),true)} disabled={busy||readOnly} contentStyle={{minHeight:48}}>Delete {title}</Button>}
   </Page></View>;
 }

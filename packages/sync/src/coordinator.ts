@@ -642,6 +642,7 @@ export function createCoordinator(options: Options) {
       blocked: s.blocked,
       kind: details?.kind,
       conflicts: details?.conflicts ?? [],
+      records: { local: capture().data, observed: s.enrolled ? allBatches(db, identity().generationId).map(b => ({batchId: b.id, changes: b.changes})) : [] },
       message: details?.message ?? s.reason,
       frontier: s.frontier,
     };

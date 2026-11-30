@@ -5,7 +5,8 @@ import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-cont
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import type { Database } from '@financial-life/data/database';
 import { readConfiguration } from './src/storage';
-import {openCompanionDatabase} from './src/sync/runtime';
+import {Sync} from './src/screens/Sync';
+import {mobileSync,openCompanionDatabase} from './src/sync/runtime';
 import { ledgerTheme } from './src/theme';
 import { Overview } from './src/screens/Overview';
 import { Records } from './src/screens/Records';
@@ -14,7 +15,7 @@ import { Editor } from './src/screens/Editor';
 import { Prices } from './src/screens/Prices';
 import { Transfer } from './src/screens/Transfer';
 import { ErrorMessage, styles } from './src/components';
-const routes=[{key:'overview',title:'Overview',focusedIcon:'chart-box-outline'},{key:'records',title:'Records',focusedIcon:'format-list-bulleted'},{key:'prices',title:'Prices',focusedIcon:'tag-outline'},{key:'transfer',title:'Transfer',focusedIcon:'file-swap-outline'}];
+const routes=[{key:'overview',title:'Overview',focusedIcon:'chart-box-outline'},{key:'records',title:'Records',focusedIcon:'format-list-bulleted'},{key:'prices',title:'Prices',focusedIcon:'tag-outline'},{key:'transfer',title:'Transfer',focusedIcon:'file-swap-outline'},{key:'sync',title:'Sync',focusedIcon:'sync'}];
 function Companion(){
   const theme=useTheme();
   const [startup,setStartup]=useState<{db?:Database;error?:string}>({}),[index,setIndex]=useState(0),[revision,setRevision]=useState(0),[edit,setEdit]=useState<EditRequest|null>(null);
@@ -28,7 +29,7 @@ function Companion(){
   return <View style={[styles.grow,{backgroundColor:theme.colors.background}]}>
     {edit&&<View style={{flex:1,paddingBottom:insets.bottom}}><Editor db={db} request={edit} onClose={()=>setEdit(null)} onSaved={()=>{setEdit(null);changed();}}/></View>}
     <View style={[styles.grow,edit?{display:'none'}:undefined]}>
-    <Appbar.Header elevated={false}><Appbar.Content title="Financial Life" subtitle="Local records"/></Appbar.Header>
+    <Appbar.Header elevated={false}><Appbar.Content title="Financial Life" subtitle={mobileSync(db).status().blocked?'Read only · Sync needs a decision':'Local records'}/></Appbar.Header>
     <View style={{flex:1,flexDirection:'row'}}>
       {expanded&&<View style={{width:200,paddingTop:16}}>{routes.map((route,i)=><Drawer.Item key={route.key} label={route.title} icon={route.focusedIcon} active={index===i} onPress={()=>setIndex(i)}/>)}</View>}
       <View style={styles.grow}>
@@ -36,6 +37,7 @@ function Companion(){
         {index===1&&<Records db={db} onEdit={setEdit}/>}
         {index===2&&<Prices db={db} config={config} onChanged={changed}/>}
         {index===3&&<Transfer db={db} config={config} onChanged={changed}/>}
+        <View style={[styles.grow,index!==4?{display:"none"}:undefined]}><Sync db={db} onChanged={changed}/></View>
       </View>
     </View>
     {!expanded&&<BottomNavigation.Bar navigationState={{index,routes}} onTabPress={({route})=>setIndex(routes.indexOf(route))} safeAreaInsets={{bottom:insets.bottom}} renderIcon={({route,color})=><MaterialCommunityIcons name={route.focusedIcon as any} size={24} color={color}/>}/>}

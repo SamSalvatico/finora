@@ -1,3 +1,4 @@
+import {replicaStatus} from '@financial-life/sync/local';
 import { useState } from 'react';
 import {withFinancialWrite} from '@financial-life/sync/access';
 import { Button, Checkbox, Text } from 'react-native-paper';
@@ -17,7 +18,7 @@ export function Prices({db,config,onChanged}:{db:Database;config:BackupConfigura
   const [selected,setSelected]=useState<string[]>([]),[rows,setRows]=useState<FetchRow[]>([]),[review,setReview]=useState<ReturnType<typeof reviewPrices>|null>(null);
   const [busy,setBusy]=useState(false),[error,setError]=useState(''),[message,setMessage]=useState(''),[saveId,setSaveId]=useState(Crypto.randomUUID);
   const [manualInstrument,setManualInstrument]=useState(''),[quote,setQuote]=useState('');
-  const instruments=listRecords(db,'instruments');
+  const instruments=listRecords(db,'instruments'),readOnly=replicaStatus(db).blocked;
   async function run(action:()=>Promise<void>|void,financial=true){if(busy)return;setBusy(true);setError('');setMessage('');try{if(financial)await withFinancialWrite(db,action);else await action();}catch(e){setError(ErrorMessage(e));}finally{setBusy(false);}}
   function invalidate(){setReview(null);setRows([]);}
   const prices=listRecords(db,'prices').filter(p=>p.instrumentId===manualInstrument).slice().reverse();
@@ -28,7 +29,7 @@ export function Prices({db,config,onChanged}:{db:Database;config:BackupConfigura
     <Section title="Instruments to fetch">
       {instruments.length===0&&<Notice>Add instruments in Records, including pricing listings and quotation confirmation.</Notice>}
       {instruments.map(i=><Checkbox.Item key={i.id} label={`${i.name} · ${i.eodhdTicker&&i.eodhdExchange?i.eodhdTicker+'.'+i.eodhdExchange:'No pricing listing'}`} status={selected.includes(i.id)?'checked':'unchecked'} disabled={busy} onPress={()=>{setSelected(ids=>ids.includes(i.id)?ids.filter(id=>id!==i.id):[...ids,i.id]);invalidate();}}/>)}
-      <Button mode="contained" disabled={busy||!selected.length} loading={busy} onPress={()=>run(async()=>{
+      <Button mode="contained" disabled={busy||readOnly||!selected.length} loading={busy} onPress={()=>run(async()=>{
         invalidate();
         const fetched=await fetchPrices(db,selected,date,config.priceDateGapDays,async(ticker,exchange,day)=>eodhdProvider(await SecureStore.getItemAsync(credentialKey)??'',ticker,exchange,day));setRows(fetched);
         const successful=fetched.filter(r=>r.status==='success'||r.status==='reused').map(r=>r.instrumentId);
@@ -43,7 +44,7 @@ export function Prices({db,config,onChanged}:{db:Database;config:BackupConfigura
         <Text>Quotation: {row.quotation==='percentage'?'Percentage of nominal amount':'EUR per unit'}</Text>
         <Text selectable>Existing: {row.existing??'None'} · Fetched: {row.quote}</Text><Text>Action: {row.action}</Text>
       </Row>)}
-      <Button mode="contained" disabled={busy||!review.rows.length} onPress={()=>run(()=>{
+      <Button mode="contained" disabled={busy||readOnly||!review.rows.length} onPress={()=>run(()=>{
         const result=commitPrices(db,date,review.rows.map(r=>r.instrumentId),review.token,saveId);
         setMessage(`${result.saved} price observations saved.`);setReview(null);onChanged();
       })} contentStyle={{minHeight:48}}>Save reviewed prices</Button>
@@ -53,12 +54,12 @@ export function Prices({db,config,onChanged}:{db:Database;config:BackupConfigura
       <Choice label="Instrument" value={manualInstrument} onChange={setManualInstrument} options={instruments.map(i=>({label:i.name,value:i.id}))}/>
       <Field label="Quote (instrument quotation convention)" value={quote} onChange={setQuote} decimal/>
       <Notice>The price date above applies. Replacing a saved price requires confirmation.</Notice>
-      <Button mode="outlined" disabled={busy||!manualInstrument} onPress={()=>{
+      <Button mode="outlined" disabled={busy||readOnly||!manualInstrument} onPress={()=>{
         const existing=prices.find(p=>p.date===date);
         const save=()=>run(()=>{if(existing)mutateRecord(db,'prices',[manualInstrument,date],{quote});else saveBatch(db,{kind:'prices',rows:[{instrumentId:manualInstrument,date,quote}]});invalidate();setMessage('Price observation saved.');onChanged();});
         if(existing)confirm('Replace saved price?',`Existing ${existing.quote}; new ${quote} for ${date}.`,save);else save();
       }} contentStyle={{minHeight:48}}>Save manual price</Button>
-      {prices.slice(0,20).map(p=><Row key={p.date} title={p.date} detail={`Saved quote: ${p.quote}`}><Button onPress={()=>confirm('Delete price observation?',`Delete the saved quote for ${p.date}?`,()=>run(()=>{mutateRecord(db,'prices',[p.instrumentId,p.date]);invalidate();onChanged();}),true)} contentStyle={{minHeight:48}}>Delete price</Button></Row>)}
+      {prices.slice(0,20).map(p=><Row key={p.date} title={p.date} detail={`Saved quote: ${p.quote}`}><Button disabled={busy||readOnly} onPress={()=>confirm('Delete price observation?',`Delete the saved quote for ${p.date}?`,()=>run(()=>{mutateRecord(db,'prices',[p.instrumentId,p.date]);invalidate();onChanged();}),true)} contentStyle={{minHeight:48}}>Delete price</Button></Row>)}
     </Section>
     <Section title="Provider credentials">
       <Field label="EODHD API key" value={key} onChange={setKey} secret/>

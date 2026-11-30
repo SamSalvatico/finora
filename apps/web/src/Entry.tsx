@@ -1,3 +1,4 @@
+import { useFinancialReadOnly } from "./financial-access.tsx";
 import { DateInput } from "./DateInput.tsx";
 import { useEffect, useRef, useState } from "react";
 import type {
@@ -70,6 +71,7 @@ export function Entry({
   onStateChange?: (state: EntryState) => void;
   onPaste?: (context: Record<string, string>) => void;
 }) {
+ const readOnly=useFinancialReadOnly();
   const [draft, setDraft] = useState<Record<string, string>>(
       () => initialState?.draft ?? blank(),
     ),
@@ -422,7 +424,7 @@ export function Entry({
         <button
           type="button"
           onClick={() => onPaste?.(draft)}
-          disabled={!onPaste}
+          disabled={readOnly || !onPaste}
         >
           Paste rows
         </button>
@@ -434,7 +436,7 @@ export function Entry({
       )}
       <div className="record-heading">
         <h2>Saved {kind === "cash" ? "cash snapshots" : kind}</h2>
-        <button
+        <button disabled={readOnly}
           ref={editor.toggleRef}
           type="button"
           aria-expanded={editor.isOpen}
@@ -542,14 +544,14 @@ export function Entry({
             </div>
           )}
           <div className="form-actions">
-            <button className="primary" disabled={busy} type="submit">
+            <button className="primary" disabled={readOnly || busy} type="submit">
               {busy ? "Saving…" : editing ? "Save changes" : "Save " + singular}
             </button>
-            <button disabled={busy} type="submit" value="another">Save and add another</button>
+            <button disabled={readOnly || busy} type="submit" value="another">Save and add another</button>
             <button type="button" onClick={cancel}>
               {editing ? "Cancel edit · Esc" : "Cancel"}
             </button>
-            <button type="button" onClick={() => newRow()}>
+            <button disabled={readOnly} type="button" onClick={() => newRow()}>
               New row · Alt+N
             </button>
           </div>
@@ -625,20 +627,20 @@ export function Entry({
                   {"action" in row && <td>{row.cashAdjustment ? "Enabled" : "None"}</td>}
                   <td className="row-action-cell">
                     <div className="row-actions">
-                      <button onClick={(e) => edit(row, e.currentTarget)}>Edit</button>
-                      <button onClick={() => void remove(row)}>Delete</button>
+                      <button disabled={readOnly} onClick={(e) => edit(row, e.currentTarget)}>Edit</button>
+                      <button disabled={readOnly} onClick={() => void remove(row)}>Delete</button>
                       {"action" in row && (
                         <>
                           <button
                             onClick={() => void move(row, -1)}
-                            disabled={tableView.active}
+                            disabled={readOnly || tableView.active}
                             aria-label="Move earlier"
                           >
                             Earlier
                           </button>
                           <button
                             onClick={() => void move(row, 1)}
-                            disabled={tableView.active}
+                            disabled={readOnly || tableView.active}
                             aria-label="Move later"
                           >
                             Later

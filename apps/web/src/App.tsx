@@ -16,8 +16,13 @@ import { Eodhd } from "./Eodhd.tsx";
 import { TableStateProvider } from "./TableControls.tsx";
 import "./styles.css";
 import { flushSync } from 'react-dom';
+import { Sync } from "./Sync.tsx";
+import { FinancialAccess } from "./financial-access.tsx";
+import type { SyncStatus } from "@financial-life/sync/presentation";
 import { Settings } from './Settings.tsx';
+type View = EntryKind | 'review' | 'calendar' | 'income' | 'reports' | 'metadata' | 'import' | 'eodhd' | 'planning' | 'settings' | 'sync';
 export function App(){
+ const [activeView,setActiveView]=useState<View>(localStorage.getItem('financial-life-restore-operation')?'settings':'transactions');
  const [epoch,setEpoch]=useState<string|null>(null),[message,setMessage]=useState(''),[bootError,setBootError]=useState('');
  async function refresh(){try{const status=await request<{generation:string}>('/api/backups/status');setDatasetGeneration(status.generation);setEpoch(status.generation);setBootError('');}catch(e){setBootError((e as Error).message);}}
  useEffect(()=>{
@@ -29,11 +34,11 @@ export function App(){
   return()=>{window.removeEventListener('dataset-replaced',replaced);window.removeEventListener('storage',storage);window.removeEventListener('focus',check);clearInterval(timer);};
  },[]);
  if(!epoch)return <main><h1>Financial Life</h1>{bootError?<><p role="alert">{bootError}</p><button onClick={()=>void refresh()}>Retry loading data</button></>:<p role="status">Loading saved data…</p>}</main>;
- return <>{message&&<p className="notice" role="status">{message}</p>}<Workspace key={epoch}/></>;
+ return <>{message&&<p className="notice" role="status">{message}</p>}<Workspace key={epoch} initialView={activeView} onViewChange={setActiveView}/></>;
 }
-function Workspace() {
-  const [view, setView] = useState<EntryKind | "review" | "calendar" | "income" | "reports" | "metadata" | "import" | "eodhd" | "planning" | "settings">(
-      localStorage.getItem('financial-life-restore-operation') ? "settings" : "transactions",
+function Workspace({initialView,onViewChange}:{initialView:View;onViewChange:(v:View)=>void}) {
+  const [view, setView] = useState<EntryKind | "review" | "calendar" | "income" | "reports" | "metadata" | "import" | "eodhd" | "planning" | "settings" | "sync">(
+      initialView,
     ),
     [revision, setRevision] = useState(0),
     [accounts, setAccounts] = useState<Account[]>([]),
@@ -61,6 +66,9 @@ function Workspace() {
       live = false;
     };
   }, [revision]);
+  useEffect(()=>onViewChange(view),[view]);
+  const [syncStatus,setSyncStatus]=useState<SyncStatus|null>(null);
+  useEffect(()=>{const check=()=>{void request<SyncStatus>("/api/sync/status").then(setSyncStatus).catch(()=>{});};check();const timer=setInterval(check,3000);return()=>clearInterval(timer);},[revision]);
   const [pastes, setPastes] = useState<
     Partial<Record<EntryKind, Record<string, string>>>
   >({});
@@ -68,7 +76,7 @@ function Workspace() {
   const drafts = useRef<Partial<Record<EntryKind, EntryState>>>({});
   const changed = () => setRevision((n) => n + 1);
   return (
-    <TableStateProvider>
+    <FinancialAccess.Provider value={syncStatus?.blocked??false}><TableStateProvider>
       <a className="skip-link" href="#main">
         Skip to content
       </a>
@@ -97,6 +105,7 @@ function Workspace() {
                 ["metadata", "Accounts & instruments"],
                 ["import", "Import"],
                 ["settings", "Settings"],
+                ["sync", "Sync"],
               ] as const
             ).map(([key, label]) => (
               <button
@@ -116,6 +125,7 @@ function Workspace() {
             </p>
           </nav>
           <main id="main">
+            {syncStatus?.blocked&&<p className="notice" role="status">Sync needs a decision. Financial views and export remain available. Ordinary edits, imports and quote saves are disabled. <button onClick={()=>setView("sync")}>Open Sync</button></p>}
             {error && (
               <p role="alert" className="error-list">
                 {error}
@@ -160,7 +170,8 @@ function Workspace() {
             }} /></div>
             <div hidden={view !== "calendar"}><Calendar active={view === "calendar"} accounts={accounts} instruments={instruments} revision={revision} onSaved={changed} onPendingChange={setPending}/></div>
             <div hidden={view !== "review"}><Review active={view === "review"} instruments={instruments} revision={revision} onSaved={changed} onPendingChange={setPending} onCorrect={setView}/></div>
-            {view === "settings" ? <Settings onPendingChange={setPending}/> : view === "review" || view === "calendar" ? null : view === "income" ? <Income accounts={accounts} instruments={instruments} revision={revision} onSaved={changed} onPendingChange={setPending}/> : view === "metadata" || view === "import" || view === "eodhd" ? null : view === "reports" ? (
+            <div hidden={view !== "sync"}><Sync onStatus={setSyncStatus} currentStatus={syncStatus}/></div>
+            {view === "sync" ? null : view === "settings" ? <Settings onPendingChange={setPending}/> : view === "review" || view === "calendar" ? null : view === "income" ? <Income accounts={accounts} instruments={instruments} revision={revision} onSaved={changed} onPendingChange={setPending}/> : view === "metadata" || view === "import" || view === "eodhd" ? null : view === "reports" ? (
               <Suspense fallback={<p role="status" className="loading">Loading reports…</p>}>
                 <Reports accounts={accounts} revision={revision} />
               </Suspense>
@@ -195,6 +206,6 @@ function Workspace() {
       <footer>
         All amounts in EUR. Recorded values may be older than the report date.
       </footer>
-    </TableStateProvider>
+    </TableStateProvider></FinancialAccess.Provider>
   );
 }
