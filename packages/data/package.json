@@ -9,10 +9,15 @@
   "exports": {
     "./backups": "./src/backups.ts",
     "./node/*": "./src/node/*.ts",
-    "./migrations/*": "./migrations/*"
+    "./migrations/*": "./migrations/*",
+    "./database": "./src/database.ts",
+    "./expo": "./src/expo.ts",
+    "./portable/*": "./src/portable/*.ts",
+    "./migrations": "./src/migrations.ts"
   },
   "dependencies": {
     "@financial-life/domain": "workspace:*",
+    "@noble/hashes": "2.4.0",
     "better-sqlite3": "13.2.0",
     "csv-parse": "7.0.3"
   },
