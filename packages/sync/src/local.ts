@@ -34,7 +34,7 @@ export function initializeReplica(db: Database) {
     const meta = db
       .prepare("SELECT version FROM sync_meta WHERE singleton=1")
       .get() as { version: number } | undefined;
-    if (meta && meta.version !== 1)
+    if (meta && meta.version !== 1 && meta.version !== 2)
       throw new Error(
         "Sync database uses an unsupported version. Update the application.",
       );
@@ -42,9 +42,13 @@ export function initializeReplica(db: Database) {
       INSERT OR IGNORE INTO sync_state(singleton) VALUES(1);
       CREATE TABLE IF NOT EXISTS sync_journal(seq INTEGER PRIMARY KEY AUTOINCREMENT,record_key TEXT NOT NULL,change_json TEXT NOT NULL) STRICT;
       CREATE INDEX IF NOT EXISTS sync_journal_record ON sync_journal(record_key,seq);
+      CREATE TABLE IF NOT EXISTS sync_actor(singleton INTEGER PRIMARY KEY CHECK(singleton=1),id TEXT NOT NULL DEFAULT (lower(hex(randomblob(16)))),next_sequence INTEGER NOT NULL DEFAULT 1) STRICT;
+      INSERT OR IGNORE INTO sync_actor(singleton) VALUES(1);
       CREATE TABLE IF NOT EXISTS sync_batches(seq INTEGER PRIMARY KEY AUTOINCREMENT,id TEXT NOT NULL UNIQUE,body_json TEXT NOT NULL,remote_id TEXT,envelope_json TEXT,uploaded INTEGER NOT NULL DEFAULT 0 CHECK(uploaded IN(0,1)),is_local INTEGER NOT NULL DEFAULT 1 CHECK(is_local IN(0,1))) STRICT;`);
     installJournal(db);
-    db.prepare("INSERT OR IGNORE INTO sync_meta VALUES(1,1)").run();
+    db.prepare(
+      "INSERT INTO sync_meta VALUES(1,2) ON CONFLICT(singleton) DO UPDATE SET version=excluded.version",
+    ).run();
   }).immediate();
 }
 
@@ -116,10 +120,15 @@ export function freezeChanges(db: Database): Batch | null {
       if (!rows.length) return null;
       const id = { datasetId: s.dataset_id!, generationId: s.generation_id! },
         parents = JSON.parse(s.frontier_json) as string[];
+      const actor = db
+        .prepare(
+          "SELECT id,next_sequence AS sequence FROM sync_actor WHERE singleton=1",
+        )
+        .get() as { id: string; sequence: number };
       const selected: typeof rows = [],
         changes: Change[] = [];
       let bytes = new TextEncoder().encode(
-        canonical(makeBatch(id, parents, [])),
+        canonical(makeBatch(id, parents, [], actor)),
       ).length;
       for (const row of rows) {
         const change = JSON.parse(row.change_json) as Change;
@@ -137,7 +146,7 @@ export function freezeChanges(db: Database): Batch | null {
         changes.push(change);
         selected.push(row);
       }
-      const batch = makeBatch(id, parents, changes);
+      const batch = makeBatch(id, parents, changes, actor);
       db.prepare("INSERT INTO sync_batches(id,body_json) VALUES(?,?)").run(
         batch.id,
         canonical(batch),
@@ -149,6 +158,9 @@ export function freezeChanges(db: Database): Batch | null {
       db.prepare("UPDATE sync_state SET frontier_json=? WHERE singleton=1").run(
         canonical([batch.id]),
       );
+      db.prepare(
+        "UPDATE sync_actor SET next_sequence=next_sequence+1 WHERE singleton=1",
+      ).run();
       return batch;
     })
     .immediate();

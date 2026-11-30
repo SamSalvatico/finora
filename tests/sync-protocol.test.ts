@@ -27,6 +27,26 @@ const batch = (parents: string[], changes: any[]) =>
   makeBatch(identity, parents, changes);
 const merge = (batches: any[]) =>
   reconcile(base, identity, batches, validateBackup);
+test("product batches distinguish identical concurrent edits by actor and sequence while reading format 1", () => {
+  const change = changeFor("accounts", [
+    { ...account, name: "Identical concurrent edit" },
+  ]);
+  const a = makeBatch(identity, [], [change], {
+    id: "a".repeat(32),
+    sequence: 1,
+  });
+  const b = makeBatch(identity, [], [change], {
+    id: "b".repeat(32),
+    sequence: 1,
+  });
+  assert.equal(a.version, 2);
+  assert.notEqual(a.id, b.id);
+  assert.equal(merge([a, b]).status, "conflict");
+  assert.equal(validateBatch(batch([], [])).version, 1);
+  assert.throws(() =>
+    makeBatch(identity, [], [], { id: "a".repeat(32), sequence: 0 }),
+  );
+});
 test("immutable content IDs validate and composite financial dates stay distinct", () => {
   const b = batch([], [changeFor("accounts", [{ ...account, name: "Phone" }])]);
   assert.deepEqual(validateBatch(b), b);

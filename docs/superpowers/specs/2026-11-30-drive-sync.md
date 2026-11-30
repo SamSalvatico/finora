@@ -33,7 +33,9 @@ Generate and confirm separate retention of the recovery secret before desktop in
 
 ## Immutable batches and ancestry
 
-Batch format 1 has `id`, `datasetId`, `generationId`, `parents`, and `changes`. A change contains a portable table, its complete key, and `rows`: one complete row, or a null deletion marker. Review dependencies have no primary key. Represent them as a complete row collection per month/account/check, retaining duplicates. Cash/price identities use account/instrument plus financial date. Account and instrument names do not identify rows.
+Probe batch format 1 has `id`, `datasetId`, `generationId`, `parents`, and `changes`. Product batch format 2 adds an encrypted `author` identity and positive `sequence`. Each instance retains a random author identity and advances its sequence in the same transaction that freezes a batch. Identical edits by different instances therefore have distinct batch IDs. Format 1 remains readable for the isolated probe.
+
+A change contains a portable table, its complete key, and `rows`: one complete row, or a null deletion marker. Review dependencies have no primary key. Represent them as a complete row collection per month/account/check, retaining duplicates. Cash/price identities use account/instrument plus financial date. Account and instrument names do not identify rows.
 
 The batch ID is the SHA-256 of its canonical body. Parent IDs are the complete observed frontier when the batch is frozen. Keep all batches and tombstones initially. Retry the same batch bytes and identity. Reject a reused identity with different content, duplicate keys within a batch, unsupported tables/columns, bad keys, ancestry cycles and excessive input sizes.
 
@@ -48,6 +50,12 @@ Use a visible app-managed Financial Life folder. Address the selected folder by 
 Allocate and persist a Drive file ID with files.generateIds before the first create. Reuse it after uncertain outcomes. On HTTP 409, read the existing content and accept it only if it exactly matches the intended immutable bytes and parent folder. Never overwrite a batch. Treat duplicate batch IDs with different bytes as corruption.
 
 Read every listing page, including empty pages with nextPageToken. Reject incompleteSearch, malformed pages, repeated page tokens, cross-folder metadata, invalid envelopes and missing causal parents. A failed or partial download cannot change the active financial dataset or clear conflicts. Success reports only the causal closure observed in that operation; it does not claim every offline device is current.
+
+## Authenticated control documents
+
+Product generation descriptors contain format version, kind, dataset/generation identities, required batch format, predecessor descriptor IDs and initial batch heads. Publication markers contain version, kind, dataset/generation identities, generation descriptor ID, committed heads and a resolution flag. Their IDs hash their canonical bodies. They have a separate AES-GCM envelope whose authenticated header includes kind and document ID. Apply the same key, nonce, tag, strict-field and size rules as batch encryption.
+
+Upload every batch in a segmented operation before publishing its immutable frontier marker. Downloaders reconcile only complete causal closures reachable from published frontiers and their own frozen edits. An uploaded batch without its marker cannot expose part of a financial operation. Generation descriptors similarly become visible only after initial batches exist.
 
 ## Durable product integration
 

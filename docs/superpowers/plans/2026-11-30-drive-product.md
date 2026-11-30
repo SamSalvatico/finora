@@ -18,7 +18,7 @@
 - Keep keys, provider credentials and OAuth tokens outside financial records, backups and logs.
 - Use immutable generated Drive IDs, complete pagination, causal ancestry and exact encrypted retry bytes. Never overwrite remote batches or choose winners by time.
 - Conflict mode survives restart and blocks ordinary financial creation, editing, deletion, imports and quote saves. Financial views and export remain available.
-- Remote apply does not rotate manual recovery or dataset-generation state. Manual replacement requires explicit publication as a new generation.
+- Remote apply does not rotate manual recovery or shared synchronization generation. It advances the instance request epoch to reject stale forms. Manual replacement requires explicit publication as a new generation.
 - Use the incumbent Calm Ledger design through Impeccable for both app interfaces.
 - EODHD behavior is outside this stage.
 
@@ -47,7 +47,7 @@
 
 **Files:** Create `packages/sync/src/generations.ts`, `packages/sync/src/coordinator.ts`, `packages/sync/src/apply.ts`; tests `sync-coordinator.test.ts`, `sync-generations.test.ts`. Extend the local replica interfaces as required by the spec.
 
-**Interfaces:** Authenticated immutable generation descriptors identify dataset, generation, predecessor descriptors and initial heads. Coordinator methods prepare/confirm enrollment, sync, stage/resolve conflicts and explicitly publish/join a replacement generation. Apps inject Drive, crypto, key storage, memory-database creation and backup configuration.
+**Interfaces:** Authenticated immutable generation descriptors identify dataset, generation, predecessor descriptors and initial heads. Product batch format 2 adds an encrypted author/sequence identity; format 1 remains readable for the probe. Authenticated publication markers expose a complete committed frontier only after every batch exists. Coordinator methods prepare/confirm enrollment, sync, stage/resolve conflicts and explicitly publish/join a replacement generation. Apps inject Drive, crypto, key storage, memory-database creation and backup configuration.
 
 - [ ] Write failing tests for two-device independent edits, edit/delete conflicts, invalid combined histories, exact retry after uncertain upload, writes during upload, missing ancestry, stale resolution frontiers and concurrent resolutions.
 - [ ] Write failing tests for interrupted initial publication, segmented initial data, existing-data recovery copies, replacement generation/rejoin and concurrent reset descriptors.
@@ -93,3 +93,7 @@
 - Start: `e68ca46`. The owner has now confirmed cancellation and revocation/reconnection after the successful exchange. The earlier local verification evidence matched the descriptor. The live probe and primitive storage gates are complete; financial product integration remains inactive.
 
 - Task 1: implemented instance-local versioned replica tables, capture/guard triggers for all 20 portable tables, bounded immutable freezing and retained upload identities. No application database or Drive enrollment was activated. Six focused tests and all 283 Node/API tests passed, with root/mobile type checks. A no-op update regression failed before the trigger condition was added and passed afterward. Conflict guard tests use populated records and verify export plus blocked import after reopen.
+
+- Task 2 rulings: use versioned author/sequence identities to distinguish identical edits by different devices; use immutable publication markers to keep segmented operations whole; distinguish the local request epoch from the shared synchronization generation. The executor ledger records each reason and cost.
+
+- Task 2 partial checkpoint: format-2 author/sequence batches, authenticated generation/publication documents and validated atomic apply are implemented. Stale/invalid/interrupted apply retains data, queued edits, conflict state and recovery. All 289 tests and both types passed. The coordinator, enrollment and application composition remain pending.

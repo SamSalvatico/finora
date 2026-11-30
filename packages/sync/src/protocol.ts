@@ -10,7 +10,9 @@ export type Change = {
   rows: BackupRow[] | null;
 };
 export type Batch = Identity & {
-  version: 1;
+  version: 1 | 2;
+  author?: string;
+  sequence?: number;
   id: string;
   parents: string[];
   changes: Change[];
@@ -89,6 +91,8 @@ export function validateBatch(raw: unknown): Batch {
   )
     throw new Error("Sync: batch exceeds 2 MiB");
   const b = object(raw);
+  if (b.version !== 1 && b.version !== 2)
+    throw new Error("Sync: unsupported batch version");
   exact(b, [
     "version",
     "id",
@@ -96,9 +100,17 @@ export function validateBatch(raw: unknown): Batch {
     "generationId",
     "parents",
     "changes",
+    ...(b.version === 2 ? ["author", "sequence"] : []),
   ]);
   identity(b as Identity);
-  if (b.version !== 1) throw new Error("Sync: unsupported batch version");
+  if (
+    b.version === 2 &&
+    (typeof b.author !== "string" ||
+      !/^[a-f0-9]{32}$/.test(b.author) ||
+      !Number.isSafeInteger(b.sequence) ||
+      b.sequence < 1)
+  )
+    throw new Error("Sync: invalid batch author or sequence");
   if (
     !Array.isArray(b.parents) ||
     b.parents.length > 2048 ||
@@ -197,9 +209,11 @@ export function makeBatch(
   ids: Identity,
   parents: string[],
   changes: Change[],
+  author?: { id: string; sequence: number },
 ): Batch {
   const body = {
-    version: 1 as const,
+    version: author ? (2 as const) : (1 as const),
+    ...(author ? { author: author.id, sequence: author.sequence } : {}),
     datasetId: ids.datasetId,
     generationId: ids.generationId,
     parents: [...parents].sort(),

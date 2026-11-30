@@ -28,6 +28,20 @@ const config = { staleDays: 7, priceDateGapDays: 7 },
 const fixture = JSON.parse(
   readFileSync("apps/mobile/src/native-fixture.json", "utf8"),
 ).backup;
+test("distinct replicas produce distinct batches for identical edits and parents", () => {
+  const a = replica(),
+    b = replica();
+  try {
+    enroll(a);
+    enroll(b);
+    account(a, "same");
+    account(b, "same");
+    assert.notEqual(freezeChanges(a)!.id, freezeChanges(b)!.id);
+  } finally {
+    a.close();
+    b.close();
+  }
+});
 function replica(path = ":memory:") {
   const db = openDatabase(path);
   initializeReplica(db);
