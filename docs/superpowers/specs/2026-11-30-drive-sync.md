@@ -1,6 +1,6 @@
 # Encrypted Drive synchronization protocol
 
-Status: implementation specification. The existing synchronization decisions remain binding. The user tested the offline app and requested Drive work before further EODHD work. The owner has configured Google Cloud OAuth clients and initialized the desktop challenge. The complete phone-reply/desktop-verification gate remains pending.
+Status: implementation specification. The existing synchronization decisions remain binding. The user tested the offline app and requested Drive work before further EODHD work. The owner completed the phone-reply/desktop-verification exchange. Sign-in cancellation and grant revocation/reconnection remain untested. Financial product integration is not active.
 
 ## Goal and delivery gates
 

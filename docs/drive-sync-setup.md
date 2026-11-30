@@ -8,6 +8,21 @@ The foundation contains encrypted batch formats, ancestry-based merge staging, f
 
 Google Cloud setup and Google account consent require the owner. No project, credentials or consent were created automatically.
 
+## Verification checkpoint
+
+The owner confirmed the successful phone/desktop exchange. Local `.drive/verification.json`, dated `2026-11-30T13:22:43.264Z`, matches the current probe descriptor. It records `drive.file`, cross-client access, native/Node encryption interoperability and desktop token refresh.
+
+Android SecureStore and encrypted reply persistence passed on the Pixel. A disposable macOS Keychain write/read/delete check also passed. Production key-storage adapters still need implementation and verification.
+
+The owner has not tested cancellation or revocation/reconnection yet. To complete those checks with the existing probe:
+
+1. Sign out through the probe. Choose the existing `probe.json`, start explicit sign-in, then cancel the account chooser. Confirm that the probe reports cancellation and does not report success.
+2. Open [Google Account connections](https://myaccount.google.com/connections). Remove the Financial Life connection. This revokes its Google grant; it does not delete the fictional test folder or local financial records.
+3. Retry the phone probe. Confirm that authorization is required again. Cancel the Drive permission request, then retry and grant it. Use the same Google account and existing descriptor.
+4. Run `pnpm drive:probe verify` again on desktop. Complete renewed consent and confirm success.
+
+These checks concern the disposable probe. Financial onboarding remains inactive. Do not clear application storage or generate a new descriptor for these checks.
+
 ## Configure your Google project
 
 Run from the repository root:

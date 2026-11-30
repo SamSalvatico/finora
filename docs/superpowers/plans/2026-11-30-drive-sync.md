@@ -80,7 +80,8 @@ Files: apps/mobile/src/drive-probe.tsx, src/drive-crypto.ts; app.json/index.ts/p
 Requires owner Google setup and consent. These steps remain unperformed until observable evidence exists.
 
 - [x] Owner creates Cloud project/clients and runs desktop probe init.
-- [ ] Owner runs phone probe with the same Google account; desktop verifies reply. Test token refresh/cancel/revoke.
+- [x] Owner runs phone probe with the same Google account; desktop verifies reply and token refresh.
+- [ ] Owner tests sign-in cancellation and grant revocation/reconnection.
 - [ ] Verify desktop OS keychain and native secure key storage before financial onboarding.
 - [ ] Add durable SQLite journal/outbox/inbox, migrations and transactional capture.
 - [ ] Add validated atomic remote apply without manual-restore semantics.
@@ -120,3 +121,10 @@ The complete live Google gate and financial product integration remain pending. 
 - Installed the replacement probe as an upgrade on the connected Pixel. Its native file, empty-file recovery, encryption and SecureStore checks passed. Exact encrypted bytes survived force-stop and restart on Android 17. No Google sign-in was automated and the financial app was not changed.
 - Code review approved the fix. Impeccable verdict: **Ship the updated Local checks status**. Both themes and 1.5× dark text passed.
 - Live desktop verification remains pending the owner's phone retry. No full synchronization success is claimed.
+
+### Successful exchange checkpoint
+
+- The owner confirmed that the phone retry and desktop verification worked. The local evidence is dated `2026-11-30T13:22:43.264Z` and matches every current descriptor identity. It confirms `drive.file`, cross-client access, native/Node encryption and desktop refresh. No descriptor identities, credentials or secrets were copied into this document.
+- The owner explicitly confirmed that cancellation and revocation/reconnection were not tested. These checks remain pending; the setup guide now gives the remaining steps for the existing probe.
+- A disposable macOS Keychain item was written through the secure interactive password prompt, read back in process memory and deleted. The value was absent from command arguments and tool output. All three operations passed. Production key-storage adapters remain pending.
+- Financial onboarding and product synchronization remain inactive. The journal/outbox/inbox, guarded remote apply, conflict interface and generation handling still require implementation after the verification gates.
