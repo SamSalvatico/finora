@@ -19,3 +19,6 @@ apps/mobile/artifacts/
 *.keystore
 *.jks
 apps/mobile/.android-signing.json
+
+# Owner-local Google OAuth setup and disposable authorization probe descriptors
+/.drive/

@@ -24,14 +24,16 @@ The SQLite database is **`data/financial-life.sqlite`**, resolved from the repos
 | --- | --- |
 | `apps/web` | React/Vite desktop interface |
 | `apps/api` | Fastify application, routes, configuration, and provider integration |
+| `apps/mobile` | Offline Expo Android companion and separate Drive verification app |
 | `packages/domain` | Platform-neutral financial rules, contracts, and calculations |
-| `packages/data` | Backup contracts, SQL migrations, and current Node persistence implementation |
+| `packages/data` | Backup contracts, shared SQL operations, migrations, and Node/Expo SQLite adapters |
+| `packages/sync` | Encrypted batch protocol, merge staging, and immutable Drive transport |
 
-Use `@financial-life/domain/<module>` and `@financial-life/data/backups` for portable code. Existing database operations use explicit `@financial-life/data/node/<module>` imports. These Node entry points are not mobile-compatible; the Expo SQLite adapter is a later stage. Apps depend on shared packages; shared packages do not import apps.
+Use `@financial-life/domain/<module>`, `@financial-life/data/backups`, and `@financial-life/data/portable/<module>` for portable code. Node database operations use explicit `@financial-life/data/node/<module>` imports. Mobile supplies the `@financial-life/data/expo` adapter. Apps depend on shared packages; shared packages do not import apps.
 
 Run commands from the repository root. `pnpm --filter @financial-life/api start` and `pnpm --filter @financial-life/web build` also work directly. Relative `FINANCIAL_LIFE_DB` paths resolve from the repository root. The UI still loads root `.env` settings and builds into `dist/client`.
 
-The [Android work plan](docs/superpowers/plans/2026-11-30-android-companion.md) records later mobile and synchronization stages. `apps/mobile` and `packages/sync` will be created with their implementations.
+The [Android setup guide](docs/android-offline.md) covers the offline app. The [Drive setup guide](docs/drive-sync-setup.md) covers Google Cloud configuration and the separate authorization probe. Financial synchronization remains inactive until the required live desktop/phone check passes.
 
 ## Enter history
 

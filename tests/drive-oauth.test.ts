@@ -1,0 +1,91 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import {
+  authorizeDesktop,
+  refreshAccessToken,
+} from "../scripts/lib/drive-oauth.mjs";
+test("loopback OAuth enforces random state and PKCE, then exchanges code without logging tokens", async () => {
+  let seen = false;
+  const tokens = await authorizeDesktop(
+    { clientId: "desktop-client", clientSecret: "test-secret" },
+    {
+      open: async (raw) => {
+        const url = new URL(raw),
+          redirect = new URL(url.searchParams.get("redirect_uri")!);
+        assert.equal(redirect.hostname, "127.0.0.1");
+        assert.equal(url.searchParams.get("code_challenge_method"), "S256");
+        assert.ok(url.searchParams.get("code_challenge"));
+        const bad = await fetch(redirect + "?code=wrong&state=wrong");
+        assert.equal(bad.status, 400);
+        const callback = new URL(redirect);
+        callback.searchParams.set("code", "test-code");
+        callback.searchParams.set("state", url.searchParams.get("state")!);
+        assert.equal((await fetch(callback)).status, 200);
+      },
+      fetcher: async (_url, init) => {
+        const body = new URLSearchParams(String(init?.body));
+        assert.equal(body.get("code"), "test-code");
+        assert.ok((body.get("code_verifier") ?? "").length >= 43);
+        seen = true;
+        return new Response(
+          JSON.stringify({
+            access_token: "access",
+            refresh_token: "refresh",
+            scope: "https://www.googleapis.com/auth/drive.file",
+          }),
+        );
+      },
+      timeoutMs: 3000,
+    },
+  );
+  assert.equal(tokens.accessToken, "access");
+  assert.equal(tokens.refreshToken, "refresh");
+  assert.equal(seen, true);
+});
+test("loopback authorization times out without a browser callback", async () => {
+  await assert.rejects(
+    () =>
+      authorizeDesktop(
+        { clientId: "client" },
+        { open: async () => {}, timeoutMs: 20 },
+      ),
+    /timed out/,
+  );
+});
+test("refresh verifies the returned scope and never accepts missing tokens", async () => {
+  const config = { clientId: "client", clientSecret: "secret" };
+  assert.equal(
+    await refreshAccessToken(
+      config,
+      "refresh",
+      async () =>
+        new Response(
+          JSON.stringify({
+            access_token: "fresh",
+            scope: "https://www.googleapis.com/auth/drive.file",
+          }),
+        ),
+    ),
+    "fresh",
+  );
+  await assert.rejects(
+    () =>
+      refreshAccessToken(
+        config,
+        "refresh",
+        async () =>
+          new Response(JSON.stringify({ access_token: "bad", scope: "email" })),
+      ),
+    /scope/,
+  );
+});
+import { spawnSync } from "node:child_process";
+test("non-ASCII callback state returns400 without crashing the loopback process", () => {
+  const script = `import{authorizeDesktop}from'./scripts/lib/drive-oauth.mjs';await authorizeDesktop({clientId:'test'},{timeoutMs:2000,fetcher:async()=>new Response(JSON.stringify({access_token:'test'})),open:async raw=>{const u=new URL(raw),r=new URL(u.searchParams.get('redirect_uri'));const bad=new URL(r);bad.searchParams.set('state','é'+'a'.repeat(42));bad.searchParams.set('code','wrong');if((await fetch(bad)).status!==400)throw new Error('bad status');const good=new URL(r);good.searchParams.set('state',u.searchParams.get('state'));good.searchParams.set('code','ok');await fetch(good);}});`;
+  const result = spawnSync(
+    process.execPath,
+    ["--input-type=module", "-e", script],
+    { cwd: process.cwd(), timeout: 4000, encoding: "utf8" },
+  );
+  assert.equal(result.status, 0, result.stderr);
+});

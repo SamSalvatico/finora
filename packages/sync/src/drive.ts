@@ -1,0 +1,232 @@
+import { MAX_BYTES } from "./protocol.ts";
+export const DRIVE_SCOPE = "https://www.googleapis.com/auth/drive.file";
+export type DriveFile = {
+  id: string;
+  name: string;
+  parents: string[];
+  mimeType?: string;
+  size?: string;
+  trashed?: boolean;
+};
+type Fetch = (url: string, init?: RequestInit) => Promise<Response>;
+const root = "https://www.googleapis.com/drive/v3/";
+const identifier = (id: string) => {
+  if (!/^[a-zA-Z0-9_-]{1,200}$/.test(id))
+    throw new Error("Drive: invalid file identity");
+  return id;
+};
+export function createDrive(
+  getToken: () => Promise<string>,
+  fetcher: Fetch = fetch,
+) {
+  async function request(
+    path: string,
+    init: RequestInit = {},
+    conflict = false,
+  ) {
+    const token = await getToken();
+    if (!token) throw new Error("Drive authorization is required");
+    const controller = new AbortController(),
+      timeout = setTimeout(() => controller.abort(), 30000);
+    try {
+      const headers = new Headers(init.headers);
+      headers.set("Authorization", "Bearer " + token);
+      const response = await fetcher(
+        path.startsWith("https://") ? path : root + path,
+        { ...init, headers, signal: controller.signal },
+      );
+      if (response.status === 401 || response.status === 403)
+        throw new Error(
+          "Drive authorization failed. Sign in and grant Drive access again.",
+        );
+      if (response.status === 409 && conflict)
+        return { conflict: true, text: "" };
+      if (!response.ok)
+        throw new Error(
+          `Drive request failed (HTTP ${response.status}); retry without discarding local changes`,
+        );
+      if (
+        Number(response.headers.get("Content-Length")) >
+        2 * MAX_BYTES + 10000
+      )
+        throw new Error("Drive content is too large");
+      if (!response.body?.getReader)
+        throw new Error(
+          "Drive requires streaming responses. Use the native verification build.",
+        );
+      const reader = response.body.getReader(),
+        chunks: Uint8Array[] = [],
+        decoder = new TextDecoder("utf-8", { fatal: true });
+      let length = 0,
+        text = "";
+      try {
+        while (true) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          length += value.byteLength;
+          if (length > 2 * MAX_BYTES + 10000) {
+            await reader.cancel();
+            throw new Error("Drive content is too large");
+          }
+          chunks.push(value);
+        }
+      } finally {
+        reader.releaseLock();
+      }
+      for (const chunk of chunks)
+        text += decoder.decode(chunk, { stream: true });
+      text += decoder.decode();
+      return { conflict: false, text };
+    } catch (error) {
+      if (controller.signal.aborted)
+        throw new Error("Drive request timed out; retry the same operation");
+      throw error;
+    } finally {
+      clearTimeout(timeout);
+    }
+  }
+  const json = async (path: string, init?: RequestInit) =>
+    JSON.parse((await request(path, init)).text);
+  async function metadata(id: string): Promise<DriveFile> {
+    const value = await json(
+      `files/${identifier(id)}?fields=id,name,parents,mimeType,size,trashed`,
+    );
+    if (
+      value.id !== id ||
+      typeof value.name !== "string" ||
+      !Array.isArray(value.parents) ||
+      value.parents.some((p: unknown) => typeof p !== "string")
+    )
+      throw new Error("Drive: malformed file metadata");
+    return value;
+  }
+  async function read(id: string): Promise<string> {
+    return (await request(`files/${identifier(id)}?alt=media`)).text;
+  }
+  async function allocateId(): Promise<string> {
+    const value = await json(
+      "files/generateIds?count=1&space=drive&type=files",
+    );
+    if (
+      !Array.isArray(value.ids) ||
+      value.ids.length !== 1 ||
+      typeof value.ids[0] !== "string"
+    )
+      throw new Error("Drive: no generated file ID");
+    return identifier(value.ids[0]);
+  }
+  async function list(folderId: string): Promise<DriveFile[]> {
+    identifier(folderId);
+    const files: DriveFile[] = [],
+      seen = new Set<string>();
+    let token = "";
+    for (let page = 0; page < 10000; page++) {
+      const params = new URLSearchParams({
+        q: `'${folderId}' in parents and trashed = false`,
+        spaces: "drive",
+        pageSize: "1000",
+        fields:
+          "files(id,name,parents,mimeType,size),nextPageToken,incompleteSearch",
+      });
+      if (token) params.set("pageToken", token);
+      const value = await json("files?" + params);
+      if (value.incompleteSearch)
+        throw new Error(
+          "Drive listing is incomplete; local data remains unchanged",
+        );
+      if (
+        !Array.isArray(value.files) ||
+        value.files.some(
+          (f: any) =>
+            typeof f.id !== "string" ||
+            typeof f.name !== "string" ||
+            !Array.isArray(f.parents) ||
+            !f.parents.includes(folderId),
+        )
+      )
+        throw new Error("Drive: invalid folder listing");
+      files.push(...value.files);
+      if (value.nextPageToken === undefined || value.nextPageToken === "")
+        return files;
+      if (
+        typeof value.nextPageToken !== "string" ||
+        seen.has(value.nextPageToken)
+      )
+        throw new Error("Drive: repeated or invalid listing page token");
+      seen.add(value.nextPageToken);
+      token = value.nextPageToken;
+    }
+    throw new Error("Drive: too many listing pages");
+  }
+  async function createFolder(id: string, name: string) {
+    identifier(id);
+    const response = await request(
+      "files?fields=id",
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          id,
+          name,
+          mimeType: "application/vnd.google-apps.folder",
+        }),
+      },
+      true,
+    );
+    if (response.conflict) {
+      const old = await metadata(id);
+      if (old.trashed) throw new Error("Drive: retry folder is trashed");
+      if (
+        old.name !== name ||
+        old.mimeType !== "application/vnd.google-apps.folder"
+      )
+        throw new Error("Drive: immutable folder identity mismatch");
+    } else if (JSON.parse(response.text).id !== id)
+      throw new Error("Drive: created folder identity mismatch");
+  }
+  async function createImmutable(
+    id: string,
+    folderId: string,
+    name: string,
+    content: string,
+  ) {
+    identifier(id);
+    identifier(folderId);
+    if (content.length > 2 * MAX_BYTES + 10000)
+      throw new Error("Drive content is too large");
+    if (!name || name.length > 255) throw new Error("Drive: invalid file name");
+    // The boundary cannot occur in the content. Retries reuse the same allocated Drive ID and bytes.
+    let boundary = "financial-life-batch";
+    while (content.includes(boundary)) boundary += "x";
+    const meta = JSON.stringify({
+      id,
+      name,
+      parents: [folderId],
+      mimeType: "application/octet-stream",
+    });
+    const body = `--${boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${meta}\r\n--${boundary}\r\nContent-Type: application/octet-stream\r\n\r\n${content}\r\n--${boundary}--`;
+    const response = await request(
+      "https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id",
+      {
+        method: "POST",
+        headers: { "Content-Type": `multipart/related; boundary=${boundary}` },
+        body,
+      },
+      true,
+    );
+    if (response.conflict) {
+      const old = await metadata(id);
+      if (old.trashed) throw new Error("Drive: immutable file is trashed");
+      if (!old.parents.includes(folderId))
+        throw new Error("Drive: immutable file belongs to another folder");
+      if (
+        old.name !== name ||
+        old.mimeType !== "application/octet-stream" ||
+        (await read(id)) !== content
+      )
+        throw new Error("Drive: immutable retry content differs");
+    } else if (JSON.parse(response.text).id !== id)
+      throw new Error("Drive: created file identity mismatch");
+  }
+  return { allocateId, list, read, metadata, createFolder, createImmutable };
+}

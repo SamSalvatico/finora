@@ -33,7 +33,7 @@ Generate and confirm separate retention of the recovery secret before desktop in
 
 ## Immutable batches and ancestry
 
-Batch format 1 has `id`, `datasetId`, `generationId`, `parents`, and `changes`. A change contains a portable table, its complete primary key, and a complete row or null deletion marker. Cash/price identities use account/instrument plus financial date. Account and instrument names do not identify rows.
+Batch format 1 has `id`, `datasetId`, `generationId`, `parents`, and `changes`. A change contains a portable table, its complete key, and `rows`: one complete row, or a null deletion marker. Review dependencies have no primary key. Represent them as a complete row collection per month/account/check, retaining duplicates. Cash/price identities use account/instrument plus financial date. Account and instrument names do not identify rows.
 
 The batch ID is the SHA-256 of its canonical body. Parent IDs are the complete observed frontier when the batch is frozen. Keep all batches and tombstones initially. Retry the same batch bytes and identity. Reject a reused identity with different content, duplicate keys within a batch, unsupported tables/columns, bad keys, ancestry cycles and excessive input sizes.
 
@@ -78,3 +78,10 @@ Product: simultaneous uploads, process death at journal/freeze/upload/apply boun
 - [Drive generated file IDs](https://developers.google.com/workspace/drive/api/reference/rest/v3/files/generateIds)
 - [Drive list pagination and incompleteSearch](https://developers.google.com/workspace/drive/api/reference/rest/v3/files/list)
 - [Expo AES-GCM](https://docs.expo.dev/versions/latest/sdk/crypto/)
+
+
+## Foundation limits and native configuration
+
+The verification foundation accepts 2 MiB plaintext batches, at most 10,000 changes per batch and 2,048 batches per reconciliation. Hex-encoded encrypted uploads fit Drive's 5 MiB multipart class. Product integration must segment journal batches and initial enrollment data before these bounds are exceeded. Reaching a bound is an error that preserves local data, never permission to truncate history.
+
+Native sign-in 2.3.1 requires an iOS scheme in its config plugin even for an Android-only build. Inspection confirms its non-Firebase plugin changes only iOS configuration. The Android-only explicit-client-ID probe therefore uses native autolinking without that plugin. Do not fabricate an iOS client ID or add Firebase solely to bypass the plugin check. Revisit this if iOS support is added.

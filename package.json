@@ -17,7 +17,9 @@
     "mobile:start": "pnpm --filter @financial-life/mobile start",
     "mobile:typecheck": "pnpm --filter @financial-life/mobile typecheck",
     "mobile:bundle": "pnpm --filter @financial-life/mobile bundle",
-    "mobile:apk": "pnpm --filter @financial-life/mobile apk"
+    "mobile:apk": "pnpm --filter @financial-life/mobile apk",
+    "drive:probe": "node scripts/drive-probe.mjs",
+    "drive:probe:apk": "pnpm --filter @financial-life/mobile drive:probe:apk"
   },
   "devDependencies": {
     "@financial-life/domain": "workspace:*",

@@ -1,0 +1,38 @@
+{
+  "secret": "FL1-0707070707070707070707070707070707070707070707070707070707070707",
+  "batch": {
+    "version": 1,
+    "datasetId": "native-crypto-check",
+    "generationId": "fictional-generation",
+    "parents": [],
+    "changes": [
+      {
+        "table": "accounts",
+        "key": [
+          "test"
+        ],
+        "rows": [
+          {
+            "id": "test",
+            "name": "Fictional check € 中文",
+            "institution": "No financial data",
+            "kind": "bank",
+            "tracking_start": null,
+            "tracking_end": null,
+            "holds_cash": 1
+          }
+        ]
+      }
+    ],
+    "id": "991fec928b32cdb23be7bd977ca853d896c0dcd49506561fd74ce32deb7d9582"
+  },
+  "envelope": {
+    "version": 1,
+    "algorithm": "AES-256-GCM",
+    "datasetId": "native-crypto-check",
+    "generationId": "fictional-generation",
+    "batchId": "991fec928b32cdb23be7bd977ca853d896c0dcd49506561fd74ce32deb7d9582",
+    "nonce": "7cd7fdb0f23aef522a3968ac",
+    "ciphertext": "afc455d39e30b754878b6505fb8de5379055d6e4c5f3f443161f3b4df52a5add95cf08b2665defa06448db9c1c6445dcdfff4303605bc5d28bc05e2a8476b6855013521169e788b56c18a787815e6c5322d10f7aafe92c5a66338260f1c94c01100de64bd2c514f8cab8846e5d1be70f5bd5a8e2d68717e94cb8a9d257582f420cedecebfb7de82812cc578d4b7236c6cfde1a0c6d858e411b1ed0f0cdeb489cd1b27c06de98dc13850266d8f8539dd9a52384f61503c3ca38a8f7242cc87e85cf898a03fc9177884a8efea24f5cb3c292fc57c0cc31c1f1a592fc5f970b20f1229d228b2ff4fd5ac690fd5c3365aace7ec77796b9cdeeac6973f04e247da46e1e8a24205b926d82840d966522f3a656dd616f936864d2dc1d5044af80ab10c4a8c6b1dd649d2d0fed7c2c3792854e9ffa24b300740731d160fd2b45a8e99f9f5994b03de270e26b7abe008271a4a31dc333d941992364935faf976207f6e1a799080dfa5990dc2f4acf09484ad85e3eb5903d215a1e485cf921d833fce69b8ea6100b83c132a0597a03be9e3c70"
+  }
+}

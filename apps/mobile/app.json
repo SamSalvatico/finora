@@ -20,7 +20,8 @@
       "expo-sqlite",
       "expo-secure-store",
       "expo-document-picker",
-      "expo-sharing"
+      "expo-sharing",
+      "expo-dev-client"
     ],
     "scheme": "financiallife"
   }
