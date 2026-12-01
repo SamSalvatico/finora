@@ -138,29 +138,3 @@ export async function unseal(
     throw new Error("Sync: encrypted identities disagree");
   return b;
 }
-
-/** Check immutable wire representations before deduplicating decrypted batches. */
-export async function openCollection(
-  crypto: CryptoAdapter,
-  key: Uint8Array,
-  contents: string[],
-  expected: Identity,
-): Promise<Batch[]> {
-  const seen = new Map<string, string>(),
-    batches: Batch[] = [];
-  for (const content of contents) {
-    if (content.length > 2 * (MAX_BYTES + 16) + 10000)
-      throw new Error("Sync: encrypted file is too large");
-    const raw = JSON.parse(content),
-      b = await unseal(crypto, key, raw, expected),
-      old = seen.get(b.id);
-    if (old !== undefined) {
-      if (old !== content)
-        throw new Error("Sync: same batch has different immutable bytes");
-      continue;
-    }
-    seen.set(b.id, content);
-    batches.push(b);
-  }
-  return batches;
-}

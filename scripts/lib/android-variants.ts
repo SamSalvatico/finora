@@ -19,5 +19,10 @@ export function configureVariants(source: string): string {
       "task.inputs.property('financialLifeChecks',",
       "task.inputs.property('financialLifeDriveProbe', providers.environmentVariable('EXPO_PUBLIC_DRIVE_PROBE').orElse('0'))\n        task.inputs.property('financialLifeChecks',",
     );
+  if (!result.includes("task.inputs.property('financialLifeGoogleClient'"))
+    result = result.replace(
+      "task.inputs.property('financialLifeChecks',",
+      "task.inputs.property('financialLifeGoogleClient', providers.environmentVariable('EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID').orElse(''))\n        task.inputs.property('financialLifeChecks',",
+    );
   return result;
 }

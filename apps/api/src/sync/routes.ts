@@ -5,20 +5,19 @@ const text = { type: "string", minLength: 1, maxLength: 200 },
   confirmation = { type: "boolean" },
   secret = { type: "string", minLength: 1, maxLength: 100 };
 const actions = {
-  "enroll/preview": { properties: {}, run: (s: Sync) => s.prepareEnrollment() },
   "enroll/confirm": {
     properties: { token: text, suffix: text },
     run: (s: Sync, b: any) => s.confirmEnrollment(b.token, b.suffix),
   },
   "join/preview": {
-    properties: { connection: { type: "object" }, secret },
-    run: (s: Sync, b: any) => s.previewJoin(b.connection, b.secret),
+    properties: { secret },
+    run: (s: Sync, b: any) => s.previewDiscoveredJoin(b.secret),
   },
   "join/confirm": {
     properties: { token: text, confirmed: confirmation },
     run: (s: Sync, b: any) => s.confirmJoin(b.token, b.confirmed),
   },
-  now: { properties: {}, run: (s: Sync) => s.syncNow() },
+  now: { properties: {}, run: (s: Sync) => s.startSync() },
   resolve: {
     properties: {
       token: text,
@@ -68,7 +67,7 @@ export function syncAction(
         body: {
           type: "object",
           additionalProperties: false,
-          required: Object.keys(spec.properties),
+          required: action === "cancel" ? [] : Object.keys(spec.properties),
           properties: spec.properties,
         },
       },
@@ -96,7 +95,6 @@ export function syncRead(
   { sync }: RouteOptions,
   action:
     | "status"
-    | "connection"
     | "resolution"
     | "recoveries"
     | "recoveries/:id",
@@ -105,7 +103,6 @@ export function syncRead(
     reply.header("Cache-Control", "no-store");
     if (!sync) throw new DomainError("Sync is unavailable", 503);
     if (action === "status") return sync.status();
-    if (action === "connection") return sync.connection() ?? null;
     if (action === "resolution") return sync.resolution();
     if (action === "recoveries") return sync.recoveryCopies();
     try {

@@ -65,7 +65,14 @@ export function createDesktopSync(db: Database) {
   return {
     ...core,
     signIn: auth.signIn,
-    signOut: auth.signOut,
+    signOut: async () => {
+      const result = await auth.signOut();
+      if (!core.status().enrolled) await core.cancelSetup();
+      return result;
+    },
+    startSync: () => auth.withAccess(core.startSync),
+    previewDiscoveredJoin: (secret: string) =>
+      auth.withAccess(() => core.previewDiscoveredJoin(secret)),
     prepareEnrollment: () => auth.withAccess(core.prepareEnrollment),
     confirmEnrollment: (token: string, suffix: string) =>
       auth.withAccess(() => core.confirmEnrollment(token, suffix)),

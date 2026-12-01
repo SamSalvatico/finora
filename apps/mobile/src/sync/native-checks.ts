@@ -23,12 +23,18 @@ export async function nativeSyncChecks(log: (line: string) => void) {
       mimeType: string;
       version: string;
       content: string;
+      appProperties?: Record<string, string>;
     }
   >();
   let sequence = 0;
   const drive = {
+    accountId: async () => "fictional-native-account",
+    findFolders: async () =>
+      [...files.values()].filter(
+        (f) => f.mimeType === "application/vnd.google-apps.folder",
+      ),
     allocateId: async () => `native-${++sequence}`,
-    createFolder: async (id: string, name: string) => {
+    createFolder: async (id: string, name: string, datasetId?: string) => {
       files.set(id, {
         id,
         name,
@@ -36,6 +42,14 @@ export async function nativeSyncChecks(log: (line: string) => void) {
         mimeType: "application/vnd.google-apps.folder",
         version: "1",
         content: "",
+        ...(datasetId === undefined
+          ? {}
+          : {
+              appProperties: {
+                financialLifeSync: "1",
+                financialLifeDataset: datasetId,
+              },
+            }),
       });
     },
     createImmutable: async (
@@ -95,15 +109,19 @@ export async function nativeSyncChecks(log: (line: string) => void) {
     backups.restoreBackup(left, fixture.backup, config, p.token, "fixture");
     const desktop = build(left),
       phone = build(right),
-      enrollment = await desktop.prepareEnrollment();
+      enrollment = await desktop.startSync();
+    if (enrollment.action !== "create")
+      throw new Error("Native first sync did not start creation");
     await desktop.confirmEnrollment(
       enrollment.token,
       enrollment.secret.slice(-8),
     );
-    const join = await phone.previewJoin(
-      enrollment.connection,
-      enrollment.secret,
-    );
+    const discovered = await phone.startSync();
+    if (discovered.action !== "unlock")
+      throw new Error("Native phone did not discover the shared dataset");
+    const join = await phone.previewDiscoveredJoin(enrollment.secret);
+    if (join.replacing)
+      throw new Error("Empty native phone requested replacement");
     await phone.confirmJoin(join.token, true);
     equal(backups.createBackup(right, config).data, fixture.backup.data);
     equal(

@@ -14,6 +14,7 @@ import { nativeCrypto } from "../drive-crypto";
 import { backups, readConfiguration, openLocalDatabase } from "../storage";
 import { createMobileAuthorization } from "./authorization";
 const scope = "https://www.googleapis.com/auth/drive.file";
+const webClientId = process.env.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID ?? "";
 const instances = new WeakMap<Database, ReturnType<typeof buildMobileSync>>();
 function buildMobileSync(db: Database) {
   const secureOptions = {
@@ -81,38 +82,29 @@ function buildMobileSync(db: Database) {
     backups,
     configuration: readConfiguration(db),
     drive: createDrive(auth.accessToken, nativeFetch),
-    webClientId: "",
+    webClientId,
   });
-  const client = (raw: unknown = core.connection()) => {
-    if (
-      !raw ||
-      typeof raw !== "object" ||
-      !("webClientId" in raw) ||
-      typeof raw.webClientId !== "string"
-    )
-      throw new Error("Choose a desktop sync connection first");
-    return raw.webClientId;
-  };
-  const exchange = <T>(
-    operation: () => Promise<T>,
-    raw: unknown = core.connection(),
-  ) => withSyncExchange(db, () => auth.withAccess(client(raw), operation));
-  const {
-    prepareEnrollment: _prepare,
-    confirmEnrollment: _confirm,
-    ...replica
-  } = core;
+  const exchange = <T>(operation: () => Promise<T>) =>
+    withSyncExchange(db, () => auth.withAccess(webClientId, operation));
   return {
-    ...replica,
-    signIn: (webClientId?: string) => auth.signIn(webClientId ?? client()),
-    signOut: auth.signOut,
+    ...core,
+    signIn: () => auth.signIn(webClientId),
+    signOut: async () => {
+      const result = await auth.signOut();
+      if (!core.status().enrolled) await core.cancelSetup();
+      return result;
+    },
+    isSignedIn: auth.isSignedIn,
+    startSync: () => exchange(core.startSync),
+    prepareEnrollment: () => exchange(core.prepareEnrollment),
+    confirmEnrollment: (token: string, suffix: string) =>
+      exchange(() => core.confirmEnrollment(token, suffix)),
+    previewDiscoveredJoin: (secret: string) =>
+      exchange(() => core.previewDiscoveredJoin(secret)),
     previewJoin: (connection: unknown, secret: string) =>
-      exchange(() => core.previewJoin(connection, secret), connection),
+      exchange(() => core.previewJoin(connection, secret)),
     confirmJoin: (token: string, confirmed: boolean) =>
-      exchange(
-        () => core.confirmJoin(token, confirmed),
-        core.connection(token) ?? null,
-      ),
+      exchange(() => core.confirmJoin(token, confirmed)),
     syncNow: () => exchange(core.syncNow),
     prepareReplacement: (source: string) =>
       exchange(() => core.prepareReplacement(source)),

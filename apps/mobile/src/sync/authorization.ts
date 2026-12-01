@@ -15,22 +15,27 @@ export function createMobileAuthorization({
   verify: (token: string) => Promise<void>;
 }) {
   let token: string | null = null,
-    busy = false;
+    busy = false,
+    connected = false;
   function configure(id: string) {
     if (!/^\d+-[a-zA-Z0-9_-]+\.apps\.googleusercontent\.com$/.test(id))
-      throw new Error("Choose a valid desktop sync connection first");
+      throw new Error(
+        "Configure EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID and rebuild the Android app.",
+      );
     provider.configure(id);
   }
   async function signIn(webClientId: string) {
     if (busy) throw new Error("Wait for the current Google operation");
+    configure(webClientId);
     busy = true;
+    connected = false;
     try {
-      configure(webClientId);
       if (!(await provider.signIn()))
         return { connected: false, cancelled: true };
       const granted = await provider.requestAccess();
       if (!granted) return { connected: false, cancelled: true };
       await verify(granted);
+      connected = true;
       return { connected: true };
     } catch {
       throw new Error(
@@ -57,6 +62,7 @@ export function createMobileAuthorization({
         token = await provider.accessToken();
         await verify(token);
       } catch {
+        connected = false;
         onAccessFailure?.();
         throw new Error(
           "Google Drive access is unavailable. Sign in again; local data and pending edits were retained.",
@@ -71,7 +77,14 @@ export function createMobileAuthorization({
   async function signOut() {
     if (busy) throw new Error("Wait for the current Google operation");
     await provider.signOut();
+    connected = false;
     return { connected: false };
   }
-  return { signIn, signOut, accessToken, withAccess };
+  return {
+    signIn,
+    signOut,
+    accessToken,
+    withAccess,
+    isSignedIn: () => connected,
+  };
 }

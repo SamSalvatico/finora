@@ -1,4 +1,5 @@
 import { configureVariants } from "./lib/android-variants.ts";
+import { androidWebClientId } from "./lib/android-oauth.ts";
 import { spawnSync } from "node:child_process";
 import { randomBytes, createHash } from "node:crypto";
 import {
@@ -21,6 +22,13 @@ const env = {
     resolve(process.env.HOME, "Library/Android/sdk"),
   EXPO_PUBLIC_NATIVE_CHECKS: check ? "1" : "0",
   EXPO_PUBLIC_DRIVE_PROBE: probe ? "1" : "0",
+  EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID:
+    check || probe
+      ? ""
+      : androidWebClientId(
+          process.env.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID,
+          resolve(app, "../../.drive/desktop-client.json"),
+        ),
 };
 function run(command, args, cwd = app) {
   const result = spawnSync(command, args, { cwd, env, stdio: "inherit" });

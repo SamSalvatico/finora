@@ -58,7 +58,7 @@ async function setup(
         records: { local: {}, observed: [] },
         message: "Concurrent financial record changes",
       };
-    else result = handler?.(action, route.request().postDataJSON());
+    else result = await handler?.(action, route.request().postDataJSON());
     if (result instanceof Error)
       await route.fulfill({
         status: 409,
@@ -72,69 +72,103 @@ async function setup(
   if (await menu.isVisible()) await menu.click();
   await page.getByRole("button", { name: "Sync", exact: true }).click();
 }
-test("desktop enrollment confirms secret retention and exports a secret-free connection", async ({
-  page,
-}) => {
+test("Google sign-in stays separate from manual creation and secret retention", async ({ page }) => {
   const state = { ...base };
-  let confirmed = false;
+  const calls: string[] = [];
   await setup(page, state, (action, body) => {
-    if (action === "enroll/preview") {
-      Object.assign(state, {
-        phase: "preparing",
-        message: "Save the recovery secret separately before publishing",
-      });
-      return {
-        token: "preview",
-        secret: "fictional-recovery-secret-12345678",
-        connection,
-      };
+    calls.push(action);
+    if (action === "now") {
+      Object.assign(state, { phase: "preparing", message: "Save the recovery secret separately before publishing" });
+      return { action: "create", token: "preview", secret: "fictional-recovery-secret-12345678", connection };
     }
     if (action === "enroll/confirm") {
-      expect(body.suffix).toBe("12345678");
-      confirmed = true;
-      Object.assign(state, {
-        enrolled: true,
-        connection,
-        phase: "up-to-date",
-        message: "Exchanged the changes observed during this operation",
-      });
+      expect(body).toEqual({ token: "preview", suffix: "12345678" });
+      Object.assign(state, { enrolled: true, connection, phase: "up-to-date", message: "Exchanged the changes observed during this operation" });
       return state;
     }
   });
-  await expect(
-    page.getByRole("button", { name: "Sync now", exact: true }),
-  ).toBeDisabled();
-  await page
-    .getByRole("button", { name: "Prepare desktop enrollment" })
-    .click();
-  await page.screenshot({
-    path: ".impeccable/review/sync-enrollment-desktop.png",
-    fullPage: true,
-  });
-  const publish = page.getByRole("button", {
-    name: "Confirm retention and publish",
-  });
-  await expect(publish).toBeDisabled();
-  await page
-    .getByLabel("I saved the complete recovery secret separately.")
-    .check();
-  await page.getByLabel("Last eight characters").fill("12345678");
-  await publish.click();
-  await expect(
-    page.getByRole("heading", { name: "Observed changes exchanged" }),
-  ).toBeVisible();
-  expect(confirmed).toBe(true);
+  await page.getByRole("button", { name: "Sign in to Google", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Sync now", exact: true })).toBeEnabled();
+  expect(calls).toEqual(["sign-in"]);
   await expect(page.locator("[data-private]")).toHaveCount(0);
-  const download = page.waitForEvent("download");
-  await page.getByRole("button", { name: "Export connection file" }).click();
-  expect((await download).suggestedFilename()).toBe(
-    "financial-life-sync-connection.json",
-  );
-  expect(
-    await page.evaluate(() =>
-      JSON.stringify({ ...localStorage, ...sessionStorage }),
-    ),
-  ).not.toContain("fictional-recovery-secret");
+  await page.getByRole("button", { name: "Sync now", exact: true }).click();
+  await expect(page.locator("[data-private]")).toContainText("fictional-recovery-secret-12345678");
+  await expect(page.getByRole("button", { name: "Sync now", exact: true })).toBeDisabled();
+  const publish = page.getByRole("button", { name: "Confirm retention and publish" });
+  await expect(publish).toBeDisabled();
+  await page.getByLabel("I saved the complete recovery secret separately.").check();
+  await page.getByLabel("Last eight characters").fill("12345678");
+  await page.screenshot({ path: ".impeccable/review/sync-enrollment-desktop.png", fullPage: true });
+  await publish.click();
+  await expect(page.getByRole("heading", { name: "Observed changes exchanged" })).toBeVisible();
+  await expect(page.locator("[data-private]")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Export connection file" })).toHaveCount(0);
+  await expect(page.getByLabel("Connection JSON", { exact: true })).toHaveCount(0);
+  expect(calls).toEqual(["sign-in", "now", "enroll/confirm"]);
+  expect(await page.evaluate(() => JSON.stringify({ ...localStorage, ...sessionStorage }))).not.toContain("fictional-recovery-secret");
+});
+test("failed creation keeps corrections and cancellation clears the secret prompt", async ({ page }) => {
+  await setup(page, { ...base }, action => {
+    if (action === "now") return { action: "create", token: "preview", secret: "fictional-recovery-secret-12345678", connection };
+    if (action === "enroll/confirm") return new Error("The saved secret suffix does not match");
+  });
+  await page.getByRole("button", { name: "Sync now", exact: true }).click();
+  await page.getByLabel("I saved the complete recovery secret separately.").check();
+  await page.getByLabel("Last eight characters").fill("wrongkey");
+  await page.getByRole("button", { name: "Confirm retention and publish" }).click();
+  await expect(page.getByRole("alert")).toContainText("suffix does not match");
+  await expect(page.getByLabel("Last eight characters")).toHaveValue("wrongkey");
+  await page.getByRole("button", { name: "Cancel enrollment" }).click();
+  await expect(page.locator("[data-private]")).toHaveCount(0);
+  await expect(page.getByLabel("Last eight characters")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Sync now", exact: true })).toBeEnabled();
+});
+test("an interrupted first publication retries through Sync now after local enrollment", async ({ page }) => {
+  const state = { ...base };
+  const calls: string[] = [];
+  await setup(page, state, (action, body) => {
+    calls.push(action);
+    if (action === "now") {
+      if (!state.enrolled)
+        return {
+          action: "create",
+          token: "preview",
+          secret: "fictional-recovery-secret-12345678",
+          connection,
+        };
+      Object.assign(state, {
+        phase: "up-to-date",
+        message: "Exchanged retained changes",
+        pendingUploads: 0,
+      });
+      return { action: "synced", status: state };
+    }
+    if (action === "enroll/confirm") {
+      expect(body).toEqual({ token: "preview", suffix: "12345678" });
+      Object.assign(state, {
+        enrolled: true,
+        connection,
+        phase: "failed",
+        message: "First publication failed. Retry Sync now.",
+        lastError: "Drive upload interrupted",
+        pendingUploads: 1,
+      });
+      return new Error("Drive upload interrupted");
+    }
+  });
+  const sync = page.getByRole("button", { name: "Sync now", exact: true });
+  await sync.click();
+  await page.getByLabel("I saved the complete recovery secret separately.").check();
+  await page.getByLabel("Last eight characters").fill("12345678");
+  await page.getByRole("button", { name: "Confirm retention and publish" }).click();
+  await expect(page.getByRole("alert")).toContainText("Drive upload interrupted");
+  await expect(page.getByRole("heading", { name: "Sync failed", exact: true })).toBeVisible();
+  await expect(page.locator("[data-private]")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Cancel enrollment" })).toHaveCount(0);
+  await expect(sync).toBeEnabled();
+  await sync.click();
+  await expect(page.getByRole("heading", { name: "Observed changes exchanged" })).toBeVisible();
+  expect(calls).toEqual(["now", "enroll/confirm", "now"]);
 });
 test("conflicts retain failed corrections and permit financial browsing and export", async ({
   page,
@@ -198,44 +232,106 @@ test("conflicts retain failed corrections and permit financial browsing and expo
     page.getByRole("heading", { name: "Conflicts need review" }),
   ).toBeVisible();
 });
-test("joining requires a preview and explicit recovery-copy confirmation", async ({
-  page,
-}) => {
+test("discovered joining requires a preview and explicit recovery-copy confirmation", async ({ page }) => {
+  const state = { ...base };
   let applies = 0;
-  await setup(page, { ...base }, (action, body) => {
-    if (action === "join/preview")
-      return {
-        token: "join-preview",
-        replacing: true,
-        counts: { accounts: 2, review_dependencies: 4 },
-      };
+  await setup(page, state, (action, body) => {
+    if (action === "now") return { action: "unlock" };
+    if (action === "join/preview") {
+      expect(body).toEqual({ secret: "fictional-secret" });
+      return { token: "join-preview", replacing: true, counts: { accounts: 2, review_dependencies: 4 } };
+    }
     if (action === "join/confirm") {
-      expect(body.confirmed).toBe(true);
+      expect(body).toEqual({ token: "join-preview", confirmed: true });
       applies++;
-      return base;
+      Object.assign(state, { enrolled: true, connection, phase: "up-to-date", message: "Shared dataset connected" });
+      return state;
     }
   });
-  await page
-    .getByLabel("Connection JSON", { exact: true })
-    .fill(JSON.stringify(connection));
-  await page
-    .getByLabel("Recovery secret", { exact: true })
-    .fill("fictional-secret");
-  await page.getByRole("button", { name: "Preview shared dataset" }).click();
-  await expect(
-    page.getByRole("heading", { name: "Confirm dataset replacement" }),
-  ).toBeVisible();
-  const apply = page.getByRole("button", {
-    name: "Confirm replacement",
-    exact: true,
-  });
+  await page.getByRole("button", { name: "Sync now", exact: true }).click();
+  await page.getByLabel("Recovery secret", { exact: true }).fill("fictional-secret");
+  await page.getByRole("button", { name: "Connect shared dataset", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Confirm dataset replacement" })).toBeVisible();
+  await expect(page.getByText("review dependencies", { exact: true })).toBeVisible();
+  const apply = page.getByRole("button", { name: "Confirm replacement", exact: true });
   await expect(apply).toBeDisabled();
   expect(applies).toBe(0);
-  await page
-    .getByLabel("Retain a recovery copy and replace this device’s dataset.")
-    .check();
+  await page.getByLabel("Retain a recovery copy and replace this device’s dataset.").check();
   await apply.click();
+  await expect(page.getByRole("heading", { name: "Observed changes exchanged" })).toBeVisible();
+  await expect(page.getByLabel("Recovery secret", { exact: true })).toHaveCount(0);
   expect(applies).toBe(1);
+});
+test("an empty device connects after key validation without a replacement prompt", async ({ page }) => {
+  const state = { ...base };
+  await setup(page, state, (action, body) => {
+    if (action === "now") return { action: "unlock" };
+    if (action === "join/preview") return { token: "empty-preview", replacing: false, counts: { accounts: 2 } };
+    if (action === "join/confirm") {
+      expect(body).toEqual({ token: "empty-preview", confirmed: true });
+      Object.assign(state, { enrolled: true, connection, phase: "up-to-date", message: "Shared dataset connected" });
+      return state;
+    }
+  });
+  await page.getByRole("button", { name: "Sync now", exact: true }).click();
+  await page.getByLabel("Recovery secret", { exact: true }).fill("fictional-secret");
+  await page.getByRole("button", { name: "Connect shared dataset", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Observed changes exchanged" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Confirm dataset replacement" })).toHaveCount(0);
+  await expect(page.getByLabel("Recovery secret", { exact: true })).toHaveCount(0);
+});
+test("failed key validation keeps the draft and sign-out clears setup prompts", async ({ page }) => {
+  await setup(page, { ...base }, action => {
+    if (action === "now") return { action: "unlock" };
+    if (action === "join/preview") return new Error("The recovery secret cannot decrypt this dataset");
+  });
+  await page.getByRole("button", { name: "Sync now", exact: true }).click();
+  await page.getByLabel("Recovery secret", { exact: true }).fill("wrong-secret");
+  await page.getByRole("button", { name: "Connect shared dataset", exact: true }).click();
+  await expect(page.getByRole("alert")).toContainText("cannot decrypt");
+  await expect(page.getByLabel("Recovery secret", { exact: true })).toHaveValue("wrong-secret");
+  await page.getByRole("button", { name: "Sign out of Google", exact: true }).click();
+  await expect(page.getByLabel("Recovery secret", { exact: true })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Sync now", exact: true })).toBeEnabled();
+});
+test("cancelling an unconnected unlock resets setup before another Google sign-in", async ({ page }) => {
+  const calls: string[] = [];
+  let cancelled = false;
+  await setup(page, { ...base }, (action, body) => {
+    calls.push(action);
+    if (action === "now") return { action: "unlock" };
+    if (action === "cancel") {
+      expect(body).toEqual({});
+      cancelled = true;
+    }
+    if (action === "sign-in" && !cancelled)
+      return new Error("Cancel setup before signing in with another Google account");
+  });
+  const sync = page.getByRole("button", { name: "Sync now", exact: true });
+  await sync.click();
+  await page.getByLabel("Recovery secret", { exact: true }).fill("unfinished-secret");
+  await page.getByRole("button", { name: "Cancel connection", exact: true }).click();
+  await expect(page.getByLabel("Recovery secret", { exact: true })).toHaveCount(0);
+  expect(calls).toEqual(["now", "cancel"]);
+  await page.getByRole("button", { name: "Sign in to Google", exact: true }).click();
+  await expect(sync).toBeEnabled();
+  await expect(page.getByRole("alert")).toHaveCount(0);
+  await sync.click();
+  await expect(page.getByLabel("Recovery secret", { exact: true })).toHaveValue("");
+  expect(calls).toEqual(["now", "cancel", "sign-in", "now"]);
+});
+test("a connected exchange reports conflicts without a success notice", async ({ page }) => {
+  const state = { ...base, enrolled: true, connection };
+  await setup(page, state, action => {
+    if (action === "now") {
+      Object.assign(state, { phase: "conflict", blocked: true, message: "Resolve conflicting financial records" });
+      return { action: "synced", status: state };
+    }
+  });
+  await page.getByRole("button", { name: "Sync now", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Conflicts need review" })).toBeVisible();
+  await expect(page.getByText("Exchange finished. Review the current status.")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Review current conflicts" })).toBeEnabled();
 });
 
 test("Sync layout remains readable at compact width", async ({ page }) => {

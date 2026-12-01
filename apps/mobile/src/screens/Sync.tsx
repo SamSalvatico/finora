@@ -13,9 +13,10 @@ import type {
   Resolution,
   JoinPreview,
   ReplacementPreview,
+  SyncStart,
 } from "@financial-life/sync/presentation";
 import { Page, Section, Notice, Field, Row, ErrorMessage } from "../components";
-import { pickBackup, shareJson } from "../transfer";
+import { shareJson } from "../transfer";
 export function Sync({
   db,
   onChanged,
@@ -28,8 +29,14 @@ export function Sync({
   const [busy, setBusy] = useState(false),
     [error, setError] = useState(""),
     [message, setMessage] = useState("");
-  const [connection, setConnection] = useState(""),
-    [secret, setSecret] = useState(""),
+  const [secret, setSecret] = useState(""),
+    [signedIn, setSignedIn] = useState(sync.isSignedIn()),
+    [setup, setSetup] = useState<Exclude<
+      SyncStart,
+      { action: "synced" }
+    > | null>(null),
+    [saved, setSaved] = useState(false),
+    [suffix, setSuffix] = useState(""),
     [join, setJoin] = useState<JoinPreview | null>(null),
     [replacement, setReplacement] = useState<ReplacementPreview | null>(null),
     [confirmed, setConfirmed] = useState(false);
@@ -45,25 +52,72 @@ export function Sync({
     } catch (e) {
       setError(ErrorMessage(e));
     } finally {
+      // Initial publication can fail after enrollment is saved locally.
+      if (setup?.action === "create" && sync.status().enrolled) clearPreview();
       setBusy(false);
+      setSignedIn(sync.isSignedIn());
       onChanged();
     }
   }
   const clearPreview = () => {
+    setSetup(null);
+    setSaved(false);
+    setSuffix("");
+    setSecret("");
     setJoin(null);
     setReplacement(null);
     setConfirmed(false);
   };
   const counts = join?.counts ?? replacement?.counts;
+  const setupPending = !!setup || !!join || !!replacement;
   return (
     <Page>
       <Text variant="headlineSmall" accessibilityRole="header">
         Sync
       </Text>
       <Notice>
-        Exchange encrypted financial data only when you choose Sync now. Manual
-        JSON transfer remains in Transfer.
+        Sign in to Google, then choose Sync now to exchange encrypted financial
+        data. Signing in does not synchronize records.
       </Notice>
+      <Section title="Google Drive">
+        <Notice>
+          Devices signed in to the same Google account find the shared dataset
+          automatically. A new device needs the recovery secret once.
+        </Notice>
+        <Button
+          mode={signedIn ? "outlined" : "contained"}
+          disabled={busy}
+          onPress={() =>
+            run(async () => {
+              const result = await sync.signIn();
+              setMessage(googleSignInMessage(result));
+            })
+          }
+          contentStyle={{ minHeight: 48 }}
+        >
+          {signedIn ? "Change Google account" : "Sign in to Google"}
+        </Button>
+        {signedIn && (
+          <Button
+            disabled={busy}
+            onPress={() =>
+              run(async () => {
+                const pending =
+                  setup?.action === "create" ? setup : (join ?? replacement);
+                if (pending) await sync.cancelSetup(pending.token);
+                await sync.signOut();
+                clearPreview();
+                setMessage(
+                  "Signed out on this phone. Local records and pending edits are retained.",
+                );
+              })
+            }
+            contentStyle={{ minHeight: 48 }}
+          >
+            Sign out of Google
+          </Button>
+        )}
+      </Section>
       <Section title={syncPhaseLabel(status.phase)}>
         <Text accessibilityLiveRegion="polite">{status.message}</Text>
         {status.reason && <Notice>{status.reason}</Notice>}
@@ -84,12 +138,14 @@ export function Sync({
         <Button
           mode="contained"
           icon="sync"
-          disabled={busy || !status.enrolled}
+          disabled={busy || !signedIn || setupPending}
           loading={busy}
           onPress={() =>
             run(async () => {
-              await sync.syncNow();
-              setMessage("Exchange finished. Review the current status.");
+              const result = await sync.startSync();
+              if (result.action === "synced")
+                setMessage("Exchange finished. Review the current status.");
+              else setSetup(result);
             })
           }
           contentStyle={{ minHeight: 48 }}
@@ -206,123 +262,130 @@ export function Sync({
           )}
         </Section>
       )}
-      <Section title="Google Drive connection">
-        <Notice>
-          Start the shared dataset on desktop. Transfer its connection file and
-          recovery secret separately. Google sign-in cannot recover the secret.
-        </Notice>
-        <Button
-          mode="outlined"
-          disabled={busy || status.phase === "conflict"}
-          onPress={() =>
-            run(async () => {
-              const raw = await pickBackup();
-              if (raw !== null) {
-                setConnection(JSON.stringify(raw, null, 2));
+      {setup?.action === "create" && (
+        <Section title="Save your recovery secret">
+          <Notice>
+            Save this secret separately before creating the shared dataset.
+            Google sign-in cannot recover it.
+          </Notice>
+          <Text selectable>{setup.secret}</Text>
+          <Checkbox.Item
+            label="I saved the recovery secret separately"
+            status={saved ? "checked" : "unchecked"}
+            disabled={busy}
+            onPress={() => setSaved(!saved)}
+            labelStyle={{ flexShrink: 1 }}
+          />
+          <Field
+            label="Last 8 characters of the recovery secret"
+            value={suffix}
+            onChange={setSuffix}
+          />
+          <Button
+            mode="contained"
+            disabled={busy || !saved || suffix !== setup.secret.slice(-8)}
+            onPress={() =>
+              run(async () => {
+                await sync.confirmEnrollment(setup.token, suffix);
                 clearPreview();
-              }
-            })
-          }
-          contentStyle={{ minHeight: 48 }}
-        >
-          Choose desktop connection file
-        </Button>
-        <Field
-          label="Connection JSON"
-          value={connection}
-          multiline
-          onChange={(value) => {
-            setConnection(value);
-            clearPreview();
-          }}
-        />
-        <Field
-          label="Recovery secret"
-          value={secret}
-          secret
-          onChange={(value) => {
-            setSecret(value);
-            clearPreview();
-          }}
-        />
-        <Button
-          mode="outlined"
-          disabled={busy || (!status.enrolled && !connection)}
-          onPress={() =>
-            run(async () => {
-              const result = await sync.signIn(
-                status.enrolled
-                  ? undefined
-                  : JSON.parse(connection).webClientId,
-              );
-              setMessage(googleSignInMessage(result));
-            })
-          }
-          contentStyle={{ minHeight: 48 }}
-        >
-          Sign in to Google
-        </Button>
-        <Button
-          mode="contained"
-          disabled={
-            busy || !connection || !secret || status.phase === "conflict"
-          }
-          onPress={() =>
-            run(async () => {
-              setJoin(await sync.previewJoin(JSON.parse(connection), secret));
-              setReplacement(null);
-              setConfirmed(false);
-              setSecret("");
-            })
-          }
-          contentStyle={{ minHeight: 48 }}
-        >
-          Preview shared dataset
-        </Button>
-        <Button
-          mode="outlined"
-          disabled={busy || !status.enrolled || !secret}
-          onPress={() =>
-            run(async () => {
-              await sync.restoreKey(secret);
-              setSecret("");
-              setMessage("Recovery secret restored to Android secure storage.");
-            })
-          }
-          contentStyle={{ minHeight: 48 }}
-        >
-          Restore local encryption key
-        </Button>
-        <Button
-          disabled={busy}
-          onPress={() =>
-            run(async () => {
-              await sync.signOut();
-              setMessage(
-                "Signed out on this phone. Local data and pending changes are retained.",
-              );
-            })
-          }
-          contentStyle={{ minHeight: 48 }}
-        >
-          Sign out of Google
-        </Button>
-        {status.connection && (
-          <>
-            <Text selectable>Dataset: {status.connection.datasetId}</Text>
-            <Button
-              mode="outlined"
-              disabled={busy}
-              onPress={() =>
-                run(() => shareJson(status.connection, "sync-connection"))
-              }
-              contentStyle={{ minHeight: 48 }}
-            >
-              Export connection file
-            </Button>
-          </>
-        )}
-      </Section>
+                setMessage(
+                  "Shared dataset created. Review the current sync status.",
+                );
+              })
+            }
+            contentStyle={{ minHeight: 48 }}
+          >
+            Create and sync
+          </Button>
+          <Button
+            disabled={busy}
+            onPress={() =>
+              run(async () => {
+                await sync.cancelSetup(setup.token);
+                clearPreview();
+              })
+            }
+            contentStyle={{ minHeight: 48 }}
+          >
+            Cancel setup
+          </Button>
+        </Section>
+      )}
+      {setup?.action === "unlock" && (
+        <Section title="Unlock shared dataset">
+          <Notice>
+            Enter the recovery secret saved when the shared dataset was created.
+          </Notice>
+          <Field
+            label="Recovery secret"
+            value={secret}
+            secret
+            onChange={setSecret}
+          />
+          <Button
+            mode="contained"
+            disabled={busy || !secret}
+            onPress={() =>
+              run(async () => {
+                const preview = await sync.previewDiscoveredJoin(secret);
+                setSecret("");
+                if (preview.replacing) {
+                  setJoin(preview);
+                  setSetup(null);
+                  setConfirmed(false);
+                } else {
+                  await sync.confirmJoin(preview.token, true);
+                  clearPreview();
+                  setMessage(
+                    "Shared dataset connected. Review the current sync status.",
+                  );
+                }
+              })
+            }
+            contentStyle={{ minHeight: 48 }}
+          >
+            Unlock and sync
+          </Button>
+          <Button
+            disabled={busy}
+            onPress={() =>
+              run(async () => {
+                if (!status.enrolled) await sync.cancelSetup();
+                clearPreview();
+              })
+            }
+            contentStyle={{ minHeight: 48 }}
+          >
+            Cancel setup
+          </Button>
+        </Section>
+      )}
+      {status.enrolled && !setupPending && (
+        <List.Accordion title="Restore local encryption key">
+          <Field
+            label="Recovery secret"
+            value={secret}
+            secret
+            onChange={setSecret}
+          />
+          <Button
+            mode="outlined"
+            disabled={busy || !secret}
+            onPress={() =>
+              run(async () => {
+                await sync.restoreKey(secret);
+                setSecret("");
+                setMessage(
+                  "Recovery secret restored to Android secure storage.",
+                );
+              })
+            }
+            contentStyle={{ minHeight: 48 }}
+          >
+            Restore local encryption key
+          </Button>
+        </List.Accordion>
+      )}
       {status.enrolled && status.phase !== "conflict" && (
         <Section title="Replacement generation">
           <Notice>
@@ -331,7 +394,7 @@ export function Sync({
           </Notice>
           <Button
             mode="outlined"
-            disabled={busy || !!join}
+            disabled={busy || !signedIn || setupPending}
             onPress={() =>
               run(async () => {
                 setReplacement(await sync.prepareReplacement("local"));
@@ -347,7 +410,7 @@ export function Sync({
               <Text selectable>{id}</Text>
               <Button
                 mode="outlined"
-                disabled={busy || !!join}
+                disabled={busy || !signedIn || setupPending}
                 onPress={() =>
                   run(async () => {
                     setReplacement(await sync.prepareReplacement(id));
@@ -392,6 +455,9 @@ export function Sync({
                 else
                   await sync.publishReplacement(replacement!.token, confirmed);
                 clearPreview();
+                setMessage(
+                  "Replacement completed. Review the current sync status.",
+                );
               })
             }
             contentStyle={{ minHeight: 48 }}

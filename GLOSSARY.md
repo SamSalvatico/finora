@@ -60,7 +60,16 @@ _Avoid_: Backup archive, merged dataset
 
 **Synchronized dataset**:
 The financial records, retained evidence, portable settings, and operational history shared across a person's connected Financial Life devices.
-_Avoid_: Financial backup, report export
+_Avoid_: Financial backup, report export, sync file
+
+**Google account**:
+The Google identity used to authorize access to the synchronized dataset in Google Drive. It is separate from a tracked bank or broker account.
+
+**Connection file**:
+A legacy portable description of a synchronized dataset and the Google sign-in configuration needed to connect a device. It contains no financial records or recovery secret.
+
+**Recovery secret**:
+The private value needed to unlock an encrypted synchronized dataset independently of Google sign-in.
 
 **Nominal amount**:
 The face amount of an investment used as its holding quantity when prices are quoted as a percentage of that amount.

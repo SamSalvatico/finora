@@ -1,6 +1,7 @@
 import type { createCoordinator } from "./coordinator.ts";
 export type SyncCore = ReturnType<typeof createCoordinator>;
 export type SyncStatus = ReturnType<SyncCore["status"]>;
+export type SyncStart = Awaited<ReturnType<SyncCore["startSync"]>>;
 export type Resolution = ReturnType<SyncCore["resolution"]>;
 export type EnrollmentPreview = Awaited<
   ReturnType<SyncCore["prepareEnrollment"]>
@@ -55,6 +56,6 @@ export function googleSignInMessage(result: {
   cancelled?: boolean;
 }) {
   return result.connected
-    ? "Google sign-in completed. Preview the shared dataset to connect."
+    ? "Google sign-in completed. Choose Sync now to synchronize."
     : "Google sign-in was cancelled. Local data and pending changes were retained.";
 }

@@ -178,3 +178,75 @@ test("responses without Content-Length are bounded while streaming before the fu
   );
   assert.equal(cancelled, true);
 });
+
+test("folder discovery follows complete pages and includes renamed marked folders", async () => {
+  const urls: URL[] = [];
+  const folder = { id: "found", name: "Renamed", parents: ["root"], mimeType: "application/vnd.google-apps.folder", appProperties: { financialLifeSync: "1", financialLifeDataset: "dataset" } };
+  const drive = createDrive(async () => "token", async (url) => {
+    urls.push(new URL(url));
+    return urls.length === 1 ? json({ files: [], nextPageToken: "next" }) : json({ files: [folder] });
+  });
+  assert.deepEqual(await drive.findFolders(), [folder]);
+  assert.equal(urls[1]!.searchParams.get("pageToken"), "next");
+  assert.match(urls[0]!.searchParams.get("q")!, /name = 'Financial Life'/);
+  assert.match(urls[0]!.searchParams.get("q")!, /appProperties has/);
+  assert.ok(urls[0]!.searchParams.get("fields")!.includes("appProperties"));
+});
+
+test("folder discovery rejects partial, cyclic, malformed and excessive results", async () => {
+  const folder = { id: "folder", name: "Financial Life", parents: ["root"], mimeType: "application/vnd.google-apps.folder" };
+  for (const response of [
+    { files: [], incompleteSearch: true },
+    { files: [], nextPageToken: "same" },
+    { files: [{ ...folder, id: "invalid/id" }] },
+    { files: [{ ...folder, appProperties: { financialLifeSync: 1 } }] },
+    { files: Array.from({ length: 101 }, (_, n) => ({ ...folder, id: `folder${n}` })) },
+  ]) {
+    await assert.rejects(() => createDrive(async () => "token", async () => json(response)).findFolders());
+  }
+});
+
+test("Drive account identity is private, stable metadata and must be nonempty and bounded", async () => {
+  const drive = createDrive(async () => "token", async (url) => {
+    const parsed = new URL(url);
+    assert.equal(parsed.pathname, "/drive/v3/about");
+    assert.equal(parsed.searchParams.get("fields"), "user(permissionId)");
+    return json({ user: { permissionId: "stable-id" } });
+  });
+  assert.equal(await drive.accountId(), "stable-id");
+  for (const permissionId of [undefined, "", " ", "x".repeat(201), 1]) {
+    await assert.rejects(() => createDrive(async () => "token", async () => json({ user: { permissionId } })).accountId());
+  }
+});
+
+test("folder creation stores the dataset reservation and verifies it on retries", async () => {
+  let body: any;
+  const drive = createDrive(async () => "token", async (_url, init) => {
+    body = JSON.parse(String(init?.body));
+    return json({ id: "folder" });
+  });
+  await drive.createFolder("folder", "Financial Life", "dataset");
+  assert.deepEqual(body.appProperties, { financialLifeSync: "1", financialLifeDataset: "dataset" });
+  for (const appProperties of [{ financialLifeSync: "1" }, { financialLifeDataset: "dataset" }, { financialLifeSync: "1", financialLifeDataset: "different" }, { financialLifeSync: "0", financialLifeDataset: "dataset" }]) {
+    const retry = createDrive(async () => "token", async (_url, init) => init?.method === "POST" ? json({}, 409) : json({ id: "folder", name: "Financial Life", parents: ["root"], mimeType: "application/vnd.google-apps.folder", appProperties }));
+    await assert.rejects(() => retry.createFolder("folder", "Financial Life", "dataset"), /identity/);
+  }
+  await assert.rejects(() => drive.createFolder("folder", "Financial Life", ""));
+});
+
+test("folder retries retain compatibility with an existing unmarked desktop folder", async () => {
+  const drive = createDrive(async () => "token", async (_url, init) =>
+    init?.method === "POST"
+      ? json({}, 409)
+      : json({ id: "folder", name: "Financial Life", parents: ["root"], mimeType: "application/vnd.google-apps.folder" }),
+  );
+  await drive.createFolder("folder", "Financial Life", "existing-dataset");
+});
+
+test("folder discovery deduplicates repeated metadata independent of JSON key order", async () => {
+  let page = 0;
+  const drive = createDrive(async () => "token", async () => ++page === 1
+    ? json({ files: [{ id: "folder", name: "Financial Life", parents: ["root"], mimeType: "application/vnd.google-apps.folder" }], nextPageToken: "next" })
+    : json({ files: [{ name: "Financial Life", mimeType: "application/vnd.google-apps.folder", parents: ["root"], id: "folder" }] }));
+  assert.equal((await drive.findFolders()).length, 1);
+});

@@ -13,5 +13,7 @@ test("build variants migrate old offline Gradle output and remain idempotent", (
     assert.ok(changed.includes("FL_PROBE_SUFFIX"));
     assert.equal(changed.match(/financialLifeDriveProbe/g)?.length, 1);
     assert.equal(changed.match(/financialLifeChecks/g)?.length, 1);
+    assert.equal(changed.match(/financialLifeGoogleClient/g)?.length, 1);
+    assert.ok(changed.includes("EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID"));
   }
 });

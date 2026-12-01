@@ -17,7 +17,9 @@ Use the same Google Cloud project as the existing desktop and web OAuth clients.
 6. Create the client. Keep the existing desktop, web, and probe clients.
 7. If the consent app is in Testing, keep the owner's Google account in its test-user list. The Drive API must remain enabled.
 
-Google documents the [Android package and SHA-1 client fields](https://developers.google.com/workspace/guides/create-credentials). This app obtains the existing web client ID from the desktop connection file. Do not paste an Android client ID into that file. No Firebase project, client secret in the APK, or new signing key is needed.
+Google documents the [Android package and SHA-1 client fields](https://developers.google.com/workspace/guides/create-credentials). The normal APK build obtains only the public web client ID from `.drive/desktop-client.json`, or from `EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID`. No connection file, client secret in the APK, Firebase project, or new signing key is needed.
+
+For `pnpm mobile:start` or `pnpm mobile:bundle`, set `EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID` to that public web client ID. Use the existing web client in the same Google Cloud project. An Android client ID cannot replace it. The standalone probe and offline verification builds do not need this production configuration.
 
 The APK public signing certificate SHA-256 is:
 
@@ -31,19 +33,22 @@ To verify the public certificate locally:
 
 ## Connect when ready
 
-No personal financial dataset has been enrolled by development or tests. Enrollment uploads the chosen desktop dataset after explicit confirmation.
+No personal financial dataset has been enrolled by development or tests. Either desktop or Android can create a dataset. Google sign-in does not start synchronization.
 
-1. Start the desktop app. Open **Sync** and choose **Sign in to Google**.
-2. Choose **Prepare desktop enrollment**. Save the complete recovery secret in a private password manager or another private location.
-3. Confirm separate retention and enter the last eight characters. Choose **Confirm retention and publish**.
-4. Export the connection file. Transfer it to the phone separately from the recovery secret.
-5. Install the signed financial APK as an update to the existing app. Do not uninstall the old app; uninstalling removes local records and secure storage.
-6. On Android, open **Sync**. Choose the desktop connection file and enter the recovery secret.
-7. Sign in to the same Google account. Choose **Preview shared dataset**.
-8. Review all table counts. Confirm retention of a recovery copy and replacement of the phone dataset. Existing phone edits are retained in that copy; they are not merged during initial connection.
-9. Choose **Sync now** after edits on either device. There is no scheduled sync.
+1. On either device, open **Sync** and choose **Sign in to Google**.
+2. Choose **Sync now**. The app finds the existing synchronized dataset automatically.
+3. If no dataset exists and this device is not connected, save the generated recovery secret in a private password manager or another private location. Confirm separate retention and enter the last eight characters. Confirm publication to finish the first sync.
+4. On another device, sign in to the same Google account and choose **Sync now**. Enter the saved recovery secret once.
+5. If that device has local records, review all incoming table counts. Confirm retention of a recovery copy and replacement. Existing local edits are retained in that copy; they are not merged during initial connection. An empty device connects after key validation without this replacement prompt.
+6. Choose **Sync now** after edits on either device. There is no scheduled sync. Later sync operations use the saved connection and secure local key.
 
-Google sign-in cannot recover a lost encryption secret. Financial JSON exports are unencrypted. Connection files contain no financial records or recovery secret.
+Google sign-in cannot recover a lost encryption secret. Financial JSON exports are unencrypted. Connection-file transfer is no longer part of setup.
+
+Install the signed financial APK as an update to the existing app. Do not uninstall the old app; uninstalling removes local records and secure storage. The existing desktop dataset, sync identity, and key remain valid. Other devices can reconnect through the flow above.
+
+If the Google account changes, a connected dataset is missing, or several datasets are found, the app stops and preserves local records. Check the original Google account and Drive folder before retrying. It does not silently create a replacement. Cancel an unfinished first setup or sign out to release its provisional account choice.
+
+An interrupted first upload retains the dataset and key locally. Choose **Sync now** to retry. The retry also supports an older desktop setup interrupted before its first generation was uploaded.
 
 ## Conflict and recovery controls
 
@@ -56,7 +61,7 @@ A manual JSON restore is separate. After a restore, Sync requires an explicit ch
 The normal package's Google registration and physical-device flow require owner participation. Emulator evidence cannot establish native Google authorization for the owner's normal package.
 
 1. After registration, install the delivered APK on the Pixel. Confirm the offline records remain readable before connection.
-2. Use an isolated fictional desktop database for the first financial-app connection. If the phone has records, first export its complete JSON backup and retain it privately. Confirm the 20-table preview, explicit replacement, and recovery export on the normal app.
+2. Use isolated fictional records for the first financial-app connection. Verify creation from each platform separately, dataset discovery, secret retention, and one-time unlock. If the phone has records, first export its complete JSON backup and retain it privately. Confirm the 20-table preview, explicit replacement, and recovery export on the normal app. Verify that an empty device connects without a replacement prompt.
 3. Make independent fictional edits on both devices. Sync each device, then sync the first device again. Confirm convergence.
 4. Make conflicting edits to one complete record. Sync both. Confirm read-only financial browsing, blocked saves/imports/quote saves, and persistence after force-stop/reopen.
 5. Resolve the record, sync both devices, and confirm ordinary editing returns. Confirm recovery export and a disconnected Sync now preserve records and pending changes.
@@ -64,6 +69,6 @@ The normal package's Google registration and physical-device flow require owner 
 
 These checks exercise the financial interface. The completed probe cancellation and revocation checks do not need to be repeated. Do not enroll personal records until the owner chooses to do so.
 
-## Requested future simplification
+## Implemented simplification
 
-The owner requested [one-click setup and sync from desktop or Android](drive-sync-simplification-request.md). This is a future change. The setup instructions above describe the current implementation.
+The [agreed design](drive-sync-simplification-request.md) removes connection-file transfer and separate enrollment controls. The app retains the encrypted batch protocol, conflict handling, generation decisions, and local recovery exports. Development authorization probes remain available for troubleshooting.

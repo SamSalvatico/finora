@@ -7,6 +7,7 @@ import {
 } from "@financial-life/sync/presentation";
 import type {
   SyncStatus,
+  SyncStart,
   Resolution,
   EnrollmentPreview,
   JoinPreview,
@@ -36,7 +37,7 @@ export function Sync({
   const [enrollment, setEnrollment] = useState<EnrollmentPreview | null>(null),
     [suffix, setSuffix] = useState(""),
     [saved, setSaved] = useState(false);
-  const [connection, setConnection] = useState(""),
+  const [unlock, setUnlock] = useState(false),
     [secret, setSecret] = useState(""),
     [join, setJoin] = useState<JoinPreview | null>(null),
     [replacement, setReplacement] = useState<ReplacementPreview | null>(null),
@@ -53,6 +54,11 @@ export function Sync({
     const s = await request<SyncStatus>("/api/sync/status");
     setStatus(s);
     onStatus(s);
+    if (s.enrolled) {
+      setEnrollment(null);
+      setSuffix("");
+      setSaved(false);
+    }
     setRecoveries(await request("/api/sync/recoveries"));
   }
   useEffect(() => {
@@ -78,6 +84,17 @@ export function Sync({
   }
   const action = <T,>(name: string, body: unknown = {}) =>
     write<T>("/api/sync/" + name, body);
+  function clearSetup() {
+    setEnrollment(null);
+    setSuffix("");
+    setSaved(false);
+    setUnlock(false);
+    setSecret("");
+    setJoin(null);
+    setReplacement(null);
+    setConfirmed(false);
+  }
+  const setupPending = !!enrollment || unlock || !!join || !!replacement;
   const counts = join?.counts ?? replacement?.counts;
   return (
     <div className="sync-settings">
@@ -113,11 +130,20 @@ export function Sync({
         <div className="form-actions">
           <button
             className="primary"
-            disabled={busy || !status?.enrolled}
+            disabled={busy || !status || setupPending}
             onClick={() =>
               void run(async () => {
-                await action("now");
-                setMessage("Exchange finished. Review the current status.");
+                const result = await action<SyncStart>("now");
+                if (result.action === "create") {
+                  setEnrollment(result);
+                  setSaved(false);
+                  setSuffix("");
+                } else if (result.action === "unlock") {
+                  setUnlock(true);
+                } else {
+                  setStatus(result.status);
+                  onStatus(result.status);
+                }
               })
             }
           >
@@ -253,12 +279,12 @@ export function Sync({
         </p>
         <div className="form-actions">
           <button
-            disabled={busy}
+            disabled={busy || setupPending}
             onClick={() =>
               void run(async () => {
                 await action("sign-in");
                 setMessage(
-                  "Google sign-in completed. Choose enrollment or reconnect below.",
+                  "Google sign-in completed. Choose Sync now when ready.",
                 );
               })
             }
@@ -270,6 +296,7 @@ export function Sync({
             onClick={() =>
               void run(async () => {
                 await action("sign-out");
+                clearSetup();
                 setMessage(
                   "Signed out on this desktop. Financial data and pending changes are retained.",
                 );
@@ -279,33 +306,12 @@ export function Sync({
             Sign out of Google
           </button>
         </div>
-        {!status?.enrolled && (
-          <>
-            <h3>Start from this desktop</h3>
-            <p>
-              Initialize one shared dataset from the current desktop records.
-              Save the recovery secret separately before publishing.
-            </p>
-            <button
-              disabled={busy || !!enrollment || !!join}
-              onClick={() =>
-                void run(async () => {
-                  setEnrollment(await action("enroll/preview"));
-                  setSaved(false);
-                  setSuffix("");
-                })
-              }
-            >
-              Prepare desktop enrollment
-            </button>
-          </>
-        )}
         {enrollment && (
           <fieldset disabled={busy}>
             <legend>Retain your recovery secret</legend>
             <p>
               Keep the complete secret in a password manager or another private
-              location. It will not be included in the connection file.
+              location. Other devices need this secret once to connect.
             </p>
             <p className="sync-secret" data-private>
               {enrollment.secret}
@@ -337,8 +343,7 @@ export function Sync({
                       token: enrollment.token,
                       suffix,
                     });
-                    setEnrollment(null);
-                    setSuffix("");
+                    clearSetup();
                   })
                 }
               >
@@ -348,8 +353,7 @@ export function Sync({
                 onClick={() =>
                   void run(async () => {
                     await action("cancel", { token: enrollment.token });
-                    setEnrollment(null);
-                    setSuffix("");
+                    clearSetup();
                   })
                 }
               >
@@ -358,109 +362,85 @@ export function Sync({
             </div>
           </fieldset>
         )}
-        {status?.connection && (
-          <>
-            <p>
-              Dataset: <code>{status.connection.datasetId}</code>
-            </p>
-            <button
-              disabled={busy}
-              onClick={() => downloadSync(status.connection, "sync-connection")}
-            >
-              Export connection file
-            </button>
-            <p className="field-help">
-              Transfer this file and the recovery secret separately to Android.
-              The connection file contains no financial records or secret.
-            </p>
-          </>
+        {status?.enrolled && !setupPending && (
+          <button disabled={busy} onClick={() => setUnlock(true)}>
+            Recover sync connection
+          </button>
         )}
       </section>
-      <section>
-        <h2>Connect or recover a device</h2>
-        <p>
-          Joining downloads the shared dataset. It retains the current dataset
-          and pending replica state in a local recovery copy before replacement.
-        </p>
-        <fieldset disabled={busy || !!enrollment}>
-          <legend>Desktop connection file and recovery secret</legend>
-          <label className="field">
-            Choose connection file
-            <input
-              type="file"
-              accept=".json,application/json"
-              onChange={(e) => {
-                const f = e.target.files?.[0];
-                if (f)
+      {unlock && (
+        <section>
+          <h2>Unlock shared dataset</h2>
+          <p>
+            Enter the recovery secret saved when the dataset was created.
+            Google sign-in finds your dataset but cannot recover this secret.
+          </p>
+          <fieldset disabled={busy}>
+            <legend>Recovery secret</legend>
+            <label className="field">
+              Recovery secret
+              <input
+                type="password"
+                autoComplete="off"
+                value={secret}
+                onChange={(e) => setSecret(e.target.value)}
+              />
+            </label>
+            <div className="form-actions">
+              <button
+                className="primary"
+                disabled={!secret || status?.phase === "conflict"}
+                onClick={() =>
                   void run(async () => {
-                    if (f.size > 4096)
-                      throw new Error("Choose the small sync connection file.");
-                    setConnection(await f.text());
-                    setJoin(null);
-                    setConfirmed(false);
-                  });
-              }}
-            />
-          </label>
-          <label className="field">
-            Connection JSON
-            <textarea
-              value={connection}
-              onChange={(e) => {
-                setConnection(e.target.value);
-                setJoin(null);
-                setConfirmed(false);
-              }}
-              rows={4}
-            />
-          </label>
-          <label className="field">
-            Recovery secret
-            <input
-              type="password"
-              autoComplete="off"
-              value={secret}
-              onChange={(e) => {
-                setSecret(e.target.value);
-                setJoin(null);
-                setConfirmed(false);
-              }}
-            />
-          </label>
-          <div className="form-actions">
-            <button
-              disabled={!connection || !secret || status?.phase === "conflict"}
-              onClick={() =>
-                void run(async () => {
-                  setJoin(
-                    await action("join/preview", {
-                      connection: JSON.parse(connection),
+                    const preview = await action<JoinPreview>("join/preview", {
                       secret,
-                    }),
-                  );
-                  setReplacement(null);
-                  setConfirmed(false);
-                  setSecret("");
-                })
-              }
-            >
-              Preview shared dataset
-            </button>
-            <button
-              disabled={!status?.enrolled || !secret}
-              onClick={() =>
-                void run(async () => {
-                  await action("restore-key", { secret });
-                  setSecret("");
-                  setMessage("Recovery secret restored to secure storage.");
-                })
-              }
-            >
-              Restore local encryption key
-            </button>
-          </div>
-        </fieldset>
-      </section>
+                    });
+                    if (preview.replacing) {
+                      setJoin(preview);
+                      setUnlock(false);
+                      setConfirmed(false);
+                    } else {
+                      await action("join/confirm", {
+                        token: preview.token,
+                        confirmed: true,
+                      });
+                      clearSetup();
+                    }
+                  })
+                }
+              >
+                Connect shared dataset
+              </button>
+              {status?.enrolled && (
+                <button
+                  disabled={!secret}
+                  onClick={() =>
+                    void run(async () => {
+                      await action("restore-key", { secret });
+                      clearSetup();
+                      setMessage(
+                        "Recovery secret restored. Choose Sync now when ready.",
+                      );
+                    })
+                  }
+                >
+                  Restore local encryption key
+                </button>
+              )}
+              <button
+                onClick={() =>
+                  void run(async () => {
+                    if (!status?.enrolled) await action("cancel");
+                    clearSetup();
+                  })
+                }
+              >
+                Cancel connection
+              </button>
+            </div>
+          </fieldset>
+        </section>
+      )}
       {status?.enrolled && status.phase !== "conflict" && (
         <section>
           <h2>Replacement generation</h2>
@@ -471,7 +451,7 @@ export function Sync({
           </p>
           <div className="form-actions">
             <button
-              disabled={busy || !!join}
+              disabled={busy || setupPending}
               onClick={() =>
                 void run(async () => {
                   setReplacement(
@@ -486,7 +466,7 @@ export function Sync({
             </button>
             {replacementSources(status.details).map((id) => (
               <button
-                disabled={busy || !!join}
+                disabled={busy || setupPending}
                 key={id}
                 onClick={() =>
                   void run(async () => {
@@ -538,9 +518,7 @@ export function Sync({
                     token: (join ?? replacement)!.token,
                     confirmed,
                   });
-                  setJoin(null);
-                  setReplacement(null);
-                  setConfirmed(false);
+                  clearSetup();
                 })
               }
             >
@@ -553,9 +531,7 @@ export function Sync({
                   await action("cancel", {
                     token: (join ?? replacement)!.token,
                   });
-                  setJoin(null);
-                  setReplacement(null);
-                  setConfirmed(false);
+                  clearSetup();
                 })
               }
             >

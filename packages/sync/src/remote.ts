@@ -11,7 +11,7 @@ import { causalClosure } from "./graph.ts";
 import type { BatchWire, DocumentWire } from "./replica-store.ts";
 export type Drive = Pick<
   ReturnType<typeof createDrive>,
-  "allocateId" | "list" | "read" | "createFolder" | "createImmutable"
+  "allocateId" | "list" | "read" | "createFolder" | "createImmutable" | "findFolders" | "accountId"
 >;
 export type Connection = {
   version: 1;

@@ -139,7 +139,7 @@ test("sync status works offline and control routes enforce local origin, schema 
     assert.equal(status.headers["cache-control"], "no-store");
     const denied = await app.inject({
       method: "POST",
-      url: "/api/sync/enroll/preview",
+      url: "/api/sync/now",
       headers: { host: "localhost", origin: "https://example.invalid" },
       payload: {},
     });
@@ -152,8 +152,14 @@ test("sync status works offline and control routes enforce local origin, schema 
     });
     assert.equal(invalid.statusCode, 400, invalid.body);
     const connection = await app.inject("/api/sync/connection");
-    assert.equal(connection.statusCode, 200, connection.body);
-    assert.equal(connection.json(), null);
+    assert.equal(connection.statusCode, 404, connection.body);
+    const obsoleteEnrollment = await app.inject({
+      method: "POST",
+      url: "/api/sync/enroll/preview",
+      headers: { host: "localhost" },
+      payload: {},
+    });
+    assert.equal(obsoleteEnrollment.statusCode, 404, obsoleteEnrollment.body);
   } finally {
     await app.close();
     db.close();

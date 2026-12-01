@@ -23,6 +23,7 @@ const config = { staleDays: 7, priceDateGapDays: 7 },
   ).backup;
 class Cloud {
   sequence = 0;
+  account = "google-owner";
   files = new Map<
     string,
     {
@@ -32,13 +33,23 @@ class Cloud {
       mimeType: string;
       version: string;
       content: string;
+      appProperties?: Record<string, string>;
     }
   >();
   afterCreate: ((name: string) => void | Promise<void>) | null = null;
+  afterFolder: (() => Promise<void>) | null = null;
+  async accountId() {
+    return this.account;
+  }
+  async findFolders() {
+    return [...this.files.values()].filter(
+      (f) => f.mimeType === "application/vnd.google-apps.folder",
+    );
+  }
   async allocateId() {
     return "remote-" + ++this.sequence;
   }
-  async createFolder(id: string, name: string) {
+  async createFolder(id: string, name: string, datasetId?: string) {
     if (!this.files.has(id))
       this.files.set(id, {
         id,
@@ -47,7 +58,9 @@ class Cloud {
         mimeType: "application/vnd.google-apps.folder",
         version: "1",
         content: "",
+        ...(datasetId ? { appProperties: { financialLifeSync: "1", financialLifeDataset: datasetId } } : {}),
       });
+    await this.afterFolder?.();
   }
   async createImmutable(
     id: string,
@@ -82,6 +95,195 @@ class Cloud {
     return this.files.get(id)?.content ?? null;
   }
 }
+test("Sync now creates from either device only after separate recovery-secret retention", async () => {
+  const cloud = new Cloud(), first = device(cloud, true);
+  try {
+    const before = createBackup(first.db, config).data;
+    const result = await first.sync.startSync();
+    assert.equal(result.action, "create");
+    if (result.action !== "create") throw new Error("Expected creation");
+    assert.equal(cloud.files.size, 0);
+    await assert.rejects(() => first.sync.confirmEnrollment(result.token, "incorrect"));
+    assert.equal(cloud.files.size, 0);
+    await first.sync.confirmEnrollment(result.token, result.secret.slice(-8));
+    assert.equal(first.sync.status().phase, "up-to-date");
+    assert.deepEqual(createBackup(first.db, config).data, before);
+    assert.equal((await first.restart().startSync()).action, "synced");
+  } finally { first.db.close(); }
+});
+test("a new device discovers legacy desktop data without metadata transfer and confirms existing-record replacement", async () => {
+  const cloud = new Cloud(), desktop = device(cloud, true), phone = device(cloud, true);
+  try {
+    const enrolled = await desktop.sync.prepareEnrollment();
+    await desktop.sync.confirmEnrollment(enrolled.token, enrolled.secret.slice(-8));
+    const key = desktop.keys.keys.get(enrolled.connection.datasetId)!.slice();
+    phone.db.prepare("UPDATE accounts SET institution='Unsynced phone' WHERE id=?").run(fixture.data.accounts[0].id);
+    const before = createBackup(phone.db, config).data;
+    assert.equal((await phone.sync.startSync()).action, "unlock");
+    await assert.rejects(() => phone.sync.previewDiscoveredJoin("wrong"));
+    assert.deepEqual(createBackup(phone.db, config).data, before);
+    const preview = await phone.sync.previewDiscoveredJoin(enrolled.secret);
+    assert.equal(preview.replacing, true);
+    assert.equal(preview.counts.accounts, fixture.data.accounts.length);
+    await assert.rejects(() => phone.sync.confirmJoin(preview.token, false));
+    assert.deepEqual(createBackup(phone.db, config).data, before);
+    await phone.sync.confirmJoin(preview.token, true);
+    assert.deepEqual(createBackup(phone.db, config).data, createBackup(desktop.db, config).data);
+    assert.equal(phone.sync.recoveryCopies().length, 1);
+    assert.equal((await desktop.sync.startSync()).action, "synced");
+    assert.equal(desktop.sync.connection()!.datasetId, enrolled.connection.datasetId);
+    assert.deepEqual(desktop.keys.keys.get(enrolled.connection.datasetId), key);
+  } finally { desktop.db.close(); phone.db.close(); }
+});
+test("an empty new device reports no local replacement before joining the discovered dataset", async () => {
+  const cloud = new Cloud(), desktop = device(cloud, true), phone = device(cloud);
+  try {
+    const p = await desktop.sync.prepareEnrollment();
+    await desktop.sync.confirmEnrollment(p.token, p.secret.slice(-8));
+    const preview = await phone.sync.previewDiscoveredJoin(p.secret);
+    assert.equal(preview.replacing, false);
+    await phone.sync.confirmJoin(preview.token, true);
+    assert.equal((await phone.restart().startSync()).action, "synced");
+  } finally { desktop.db.close(); phone.db.close(); }
+});
+test("missing and duplicate datasets stop discovery without changing desktop records or its key", async () => {
+  const cloud = new Cloud(), desktop = device(cloud, true);
+  try {
+    const p = await desktop.sync.prepareEnrollment();
+    await desktop.sync.confirmEnrollment(p.token, p.secret.slice(-8));
+    const before = createBackup(desktop.db, config).data, key = desktop.keys.keys.get(p.connection.datasetId)!.slice();
+    const folder = cloud.files.get(p.connection.folderId)!;
+    cloud.files.delete(folder.id);
+    await assert.rejects(() => desktop.sync.startSync(), /missing|not found|cannot find/i);
+    assert.deepEqual(createBackup(desktop.db, config).data, before);
+    cloud.files.set(folder.id, folder);
+    await cloud.createFolder("second-folder", "Financial Life", "other-dataset");
+    await assert.rejects(() => desktop.sync.startSync(), /multiple|more than one/i);
+    assert.deepEqual(createBackup(desktop.db, config).data, before);
+    assert.deepEqual(desktop.keys.keys.get(p.connection.datasetId), key);
+  } finally { desktop.db.close(); }
+});
+test("changing Google accounts after discovery or restart cannot publish or join a dataset", async () => {
+  const cloud = new Cloud(), desktop = device(cloud, true), phone = device(cloud, true);
+  try {
+    const result = await desktop.sync.startSync();
+    if (result.action !== "create") throw new Error("Expected creation");
+    cloud.account = "different-google-account";
+    await assert.rejects(() => desktop.sync.confirmEnrollment(result.token, result.secret.slice(-8)), /Google account/i);
+    assert.equal(cloud.files.size, 0);
+    cloud.account = "google-owner";
+    await desktop.sync.confirmEnrollment(result.token, result.secret.slice(-8));
+    const preview = await phone.sync.previewDiscoveredJoin(result.secret);
+    const before = createBackup(phone.db, config).data;
+    cloud.account = "different-google-account";
+    await assert.rejects(() => phone.restart().confirmJoin(preview.token, true), /Google account/i);
+    await assert.rejects(() => desktop.restart().startSync(), /Google account/i);
+    assert.deepEqual(createBackup(phone.db, config).data, before);
+  } finally { desktop.db.close(); phone.db.close(); }
+});
+test("a dataset published after creation preview prevents a second dataset from being created", async () => {
+  const cloud = new Cloud(), left = device(cloud, true), right = device(cloud, true);
+  try {
+    const a = await left.sync.startSync(), b = await right.sync.startSync();
+    if (a.action !== "create" || b.action !== "create") throw new Error("Expected creation previews");
+    await left.sync.confirmEnrollment(a.token, a.secret.slice(-8));
+    await assert.rejects(() => right.sync.confirmEnrollment(b.token, b.secret.slice(-8)), /already|existing|changed|another/i);
+    assert.equal(right.sync.status().enrolled, false);
+    assert.equal((await cloud.findFolders()).length, 1);
+    assert.equal((await right.sync.startSync()).action, "unlock");
+  } finally { left.db.close(); right.db.close(); }
+});
+test("an account change cannot preview or commit a replacement generation", async () => {
+  const cloud = new Cloud(), desktop = device(cloud, true);
+  try {
+    const creation = await desktop.sync.startSync();
+    if (creation.action !== "create") throw new Error("Expected creation");
+    await desktop.sync.confirmEnrollment(creation.token, creation.secret.slice(-8));
+    const replacement = await desktop.sync.prepareReplacement("local");
+    const generation = desktop.sync.status().generationId;
+    const before = createBackup(desktop.db, config).data;
+    cloud.account = "different-google-account";
+    await assert.rejects(() => desktop.sync.prepareReplacement("local"), /Google account/i);
+    await assert.rejects(() => desktop.sync.publishReplacement(replacement.token, true), /Google account/i);
+    assert.equal(desktop.sync.status().generationId, generation);
+    assert.deepEqual(createBackup(desktop.db, config).data, before);
+  } finally { desktop.db.close(); }
+});
+test("cancelled creation or unlock releases the unconnected Google account binding", async () => {
+  const cloud = new Cloud(), first = device(cloud, true), second = device(cloud);
+  try {
+    const creation = await first.sync.startSync();
+    if (creation.action !== "create") throw new Error("Expected creation");
+    await first.sync.cancelSetup(creation.token);
+    cloud.account = "other-owner";
+    const retried = await first.sync.startSync();
+    if (retried.action !== "create") throw new Error("Expected new account creation");
+    await first.sync.confirmEnrollment(retried.token, retried.secret.slice(-8));
+    assert.equal((await second.sync.startSync()).action, "unlock");
+    await second.sync.cancelSetup();
+    cloud.account = "another-owner";
+    assert.equal((await second.sync.startSync()).action, "unlock");
+    assert.equal(second.sync.status().enrolled, false);
+    assert.equal(first.keys.keys.has(creation.connection.datasetId), false);
+  } finally { first.db.close(); second.db.close(); }
+});
+test("joining and replacement retain Google account protection across replica reset", async () => {
+  const cloud = new Cloud(), desktop = device(cloud, true), phone = device(cloud);
+  try {
+    const creation = await desktop.sync.startSync();
+    if (creation.action !== "create") throw new Error("Expected creation");
+    await desktop.sync.confirmEnrollment(creation.token, creation.secret.slice(-8));
+    await assert.rejects(() => desktop.sync.cancelSetup(), /setup preview/i);
+    const preview = await phone.sync.previewDiscoveredJoin(creation.secret);
+    await phone.sync.confirmJoin(preview.token, true);
+    const before = createBackup(phone.db, config).data;
+    cloud.account = "other-owner";
+    await assert.rejects(() => phone.restart().startSync(), /Google account/i);
+    cloud.account = "google-owner";
+    const replacement = await desktop.sync.prepareReplacement("local");
+    await desktop.sync.publishReplacement(replacement.token, true);
+    cloud.account = "other-owner";
+    await assert.rejects(() => desktop.restart().startSync(), /Google account/i);
+    assert.deepEqual(createBackup(phone.db, config).data, before);
+  } finally { desktop.db.close(); phone.db.close(); }
+});
+test("an interrupted unmarked legacy folder resumes with its original dataset and key", async () => {
+  const cloud = new Cloud(), desktop = device(cloud, true);
+  try {
+    const p = await desktop.sync.prepareEnrollment();
+    cloud.afterCreate = async () => { throw new Error("Interrupted initial upload"); };
+    await assert.rejects(() => desktop.sync.confirmEnrollment(p.token, p.secret.slice(-8)), /Interrupted/);
+    cloud.afterCreate = null;
+    delete cloud.files.get(p.connection.folderId)!.appProperties;
+    const originalKey = desktop.keys.keys.get(p.connection.datasetId)!.slice();
+    assert.equal([...cloud.files.values()].some((f) => f.name.startsWith("generation-")), false);
+    const retried = await desktop.restart().startSync();
+    assert.equal(retried.action, "synced");
+    assert.equal(desktop.sync.status().datasetId, p.connection.datasetId);
+    assert.equal((await cloud.findFolders()).length, 1);
+    assert.deepEqual(desktop.keys.keys.get(p.connection.datasetId), originalKey);
+    assert.deepEqual(createBackup(desktop.db, config).data, fixture.data);
+  } finally { desktop.db.close(); }
+});
+test("simultaneous creation reservations report ambiguity and retain both local datasets and keys", async () => {
+  const cloud = new Cloud(), left = device(cloud, true), right = device(cloud, true);
+  try {
+    const a = await left.sync.startSync(), b = await right.sync.startSync();
+    if (a.action !== "create" || b.action !== "create") throw new Error("Expected creation previews");
+    let reservations = 0, release!: () => void;
+    const gate = new Promise<void>((r) => { release = r; });
+    cloud.afterFolder = async () => { if (++reservations === 2) release(); await gate; };
+    const results = await Promise.allSettled([
+      left.sync.confirmEnrollment(a.token, a.secret.slice(-8)),
+      right.sync.confirmEnrollment(b.token, b.secret.slice(-8)),
+    ]);
+    assert.deepEqual(results.map((r) => r.status), ["rejected", "rejected"]);
+    assert.deepEqual(createBackup(left.db, config).data, fixture.data);
+    assert.deepEqual(createBackup(right.db, config).data, fixture.data);
+    assert.ok(left.keys.keys.get(a.connection.datasetId));
+    assert.ok(right.keys.keys.get(b.connection.datasetId));
+  } finally { left.db.close(); right.db.close(); }
+});
 class Vault {
   keys = new Map<string, Uint8Array>();
   async getKey(id: string) {

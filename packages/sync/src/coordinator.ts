@@ -42,6 +42,7 @@ import {
 } from "./replica-store.ts";
 import { downloadSnapshot, publishedBatches, uploadPending } from "./remote.ts";
 import type { Connection, Drive, Snapshot } from "./remote.ts";
+import { discoverDataset } from "./discovery.ts";
 
 export interface KeyStore {
   getKey(datasetId: string): Promise<Uint8Array | null>;
@@ -200,6 +201,40 @@ export function createCoordinator(options: Options) {
   async function newId() {
     return hex(await crypto.randomBytes(16));
   }
+  async function inspectDiscovery(expected?: Connection, allowMissing = false) {
+    const account = await drive.accountId();
+    const retained = property<string>(db, "googleAccount");
+    if (retained && retained !== account)
+      throw new Error("The Google account changed. Sign in to the original Google account and retry. Local records were retained.");
+    const pending = property<boolean>(db, "initialPublicationPending") ? expected : undefined;
+    const found = await discoverDataset(drive, expected?.webClientId ?? options.webClientId, pending);
+    if (expected && (!found || found.datasetId !== expected.datasetId || found.folderId !== expected.folderId)) {
+      if (found || !allowMissing)
+        throw new Error("The connected dataset is missing or another dataset was found. Check the Google account and restore access to the original Drive folder. Local records were retained.");
+    }
+    putProperty(db, "googleAccount", account);
+    return found;
+  }
+  async function startSync() {
+    return run(async () => {
+      const current = connection();
+      const found = await inspectDiscovery(current, !!property<boolean>(db, "initialPublicationPending"));
+      if (current)
+        return { action: "synced" as const, status: await performSync() };
+      requireNoRecordConflict();
+      if (found) return { action: "unlock" as const };
+      return { action: "create" as const, ...await prepareEnrollmentOperation() };
+    });
+  }
+  async function previewDiscoveredJoin(secret: string) {
+    return run(async () => {
+      requireNoRecordConflict();
+      const found = await inspectDiscovery(connection());
+      if (!found)
+        throw new Error("No synchronized dataset was found. Choose Sync now to create one.");
+      return previewJoinOperation(found, secret);
+    });
+  }
   async function keyFor(c: Connection) {
     const key = await keys.getKey(c.datasetId);
     if (!key)
@@ -311,7 +346,7 @@ export function createCoordinator(options: Options) {
       typeof c.webClientId !== "string" ||
       !/^\d+-[a-zA-Z0-9_-]+\.apps\.googleusercontent\.com$/.test(c.webClientId)
     )
-      throw new Error("Choose a valid Financial Life sync connection file");
+      throw new Error("Financial Life sync connection metadata is invalid");
     return { ...c } as Connection;
   }
   function bind(c: Connection, generation: Generation, key: Uint8Array) {
@@ -319,6 +354,11 @@ export function createCoordinator(options: Options) {
     putProperty(db, "generation", generation);
     putProperty(db, "keyFingerprint", sha256(hex(key)));
     putProperty(db, "instanceEpoch", datasetGeneration(db));
+  }
+  function resetForReplacement() {
+    const account = property<string>(db, "googleAccount");
+    resetReplicaState(db);
+    if (account) putProperty(db, "googleAccount", account);
   }
   function initializeGeneration(
     c: Connection,
@@ -331,7 +371,7 @@ export function createCoordinator(options: Options) {
     db.transaction(() => {
       if (replace) {
         archiveReplica(db, capture());
-        resetReplicaState(db);
+        resetForReplacement();
       }
       enrollReplica(db, id, emptyBackup(backup), []);
       if (replace) applyReplica(db, backup, [], replicaToken(db), validate);
@@ -350,37 +390,38 @@ export function createCoordinator(options: Options) {
     }).immediate();
   }
   async function prepareEnrollment() {
-    return run(async () => {
-      if (replicaStatus(db).enrolled)
-        throw new Error("This device is already enrolled");
-      await discardSetupPreviews();
-      const id = await newId(),
-        key = await crypto.randomBytes(32),
-        c = validateConnection({
-          version: 1,
-          datasetId: id,
-          folderId: await drive.allocateId(),
-          webClientId: options.webClientId,
-        });
-      const pending: Enrollment = {
-        token: await newId(),
-        connection: c,
-        generationId: await newId(),
-        fingerprint: fingerprint(),
-        keyFingerprint: sha256(hex(key)),
-      };
-      putProperty(db, "pendingEnrollment", pending);
-      await keys.setKey(id, key);
-      setProgress(
-        "preparing",
-        "Save the recovery secret separately before publishing",
-      );
-      return {
-        token: pending.token,
-        secret: formatRecoverySecret(key),
-        connection: c,
-      };
-    });
+    return run(prepareEnrollmentOperation);
+  }
+  async function prepareEnrollmentOperation() {
+    if (replicaStatus(db).enrolled)
+      throw new Error("This device is already enrolled");
+    await discardSetupPreviews();
+    const id = await newId(),
+      key = await crypto.randomBytes(32),
+      c = validateConnection({
+        version: 1,
+        datasetId: id,
+        folderId: await drive.allocateId(),
+        webClientId: options.webClientId,
+      });
+    const pending: Enrollment = {
+      token: await newId(),
+      connection: c,
+      generationId: await newId(),
+      fingerprint: fingerprint(),
+      keyFingerprint: sha256(hex(key)),
+    };
+    putProperty(db, "pendingEnrollment", pending);
+    await keys.setKey(id, key);
+    setProgress(
+      "preparing",
+      "Save the recovery secret separately before publishing",
+    );
+    return {
+      token: pending.token,
+      secret: formatRecoverySecret(key),
+      connection: c,
+    };
   }
   async function confirmEnrollment(token: string, suffix: string) {
     return run(async () => {
@@ -398,6 +439,8 @@ export function createCoordinator(options: Options) {
         );
       if (p.fingerprint !== fingerprint())
         throw new Error("Financial records changed; prepare enrollment again");
+      if (property<string>(db, "googleAccount") && await inspectDiscovery())
+        throw new Error("Another dataset already exists. Choose Sync now and unlock the existing dataset instead.");
       const backup = capture();
       initializeGeneration(
         p.connection,
@@ -412,42 +455,43 @@ export function createCoordinator(options: Options) {
     });
   }
   async function previewJoin(raw: unknown, secret: string) {
-    return run(async () => {
-      requireNoRecordConflict();
-      const c = validateConnection(raw),
-        key = parseRecoverySecret(secret),
-        snapshot = await downloadSnapshot(db, drive, crypto, key, c);
-      checkKnown(snapshot, c);
-      if (snapshot.selection.status !== "ready")
-        throw new Error(
-          "Shared generations are incomplete or conflicted. Resolve them on a connected device first.",
-        );
-      const generation = snapshot.selection.generation,
-        result = candidate(snapshot, generation);
-      await discardSetupPreviews();
-      const newKey = (await keys.getKey(c.datasetId)) === null;
-      const p: Join = {
-        token: await newId(),
-        connection: c,
-        fingerprint: fingerprint(),
-        remoteFingerprint: remoteFingerprint(snapshot, generation),
-        newKey,
-      };
-      putProperty(db, "pendingJoin", p);
-      await keys.setKey(c.datasetId, key);
-      return {
-        token: p.token,
-        replacing: Object.values(capture().data).some(
-          (rows) => rows.length > 0,
-        ),
-        counts: Object.fromEntries(
-          Object.entries(result.backup.data).map(([t, rows]) => [
-            t,
-            rows.length,
-          ]),
-        ),
-      };
-    });
+    return run(() => previewJoinOperation(raw, secret));
+  }
+  async function previewJoinOperation(raw: unknown, secret: string) {
+    requireNoRecordConflict();
+    const c = validateConnection(raw),
+      key = parseRecoverySecret(secret),
+      snapshot = await downloadSnapshot(db, drive, crypto, key, c);
+    checkKnown(snapshot, c);
+    if (snapshot.selection.status !== "ready")
+      throw new Error(
+        "Shared generations are incomplete or conflicted. Resolve them on a connected device first.",
+      );
+    const generation = snapshot.selection.generation,
+      result = candidate(snapshot, generation);
+    await discardSetupPreviews();
+    const newKey = (await keys.getKey(c.datasetId)) === null;
+    const p: Join = {
+      token: await newId(),
+      connection: c,
+      fingerprint: fingerprint(),
+      remoteFingerprint: remoteFingerprint(snapshot, generation),
+      newKey,
+    };
+    putProperty(db, "pendingJoin", p);
+    await keys.setKey(c.datasetId, key);
+    return {
+      token: p.token,
+      replacing: Object.values(capture().data).some(
+        (rows) => rows.length > 0,
+      ),
+      counts: Object.fromEntries(
+        Object.entries(result.backup.data).map(([t, rows]) => [
+          t,
+          rows.length,
+        ]),
+      ),
+    };
   }
   async function confirmJoin(token: string, confirmed: boolean) {
     return run(async () => {
@@ -455,6 +499,7 @@ export function createCoordinator(options: Options) {
       const p = property<Join>(db, "pendingJoin");
       if (!confirmed || !p || p.token !== token)
         throw new Error("Confirm the replacement and retained recovery copy");
+      if (property<string>(db, "googleAccount")) await inspectDiscovery(p.connection);
       const key = await keys.getKey(p.connection.datasetId);
       if (!key)
         throw new Error("The recovery secret is missing from secure storage");
@@ -478,7 +523,7 @@ export function createCoordinator(options: Options) {
         result = candidate(snapshot, generation);
       db.transaction(() => {
         archiveReplica(db, capture());
-        resetReplicaState(db);
+        resetForReplacement();
         enrollReplica(db, generation, emptyBackup(result.backup), []);
         ingest(db, publishedBatches(snapshot, generation), snapshot.documents);
         applyReplica(
@@ -519,6 +564,9 @@ export function createCoordinator(options: Options) {
   async function performSync() {
     const c = connection();
     if (!c) throw new Error("Financial sync is not connected");
+    const discovered = !!property<string>(db, "googleAccount");
+    if (discovered)
+      await inspectDiscovery(c, !!property<boolean>(db, "initialPublicationPending"));
     const key = await keyFor(c);
     setProgress("syncing", "Exchanging encrypted changes");
     if (property<string>(db, "instanceEpoch") !== datasetGeneration(db))
@@ -527,7 +575,8 @@ export function createCoordinator(options: Options) {
         { localReplacement: true },
       );
     if (property<boolean>(db, "initialPublicationPending")) {
-      await drive.createFolder(c.folderId, "Financial Life");
+      await drive.createFolder(c.folderId, "Financial Life", c.datasetId);
+      if (discovered) await inspectDiscovery(c);
       await uploadPending(db, drive, crypto, key, c);
       putProperty(db, "initialPublicationPending", false);
     }
@@ -639,6 +688,7 @@ export function createCoordinator(options: Options) {
       stageDocument(db, publication);
     }
     await uploadPending(db, drive, crypto, key, c);
+    if (discovered) await inspectDiscovery(c);
     const local = replicaStatus(db);
     if (!local.blocked)
       setProgress(
@@ -758,6 +808,7 @@ export function createCoordinator(options: Options) {
       requireNoRecordConflict();
       const c = connection();
       if (!c) throw new Error("Financial sync is not connected");
+      if (property<string>(db, "googleAccount")) await inspectDiscovery(c);
       const key = await keyFor(c),
         snapshot = await downloadSnapshot(db, drive, crypto, key, c);
       checkKnown(snapshot, c);
@@ -797,6 +848,7 @@ export function createCoordinator(options: Options) {
       const p = property<Replacement>(db, "pendingReplacement");
       if (!p || p.token !== token || !confirmed)
         throw new Error("Confirm the shared replacement and recovery copy");
+      if (property<string>(db, "googleAccount")) await inspectDiscovery(p.connection);
       const key = await keyFor(p.connection),
         snapshot = await downloadSnapshot(db, drive, crypto, key, p.connection);
       checkKnown(snapshot, p.connection);
@@ -834,27 +886,31 @@ export function createCoordinator(options: Options) {
       return performSync();
     });
   }
-  async function cancelSetup(token: string) {
+  async function cancelSetup(token?: string) {
     return run(async () => {
       const enrollment = property<Enrollment>(db, "pendingEnrollment"),
         join = property<Join>(db, "pendingJoin"),
         replacement = property<Replacement>(db, "pendingReplacement");
       const s = replicaStatus(db);
-      if (enrollment?.token === token && !s.enrolled) {
+      if (token === undefined && !s.enrolled) {
+        await discardSetupPreviews();
+      } else if (enrollment && enrollment.token === token && !s.enrolled) {
         await keys.deleteKey(enrollment.connection.datasetId);
         deleteProperty(db, "pendingEnrollment");
-      } else if (join?.token === token) {
+      } else if (join && join.token === token) {
         if (join.newKey && s.datasetId !== join.connection.datasetId)
           await keys.deleteKey(join.connection.datasetId);
         deleteProperty(db, "pendingJoin");
-      } else if (replacement?.token === token)
+      } else if (replacement && replacement.token === token)
         deleteProperty(db, "pendingReplacement");
       else throw new Error("This setup preview is no longer available");
-      if (!s.enrolled)
+      if (!s.enrolled) {
+        deleteProperty(db, "googleAccount");
         setProgress(
           "not-connected",
           "Financial synchronization is not connected",
         );
+      }
       return status();
     });
   }
@@ -907,6 +963,8 @@ export function createCoordinator(options: Options) {
     status,
     connection,
     prepareEnrollment,
+    startSync,
+    previewDiscoveredJoin,
     confirmEnrollment,
     previewJoin,
     confirmJoin,

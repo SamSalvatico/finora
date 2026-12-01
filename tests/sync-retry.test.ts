@@ -1,8 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { nodeCrypto } from "../packages/sync/src/node-crypto.ts";
-import { makeBatch, canonical } from "../packages/sync/src/protocol.ts";
-import { seal, openCollection } from "../packages/sync/src/crypto.ts";
+import { makeBatch } from "../packages/sync/src/protocol.ts";
 import { freezeEnvelope } from "../packages/sync/src/pending.ts";
 import {
   assertDriveScopes,
@@ -10,27 +9,6 @@ import {
 } from "../packages/sync/src/scopes.ts";
 const key = new Uint8Array(32).fill(1),
   identity = { datasetId: "dataset", generationId: "generation" };
-test("immutable discovery rejects two encrypted representations of one logical batch", async () => {
-  const batch = makeBatch(identity, [], []),
-    a = await seal(nodeCrypto, key, batch),
-    b = await seal(nodeCrypto, key, batch);
-  assert.equal(
-    (
-      await openCollection(
-        nodeCrypto,
-        key,
-        [canonical(a), canonical(a)],
-        identity,
-      )
-    ).length,
-    1,
-  );
-  await assert.rejects(
-    () =>
-      openCollection(nodeCrypto, key, [canonical(a), canonical(b)], identity),
-    /different immutable/,
-  );
-});
 test("pending replies retain exact encrypted bytes when switching A to B to A or retrying after interruption", async () => {
   const files = new Map<string, string>(),
     store = {
