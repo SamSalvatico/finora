@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { BackHandler, StatusBar, useColorScheme, useWindowDimensions, View } from 'react-native';
 import { Appbar, BottomNavigation, Drawer, PaperProvider, Text, Button, useTheme } from 'react-native-paper';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import type { Database } from '@financial-life/data/database';
 import { readConfiguration } from './src/storage';
@@ -46,4 +47,4 @@ function Companion(){
     </View>
   </View>;
 }
-export default function App(){const dark=useColorScheme()==='dark';return <SafeAreaProvider><PaperProvider theme={ledgerTheme(dark)} settings={{icon:props=><MaterialCommunityIcons {...props} name={props.name as any}/>}}><StatusBar barStyle={dark?'light-content':'dark-content'}/><Companion/></PaperProvider></SafeAreaProvider>;}
+export default function App(){const dark=useColorScheme()==='dark';return <GestureHandlerRootView style={{flex:1}}><SafeAreaProvider><PaperProvider theme={ledgerTheme(dark)} settings={{icon:props=><MaterialCommunityIcons {...props} name={props.name as any}/>}}><StatusBar barStyle={dark?'light-content':'dark-content'}/><Companion/></PaperProvider></SafeAreaProvider></GestureHandlerRootView>;}
