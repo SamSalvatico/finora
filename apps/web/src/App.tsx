@@ -33,7 +33,7 @@ export function App(){
   window.addEventListener('focus',check);const timer=window.setInterval(check,5000);void refresh();
   return()=>{window.removeEventListener('dataset-replaced',replaced);window.removeEventListener('storage',storage);window.removeEventListener('focus',check);clearInterval(timer);};
  },[]);
- if(!epoch)return <main><h1>Financial Life</h1>{bootError?<><p role="alert">{bootError}</p><button onClick={()=>void refresh()}>Retry loading data</button></>:<p role="status">Loading saved data…</p>}</main>;
+ if(!epoch)return <main><h1><img className="brand-logo" src="/brand/finora-horizontal-graphite.svg" width="160" height="43" alt="Finora"/></h1>{bootError?<><p role="alert">{bootError}</p><button onClick={()=>void refresh()}>Retry loading data</button></>:<p role="status">Loading saved data…</p>}</main>;
  return <>{message&&<p className="notice" role="status">{message}</p>}<Workspace key={epoch} initialView={activeView} onViewChange={setActiveView}/></>;
 }
 function Workspace({initialView,onViewChange}:{initialView:View;onViewChange:(v:View)=>void}) {
@@ -82,14 +82,14 @@ function Workspace({initialView,onViewChange}:{initialView:View;onViewChange:(v:
         Skip to content
       </a>
       <header className="app-header">
-        <span className="wordmark">Financial Life</span>
+        <img className="brand-logo" src="/brand/finora-symbol-yellow.svg" width="40" height="40" alt="Finora"/>
         <span className="local-label">Local records · EUR</span>
         <button className="navigation-toggle" aria-expanded={navigationOpen} aria-controls="main-navigation" onClick={() => setNavigationOpen(!navigationOpen)}>Menu</button>
       </header>
       <fieldset disabled={pending} className="app-interactions">
         <div className="app-layout">
           <nav id="main-navigation" aria-label="Main navigation" className={navigationOpen ? "navigation-open" : ""}>
-            <span className="nav-brand wordmark">Financial Life</span>
+            <img className="nav-brand brand-logo" src="/brand/finora-horizontal-on-dark.svg" width="160" height="43" alt="Finora"/>
             {([
               ["Portfolio", [["reports", "Reports"], ["planning", "Planning"]]],
               ["Records", [["transactions", "Transactions"], ["income", "Investment income"], ["cash", "Cash snapshots"], ["prices", "Prices"], ["calendar", "Calendar"]]],

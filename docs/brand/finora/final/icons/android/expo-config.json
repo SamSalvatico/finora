@@ -1,0 +1,12 @@
+{
+  "expo": {
+    "icon": "./launcher-icon.png",
+    "android": {
+      "adaptiveIcon": {
+        "foregroundImage": "./adaptive-foreground.png",
+        "backgroundColor": "#F4D53F",
+        "monochromeImage": "./monochrome.png"
+      }
+    }
+  }
+}

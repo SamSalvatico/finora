@@ -1,12 +1,13 @@
 {
   "expo": {
-    "name": "Financial Life",
+    "name": "Finora",
     "slug": "financial-life-companion",
     "version": "0.1.0",
     "platforms": [
       "android"
     ],
     "userInterfaceStyle": "automatic",
+    "icon": "./assets/icons/launcher-icon.png",
     "updates": {
       "enabled": false
     },
@@ -14,7 +15,12 @@
       "package": "app.financiallife.companion",
       "versionCode": 1,
       "allowBackup": false,
-      "predictiveBackGestureEnabled": true
+      "predictiveBackGestureEnabled": true,
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/icons/adaptive-foreground.png",
+        "backgroundColor": "#F4D53F",
+        "monochromeImage": "./assets/icons/monochrome.png"
+      }
     },
     "plugins": [
       "expo-sqlite",

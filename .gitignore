@@ -7,6 +7,14 @@ dist/
 playwright-report/
 test-results/
 
+# Local agent skill installations and lock file.
+/.agents/
+/skills-lock.json
+
+# Keep only the approved final Finora kit under version control.
+/docs/brand/finora/*
+!/docs/brand/finora/final/
+
 .env
 .env.*
 !.env.sample

@@ -181,10 +181,9 @@ a {
   background: var(--surface);
   gap: var(--space-4);
 }
-.wordmark {
-  font-weight: 700;
-  font-size: 1.3rem;
-  letter-spacing: -0.03em;
+.brand-logo {
+  display: block;
+  object-fit: contain;
 }
 .local-label {
   color: var(--accent);
@@ -1068,7 +1067,7 @@ button.primary:hover:not(:disabled), button.primary:active:not(:disabled) { back
 .app-header { display: none; }
 .app-layout { grid-template-columns: 224px minmax(0, 1fr); min-height: 100vh; }
 #main-navigation { background: var(--graphite); border: 0; color: #fff; padding: 28px 18px; }
-.nav-brand { display: block; margin: 0 12px 30px; }
+.nav-brand { margin: 0 0 30px; }
 .nav-group + .nav-group { margin-top: 24px; }
 #main-navigation .nav-label { color: #adb2c0; font-weight: 400; margin-bottom: 8px; }
 #main-navigation button { color: #d9dce5; padding: 12px 14px; border-radius: 12px; font-size: .9rem; }

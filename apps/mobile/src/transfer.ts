@@ -10,7 +10,7 @@ export async function pickBackup(): Promise<unknown|null> {
   try {
     if(file.size>64*1024*1024)throw new Error('This file exceeds the 64 MiB phone import limit. Use a smaller financial backup.');
     return parseBackupDocument(await file.text());
-  }catch(error){if(error instanceof SyntaxError)throw new Error('The selected file is not valid JSON. Select a Financial Life backup.');throw error;}
+  }catch(error){if(error instanceof SyntaxError)throw new Error('The selected file is not valid JSON. Select a Finora backup.');throw error;}
   finally {if(file.uri.startsWith(Paths.cache.uri))file.delete();}
 }
 export const shareBackup=(backup:PortableBackup,label='backup')=>shareJson(backup,label);
