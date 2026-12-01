@@ -14,9 +14,9 @@ import { today } from '../storage';
 import type { EditRequest } from './Records';
 import { updateForm } from '../forms';
 import type { Form } from '../forms';
-function initialForm({kind,row}:EditRequest):Form {
+function initialForm({kind,row,prefill}:EditRequest):Form {
   const defaults:Form=kind==='accounts'?{name:'',institution:'',kind:'broker',holdsCash:true,trackingStart:'',trackingEnd:''}:kind==='instruments'?{name:'',isin:'',assetType:'etf',exposure:'unspecified',quotation:'per-unit',market:'',defaultBrokerId:'',eodhdTicker:'',eodhdExchange:'',eodhdQuotationConfirmed:false}:kind==='cash'?{accountId:'',date:today(),balance:''}:{accountId:'',instrumentId:'',date:today(),action:'buy',quantity:'',quote:'',fee:'0',actualTotal:'',note:'',transactionRef:'',cashAdjustment:false};
-  return {...defaults,...Object.fromEntries(Object.entries(row??{}).map(([key,value])=>[key,value??'']))} as Form;
+  return {...defaults,...prefill,...Object.fromEntries(Object.entries(row??{}).map(([key,value])=>[key,value??'']))} as Form;
 }
 export function Editor({db,request,onClose,onSaved}:{db:Database;request:EditRequest;onClose:()=>void;onSaved:()=>void}) {
   const [initial]=useState(()=>initialForm(request)),[form,setForm]=useState(initial),[error,setError]=useState(''),[busy,setBusy]=useState(false);
@@ -29,7 +29,7 @@ export function Editor({db,request,onClose,onSaved}:{db:Database;request:EditReq
   function close(){if(dirty)confirm('Discard changes?','Your unsaved changes will be lost.',onClose);else onClose();}
   useEffect(()=>{const sub=BackHandler.addEventListener('hardwareBackPress',()=>{close();return true;});return()=>sub.remove();},[dirty]);
   const set=(key:string,value:string|boolean)=>setForm(f=>updateForm(f,key,value));
-  const field=(key:string,label:string,decimal=false)=><Field key={key} label={label} value={String(form[key]??'')} decimal={decimal} onChange={value=>set(key,value)}/>;
+  const field=(key:string,label:string,decimal=false)=><Field key={key} label={label} value={String(form[key]??'')} decimal={decimal} date={key==='date'?'required':key==='trackingStart'||key==='trackingEnd'?'optional':undefined} onChange={value=>set(key,value)}/>;
   const choice=(key:string,label:string,options:{value:string;label:string}[])=>(key==='accountId'||key==='instrumentId')?<SearchChoice label={label} value={String(form[key])} options={options} onChange={value=>set(key,value)}/>:<Choice label={label} value={String(form[key])} options={options} onChange={value=>set(key,value)}/>;
   const check=(key:string,label:string)=><Checkbox.Item label={label} status={form[key]?'checked':'unchecked'} onPress={()=>set(key,!form[key])} style={{minHeight:48}}/>;
   function apply(remove=false){

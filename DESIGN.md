@@ -241,6 +241,9 @@ Keep visible focus on web controls. Disabled controls retain their label. Native
 Keep visible, associated labels and regular-weight values. Use shared error and help patterns. Connect web help with `aria-describedby` when it guides input.
 Native account and instrument selectors open searchable lists in a native modal with a separate accessibility boundary and keyboard avoidance.
 Each selection shows its full label; empty results provide a clear next step. Android amount fields use the numeric keyboard.
+Native date fields retain typed entry and add a calendar button. The button opens the Android date picker without opening the keyboard.
+Confirm applies the selected date. Cancel preserves the current value. Optional account tracking dates also offer Clear.
+Keep calendar dates in local YYYY-MM-DD form.
 Use Buy and Sell segments for transaction action. Preserve Redemption when an existing record uses it.
 Optional native details contain fees, settlement, reference, note, and the transaction cash adjustment. Closing details preserves values.
 
@@ -260,9 +263,15 @@ Web editable dates support direct typing, a native calendar button, and Alt+Down
 ### Native Overview
 
 Lead with tracked financial assets, investment value, and cash. A date disclosure changes the valuation date.
-Holding cards show account, quantity, and price date. Expanded details retain remaining cost, average cost, saved quote, and unrealized profit/loss.
-Cash remains grouped by account with snapshot dates. Keep allocation and total unrealized profit/loss below the holdings.
-Explain that saved observations are not live prices. Incomplete values retain known subtotals and explicit missing-data guidance.
+Keep the summary compact. Follow it with an economic exposure donut and labelled EUR values and percentages.
+Use distinct category hues, including orange cash, blue equity, and green government bonds. Narrow gaps separate adjacent slices.
+Keep category colors consistent across the donut, labels, history, and detail indicators. Use brighter category colors on dark surfaces.
+Tapping a slice or its label opens Portfolio details filtered to that exposure. Full holdings and cash lists stay in Portfolio details.
+Holding cards retain account, quantity, price date, remaining cost, average cost, saved quote, and unrealized profit/loss. Cash retains snapshot dates.
+Show total assets, investments, and cash over time. Default to 3M, with 1M, 3M, 6M, 1Y, and All controls.
+History inspection reveals exact dated amounts without changing the valuation date. Keep total unrealized profit/loss below the chart.
+Explain that saved observations are not live prices. Incomplete values retain known subtotals and a compact Review missing data action.
+Suppress unavailable allocation percentages and leave gaps in unknown history. Keep record and price repair actions in Portfolio details.
 
 ### Disclosures and feedback
 

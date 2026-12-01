@@ -12,12 +12,12 @@ import type { FetchRow } from '@financial-life/data/portable/prices';
 import { Page, Section, Field, Choice, Notice, Row, ErrorMessage, confirm } from '../components';
 import { today, saveConfiguration } from '../storage';
 const credentialKey='financial-life-eodhd-key';
-export function Prices({db,config,onChanged}:{db:Database;config:BackupConfiguration;onChanged:()=>void}) {
-  const [key,setKey]=useState(''),[keyStatus,setKeyStatus]=useState('Credentials are stored only on this phone.'),[date,setDate]=useState(today());
+export function Prices({db,config,onChanged,initialInstrument,initialDate}:{db:Database;config:BackupConfiguration;onChanged:()=>void;initialInstrument?:string;initialDate?:string}) {
+  const [key,setKey]=useState(''),[keyStatus,setKeyStatus]=useState('Credentials are stored only on this phone.'),[date,setDate]=useState(initialDate??today());
   const [gap,setGap]=useState(String(config.priceDateGapDays)),[stale,setStale]=useState(String(config.staleDays));
-  const [selected,setSelected]=useState<string[]>([]),[rows,setRows]=useState<FetchRow[]>([]),[review,setReview]=useState<ReturnType<typeof reviewPrices>|null>(null);
+  const [selected,setSelected]=useState<string[]>(initialInstrument?[initialInstrument]:[]),[rows,setRows]=useState<FetchRow[]>([]),[review,setReview]=useState<ReturnType<typeof reviewPrices>|null>(null);
   const [busy,setBusy]=useState(false),[error,setError]=useState(''),[message,setMessage]=useState(''),[saveId,setSaveId]=useState(Crypto.randomUUID);
-  const [manualInstrument,setManualInstrument]=useState(''),[quote,setQuote]=useState('');
+  const [manualInstrument,setManualInstrument]=useState(initialInstrument??''),[quote,setQuote]=useState('');
   const instruments=listRecords(db,'instruments'),readOnly=replicaStatus(db).blocked;
   async function run(action:()=>Promise<void>|void,financial=true){if(busy)return;setBusy(true);setError('');setMessage('');try{if(financial)await withFinancialWrite(db,action);else await action();}catch(e){setError(ErrorMessage(e));}finally{setBusy(false);}}
   function invalidate(){setReview(null);setRows([]);}
@@ -25,7 +25,7 @@ export function Prices({db,config,onChanged}:{db:Database;config:BackupConfigura
   return <Page>
     <Text variant="headlineSmall" accessibilityRole="header">Saved prices</Text>
     <Notice>Fetch quotes directly from EODHD. A fetch updates quote history but does not save a price observation. Review each quote before saving.</Notice>
-    <Field label="Price date (YYYY-MM-DD)" value={date} onChange={value=>{setDate(value);invalidate();}}/>
+    <Field label="Price date (YYYY-MM-DD)" value={date} date="required" onChange={value=>{setDate(value);invalidate();}}/>
     <Section title="Instruments to fetch">
       {instruments.length===0&&<Notice>Add instruments in Records, including pricing listings and quotation confirmation.</Notice>}
       {instruments.map(i=><Checkbox.Item key={i.id} label={`${i.name} · ${i.eodhdTicker&&i.eodhdExchange?i.eodhdTicker+'.'+i.eodhdExchange:'No pricing listing'}`} status={selected.includes(i.id)?'checked':'unchecked'} disabled={busy} onPress={()=>{setSelected(ids=>ids.includes(i.id)?ids.filter(id=>id!==i.id):[...ids,i.id]);invalidate();}}/>)}

@@ -19,28 +19,30 @@ const routes=[{key:'overview',title:'Overview',focusedIcon:'chart-box-outline'},
 function Companion(){
   const theme=useTheme();
   const [startup,setStartup]=useState<{db?:Database;error?:string}>({}),[index,setIndex]=useState(0),[revision,setRevision]=useState(0),[edit,setEdit]=useState<EditRequest|null>(null);
+  const [priceRequest,setPriceRequest]=useState<{instrumentId:string;date:string}|null>(null);
   const insets=useSafeAreaInsets(),expanded=useWindowDimensions().width>=840;
   useEffect(()=>{try{setStartup({db:openCompanionDatabase()});}catch(e){setStartup({error:ErrorMessage(e)});}},[]);
   useEffect(()=>{if(edit)return;const subscription=BackHandler.addEventListener('hardwareBackPress',()=>{if(index===0)return false;setIndex(0);return true;});return()=>subscription.remove();},[index,edit]);
   const db=startup.db;
   if(!db)return <View style={[styles.page,{paddingTop:insets.top+24}]}><Text variant="headlineMedium">Financial Life</Text><Text accessibilityRole="alert">{startup.error??'Opening local records…'}</Text>{startup.error&&<Button onPress={()=>{try{setStartup({db:openCompanionDatabase()});}catch(e){setStartup({error:ErrorMessage(e)});}}}>Retry opening database</Button>}</View>;
   const changed=()=>setRevision(v=>v+1),config=readConfiguration(db);
+  const navigate=(next:number)=>{setPriceRequest(null);setIndex(next);};
 
   return <View style={[styles.grow,{backgroundColor:theme.colors.background}]}>
     {edit&&<View style={{flex:1,paddingBottom:insets.bottom}}><Editor db={db} request={edit} onClose={()=>setEdit(null)} onSaved={()=>{setEdit(null);changed();}}/></View>}
     <View style={[styles.grow,edit?{display:'none'}:undefined]}>
     <Appbar.Header elevated={false} style={{backgroundColor:theme.colors.background}}>{index===4&&<Appbar.BackAction onPress={()=>setIndex(0)}/>}<Appbar.Content title={routes[index].title}/>{index!==4&&<Appbar.Action icon={mobileSync(db).status().blocked?'sync-alert':'sync'} accessibilityLabel={mobileSync(db).status().blocked?'Open Sync: needs a decision':'Open Sync'} onPress={()=>setIndex(4)}/>}</Appbar.Header>
     <View style={{flex:1,flexDirection:'row'}}>
-      {expanded&&<View style={{width:200,paddingTop:16}}>{routes.map((route,i)=><Drawer.Item key={route.key} label={route.title} icon={route.focusedIcon} active={index===i} onPress={()=>setIndex(i)}/>)}</View>}
+      {expanded&&<View style={{width:200,paddingTop:16}}>{routes.map((route,i)=><Drawer.Item key={route.key} label={route.title} icon={route.focusedIcon} active={index===i} onPress={()=>navigate(i)}/>)}</View>}
       <View style={styles.grow}>
-        {index===0&&<Overview key={'overview'+revision} db={db}/>}
+        <View style={[styles.grow,index!==0?{display:'none'}:undefined]}><Overview db={db} revision={revision} active={index===0&&!edit} onOpenRecords={()=>setIndex(1)} onAddCash={(accountId,date)=>setEdit({kind:'cash',prefill:{accountId,date}})} onOpenPrices={(instrumentId,date)=>{setPriceRequest({instrumentId,date});setIndex(2);}}/></View>
         {index===1&&<Records db={db} onEdit={setEdit}/>}
-        {index===2&&<Prices db={db} config={config} onChanged={changed}/>}
+        {index===2&&<Prices db={db} config={config} onChanged={changed} initialInstrument={priceRequest?.instrumentId} initialDate={priceRequest?.date}/>}
         {index===3&&<Transfer db={db} config={config} onChanged={changed}/>}
         <View style={[styles.grow,index!==4?{display:"none"}:undefined]}><Sync db={db} onChanged={changed}/></View>
       </View>
     </View>
-    {!expanded&&index!==4&&<BottomNavigation.Bar style={{backgroundColor:'#20232B'}} activeColor="#20232B" inactiveColor="#CDD1DA" activeIndicatorStyle={{backgroundColor:theme.colors.primaryContainer,borderRadius:10}} renderLabel={({route,focused})=><Text variant="labelMedium" style={{color:focused?theme.colors.primaryContainer:"#CDD1DA",textAlign:"center"}}>{route.title}</Text>} navigationState={{index,routes:routes.slice(0,4)}} onTabPress={({route})=>setIndex(routes.indexOf(route))} safeAreaInsets={{bottom:insets.bottom}} renderIcon={({route,color})=><MaterialCommunityIcons name={route.focusedIcon as any} size={24} color={color}/>}/>}
+    {!expanded&&index!==4&&<BottomNavigation.Bar style={{backgroundColor:'#20232B'}} activeColor="#20232B" inactiveColor="#CDD1DA" activeIndicatorStyle={{backgroundColor:theme.colors.primaryContainer,borderRadius:10}} renderLabel={({route,focused})=><Text variant="labelMedium" style={{color:focused?theme.colors.primaryContainer:"#CDD1DA",textAlign:"center"}}>{route.title}</Text>} navigationState={{index,routes:routes.slice(0,4)}} onTabPress={({route})=>navigate(routes.indexOf(route))} safeAreaInsets={{bottom:insets.bottom}} renderIcon={({route,color})=><MaterialCommunityIcons name={route.focusedIcon as any} size={24} color={color}/>}/>}
     </View>
   </View>;
 }

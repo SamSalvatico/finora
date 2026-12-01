@@ -38,14 +38,18 @@ The build script generates a personal signing key once. Keep both `apps/mobile/f
 
 ## Using the app
 
-- **Overview:** choose a valuation date. Read total tracked assets, cash by account, holdings, allocation and unrealized profit/loss. Saved price and cash dates remain visible. Missing inputs produce an incomplete valuation and known subtotal.
+- **Overview:** choose a valuation date. Read total tracked assets, an exposure donut, asset history, and unrealized profit/loss. History defaults to 3M; choose 1M, 3M, 6M, 1Y, or All. Tap a slice or label to open filtered Portfolio details. Details retain all holdings, cash accounts, and observation dates. Missing inputs show a known subtotal and a Review missing data action. Repair actions open the relevant price or cash-entry task.
 - **Records:** create, edit and delete accounts, instruments, cash snapshots and investment transactions. Search by visible fields or record ID. Transaction history and dependency checks apply before a write commits.
 - **Prices:** configure the device-local EODHD key, pricing listing and quotation convention. Select instruments and a price date. Fetch, inspect the existing and incoming quotes, then save explicitly. Cached quotes can be reviewed offline. Manual price observations are also available.
 - **Transfer:** export the complete dataset through Android sharing, or select a JSON backup for validated replacement. Review all counts and warnings. Confirm replacement explicitly. The previous dataset becomes the recovery copy.
 
+Date fields support typed YYYY-MM-DD entry and a calendar button. Set date applies the selected day; Cancel keeps the current value.
+Today beside each date field applies the device's current local calendar date as YYYY-MM-DD.
+Optional account tracking dates also offer Clear. Record changes still require Save.
+
 Cash snapshots remain independent of transactions. Optional transaction cash adjustments affect calculated cash only. Imported redemption transactions keep their action and can be edited without conversion into sales. Same-day order remains intact; use desktop to change that order.
 
-Historical reports, monthly review editing, allocation planning and bond-calendar editing remain desktop features. Their records and completion evidence remain in the phone dataset and its exports. An edit that affects a review marks affected current checks for review through the existing SQLite triggers. Historical completion evidence stays retained.
+The phone includes asset history in Overview. Other historical reports, monthly review editing, allocation planning and bond-calendar editing remain desktop features. Their records and completion evidence remain in the phone dataset and its exports. An edit that affects a review marks affected current checks for review through the existing SQLite triggers. Historical completion evidence stays retained.
 
 JSON exports contain unencrypted financial data. Provider credentials stay in Android SecureStore and never enter financial backups. Destination day settings remain unchanged during import. The phone accepts JSON files up to 64 MiB; malformed, corrupt or incompatible files cannot replace the dataset.
 
@@ -111,7 +115,7 @@ The first native test exposed missing ES2023 array methods in Hermes. Shared cod
 
 - File: `apps/mobile/artifacts/financial-life.apk` (approximately 24 MiB, ARM64).
 - Application ID: `app.financiallife.companion`; version `0.1.0`, version code `1`.
-- SHA-256: `739328910715740f5eb6cee9dfddee124c39408d9fdbfcf906eeadc391a3cd55`.
+- SHA-256: `2dd05a123a6925c461b50dd362d8f9d64ee0ad9de0c0f05e002d03b711546ea1`.
 - Signing certificate SHA-256: `f14e80d43781105891cebe7019c51b57ae3746d31eda334ba270e0ea6fcb40ee`.
 - Android APK signature verification passed. An upgrade installation on the emulator retained the imported dataset.
 

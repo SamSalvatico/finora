@@ -1,68 +1,82 @@
-import { useState } from 'react';
-import { View } from 'react-native';
-import { Text, Button, Divider, useTheme } from 'react-native-paper';
+import { useEffect, useMemo, useState } from 'react';
+import { BackHandler, View } from 'react-native';
+import { Text, Button, useTheme } from 'react-native-paper';
 import type { Database } from '@financial-life/data/database';
-import { holdingsAt } from '@financial-life/data/portable/reports';
-import { Decimal } from '@financial-life/domain/finance';
+import { holdingsAt, historyRange, wealthSeries } from '@financial-life/data/portable/reports';
 import { allocationGroups } from '@financial-life/domain/allocation';
 import { today } from '../storage';
-import { Page, Section, Row, Notice, Field, money, styles } from '../components';
+import { Page, Section, Notice, Field, money, styles, ErrorMessage } from '../components';
+import { historyStart, type HistoryPeriod } from '../overview-data';
+import { AllocationChart, HistoryChart } from '../OverviewCharts';
+import { PortfolioDetails, type PortfolioActions } from './PortfolioDetails';
 
-export function Overview({db}:{db:Database}) {
-  const [date,setDate]=useState(today()),[dateOpen,setDateOpen]=useState(false);
-  const [expanded,setExpanded]=useState<string[]>([]);
-  const theme=useTheme();
-  let report:ReturnType<typeof holdingsAt>;
-  try {report=holdingsAt(db,date,{includeCash:true});}
-  catch {return <Page><Field label="Valuation date (YYYY-MM-DD)" value={date} onChange={setDate}/><Notice error>Enter a valid valuation date.</Notice></Page>;}
-  const allocation=allocationGroups(report,'exposure');
-  const toggle=(key:string)=>setExpanded(previous=>previous.includes(key)?previous.filter(id=>id!==key):[...previous,key]);
-  return <Page>
-    <View style={{alignItems:'flex-end'}}>
-      <Button mode="outlined" icon="calendar-outline" textColor={theme.colors.onSurface} onPress={()=>setDateOpen(!dateOpen)} accessibilityLabel={`Valuation date ${date}. Change date`} accessibilityState={{expanded:dateOpen}} style={{backgroundColor:theme.colors.surface,borderRadius:10}} contentStyle={{minHeight:48}}>{date}</Button>
+export function Overview({ db, revision, active, onOpenRecords, ...actions }: PortfolioActions & {
+  db: Database; revision: number; active: boolean; onOpenRecords: () => void;
+}) {
+  const [date, setDate] = useState(today()), [dateOpen, setDateOpen] = useState(false);
+  const [period, setPeriod] = useState<HistoryPeriod>('3M');
+  const [details, setDetails] = useState<{ exposure?: string } | null>(null);
+  const theme = useTheme();
+  useEffect(() => {
+    if (!active || !details) return;
+    const subscription = BackHandler.addEventListener('hardwareBackPress', () => { setDetails(null); return true; });
+    return () => subscription.remove();
+  }, [active, details]);
+  const data = useMemo(() => {
+    try {
+      const filter = { includeCash: true };
+      const report = holdingsAt(db, date, filter);
+      const from = historyStart(date, period, historyRange(db, filter).from);
+      return { report, groups: allocationGroups(report, 'exposure'), points: from ? wealthSeries(db, from, date, filter) : [] };
+    } catch (error) { return { error: ErrorMessage(error) }; }
+  }, [db, date, period, revision]);
+  // Keep the date field mounted while the user types an incomplete date.
+  const dateControls = <View style={{ gap: 12 }}>
+    <View style={{ alignItems: 'flex-start' }}>
+      <Button mode="outlined" icon="calendar-outline" onPress={() => setDateOpen(!dateOpen)} accessibilityLabel={`Valuation date ${date}. Change date`} accessibilityState={{ expanded: dateOpen }} contentStyle={{ minHeight: 48 }}>{date}</Button>
     </View>
-    {dateOpen&&<Field label="Valuation date (YYYY-MM-DD)" value={date} onChange={setDate}/>}
-    <View style={{backgroundColor:theme.colors.primaryContainer,padding:22,borderRadius:16,gap:12}}>
-      <Text variant="titleMedium" style={{color:theme.colors.onPrimaryContainer}}>Tracked financial assets</Text>
-      <Text selectable variant="headlineLarge" style={[styles.amount,{color:theme.colors.onPrimaryContainer,fontWeight:'700'}]}>{money(report.total)}</Text>
-      <Divider style={{backgroundColor:'#B8A132'}}/>
-      <View style={{flexDirection:'row',flexWrap:'wrap',gap:24}}>
-        <View style={{gap:6}}><Text style={{color:theme.colors.onPrimaryContainer}}>Investments</Text><Text selectable variant="titleMedium" style={[styles.amount,{color:theme.colors.onPrimaryContainer}]}>{money(report.investmentValue)}</Text></View>
-        <View style={{gap:6}}><Text style={{color:theme.colors.onPrimaryContainer}}>Cash</Text><Text selectable variant="titleMedium" style={[styles.amount,{color:theme.colors.onPrimaryContainer}]}>{money(report.cashValue)}</Text></View>
+    {dateOpen && <Field label="Valuation date (YYYY-MM-DD)" value={date} onChange={setDate} date="required" />}
+  </View>;
+  if (!data.report) return <Page>{dateControls}<Notice error>{data.error}</Notice></Page>;
+  const { report, groups, points } = data;
+  if (details) return <PortfolioDetails key={details.exposure ?? 'all'} report={report} exposure={details.exposure} onClearFilter={() => setDetails({})} onBack={() => setDetails(null)} {...actions} />;
+  const empty = groups.length === 0;
+  return <Page>
+    {dateControls}
+    <View style={{ backgroundColor: theme.colors.primaryContainer, padding: 18, borderRadius: 16, gap: 8 }}>
+      <Text variant="titleMedium" style={{ color: theme.colors.onPrimaryContainer }}>Tracked financial assets</Text>
+      <Text selectable variant="headlineLarge" style={[styles.amount, { color: theme.colors.onPrimaryContainer, fontWeight: '700' }]}>{money(report.complete ? report.total : report.knownSubtotal)}</Text>
+      {!report.complete && <Text style={{ color: theme.colors.onPrimaryContainer }}>Known subtotal · Total unknown</Text>}
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 20 }}>
+        <View style={{ gap: 2 }}><Text variant="bodySmall" style={{ color: theme.colors.onPrimaryContainer }}>Investments</Text><Text selectable style={[styles.amount, { color: theme.colors.onPrimaryContainer }]}>{money(report.investmentValue)}</Text></View>
+        <View style={{ gap: 2 }}><Text variant="bodySmall" style={{ color: theme.colors.onPrimaryContainer }}>Cash</Text><Text selectable style={[styles.amount, { color: theme.colors.onPrimaryContainer }]}>{money(report.cashValue)}</Text></View>
       </View>
     </View>
-    {!report.complete&&<View style={{padding:16,borderRadius:10,backgroundColor:theme.colors.errorContainer}}><Text accessibilityRole="alert" style={{color:theme.colors.onErrorContainer}}>Incomplete valuation. Known subtotal: {money(report.knownSubtotal)}. {report.missing.join('. ')}</Text></View>}
+    {!report.complete && <View style={{ padding: 12, borderRadius: 10, gap: 4, backgroundColor: theme.colors.errorContainer }}>
+      <Text accessibilityRole="alert" style={{ color: theme.colors.onErrorContainer }}>Valuation incomplete · {report.missing.length} missing {report.missing.length === 1 ? 'value' : 'values'}</Text>
+      <Button textColor={theme.colors.onErrorContainer} onPress={() => setDetails({})} contentStyle={{ minHeight: 48 }}>Review missing data</Button>
+    </View>}
     <Notice>Saved observations on or before {date}. Prices are not live.</Notice>
-    <Section title="Holdings">
-      {report.holdings.length===0&&<Notice>No holdings on this date. Add a purchase in Records.</Notice>}
-      {report.holdings.map(h=>{
-        const key=h.accountId+'/'+h.instrumentId,open=expanded.includes(key);
-        return <View key={key} style={{padding:16,gap:8,borderRadius:16,backgroundColor:theme.colors.surface}}>
-          <View style={{flexDirection:'row',flexWrap:'wrap',justifyContent:'space-between',gap:8}}><Text variant="titleMedium" style={{flexShrink:1}}>{h.instrumentName}</Text><Text selectable variant="titleMedium" style={styles.amount}>{money(h.value)}</Text></View>
-          <Text style={{color:theme.colors.onSurfaceVariant}}>{h.accountName}</Text>
-          <Text selectable variant="bodySmall" style={{color:theme.colors.onSurfaceVariant}}>Quantity: {h.quantity}{h.quotation==='percentage'?' nominal':''} · Price date: {h.priceDate??'Missing'}</Text>
-          <Button textColor={theme.colors.onSurface} onPress={()=>toggle(key)} accessibilityState={{expanded:open}} contentStyle={{minHeight:48}}>{open?'Hide holding details':'Holding details'}</Button>
-          {open&&<>
-            <Text selectable>Remaining cost: {money(h.remainingCost)}</Text>
-            <Text selectable>Average cost per {h.quotation==='percentage'?'nominal unit':'unit'}: {money(h.averageCost)}</Text>
-            <Text selectable>Unrealized profit/loss: {money(h.unrealizedProfitLoss)}</Text>
-            <Text selectable>Saved price: {h.quote??'Unknown'}{h.quote===null?'':h.quotation==='percentage'?'% of nominal':' EUR per unit'} · {h.priceDate??'No price date'}</Text>
-          </>}
-        </View>;
-      })}
+    {empty ? <>
+      <Text variant="titleLarge">No assets tracked on this date</Text>
+      <Notice>Add a purchase or cash snapshot in Records, or import a backup in Transfer.</Notice>
+      <Button mode="outlined" onPress={onOpenRecords} contentStyle={{ minHeight: 48 }}>Open Records</Button>
+    </> : <Section title="Allocation by exposure">
+      <AllocationChart groups={groups} complete={report.complete} onSelect={exposure => setDetails({ exposure })} />
+    </Section>}
+    <Section title="Assets over time">
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+        {(['1M', '3M', '6M', '1Y', 'All'] as const).map(value => <Button key={value} compact mode={period === value ? 'contained-tonal' : 'outlined'} onPress={() => setPeriod(value)} accessibilityLabel={`Show ${value === 'All' ? 'all recorded history' : value + ' history'}`} accessibilityState={{ selected: period === value }} contentStyle={{ minHeight: 48 }} style={{ minWidth: 48 }}>{value}</Button>)}
+      </View>
+      <View style={{ padding: 16, borderRadius: 16, backgroundColor: theme.colors.surface }}>
+        <HistoryChart key={period + date} points={points} />
+      </View>
     </Section>
-    <Section title="Cash by account">
-      {report.cash.length===0&&<Notice>No accounts with cash tracking. Add an account in Records.</Notice>}
-      {report.cash.map(c=><Row key={c.accountId} title={c.accountName} detail={`${money(c.value)} · Snapshot ${c.sourceDate??'missing'}`}>
-        {c.calculated&&<Notice>Calculated from the snapshot and selected transaction cash adjustments.</Notice>}
-      </Row>)}
-    </Section>
-    <Text selectable>Unrealized profit/loss: {money(report.unrealizedProfitLoss)}</Text>
-    <Section title="Allocation">
-      {!report.complete&&<Notice>Allocation percentages are unavailable until every value is known.</Notice>}
-      {allocation.map(group=><Row key={group.id} title={group.label} detail={`${money(group.value)} · ${group.percentage===null?'Percentage unavailable':new Decimal(group.percentage).toFixed(1)+'%'}`}>
-        {group.value===null&&<Notice>Known subtotal: {money(group.knownSubtotal)}</Notice>}
-      </Row>)}
-    </Section>
+    <View style={{ gap: 4, marginTop: 12 }}>
+      <Text variant="titleMedium">Unrealized profit/loss</Text>
+      <Text selectable variant="headlineSmall" style={styles.amount}>{money(report.unrealizedProfitLoss)}</Text>
+      <Notice>Remaining holdings · Excludes income, sale fees, and taxes.</Notice>
+    </View>
+    <Button mode="outlined" icon="format-list-bulleted" onPress={() => setDetails({})} contentStyle={{ minHeight: 48 }}>Portfolio details</Button>
   </Page>;
 }

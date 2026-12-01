@@ -7,7 +7,7 @@ import { listRecords } from '@financial-life/data/portable/records';
 import type { Collection, RecordMap } from '@financial-life/data/portable/records';
 import { Page, Row, Action, styles, Notice } from '../components';
 export type Editable = Exclude<Collection,'prices'>;
-export type EditRequest={kind:Editable;row?:RecordMap[Editable]};
+export type EditRequest={kind:Editable;row?:RecordMap[Editable];prefill?:{accountId:string;date:string}};
 const labels={accounts:'Accounts',instruments:'Instruments',cash:'Cash',transactions:'Transactions'};
 export function Records({db,onEdit}:{db:Database;onEdit:(request:EditRequest)=>void}) {
   const theme=useTheme(),readOnly=replicaStatus(db).blocked;

@@ -1,13 +1,30 @@
-import { ScrollView, StyleSheet, View, Alert, KeyboardAvoidingView, Platform, FlatList, Modal } from 'react-native';
+import { ScrollView, StyleSheet, View, Alert, Keyboard, KeyboardAvoidingView, Platform, FlatList, Modal } from 'react-native';
 import { Button, Text, TextInput, useTheme, RadioButton } from 'react-native-paper';
 import { useState, type ReactNode } from 'react';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Decimal } from '@financial-life/domain/finance';
+import { DateTimePickerAndroid } from '@react-native-community/datetimepicker';
+import { dateForPicker, dateFromPicker } from './dates';
 export const money=(value: string|null|undefined)=>value==null?'Unknown':new Decimal(value).toFixed(2)+' EUR';
 export const styles=StyleSheet.create({page:{padding:20,gap:16,paddingBottom:32},row:{flexDirection:'row',alignItems:'center',gap:8,flexWrap:'wrap'},section:{gap:12,marginTop:12},item:{gap:8,padding:16},grow:{flex:1},actions:{flexDirection:'row',gap:8,flexWrap:'wrap',marginTop:8},amount:{fontVariant:['tabular-nums']},field:{marginVertical:4,backgroundColor:'transparent'}});
 export function Page({children}: {children:ReactNode}) { const theme=useTheme();return <KeyboardAvoidingView style={[styles.grow,{backgroundColor:theme.colors.background}]} behavior={Platform.OS==='ios'?'padding':undefined}><ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.page}>{children}</ScrollView></KeyboardAvoidingView>; }
 export function Section({title,children}:{title:string;children:ReactNode}) {return <View style={styles.section}><Text variant="titleLarge" accessibilityRole="header">{title}</Text>{children}</View>;}
-export function Field({label,value,onChange,decimal=false,secret=false,multiline=false}:{label:string;value:string;onChange:(text:string)=>void;decimal?:boolean;secret?:boolean;multiline?:boolean}) {return <TextInput mode="outlined" outlineStyle={{borderRadius:10}} label={label} accessibilityLabel={label} value={value} onChangeText={onChange} keyboardType={decimal?(Platform.OS==='ios'?'numbers-and-punctuation':'numeric'):'default'} secureTextEntry={secret} autoCapitalize="none" autoCorrect={false} multiline={multiline} style={styles.field}/>;}
+export function Field({label,value,onChange,decimal=false,secret=false,multiline=false,date}:{label:string;value:string;onChange:(text:string)=>void;decimal?:boolean;secret?:boolean;multiline?:boolean;date?:'required'|'optional'}) {
+  const theme=useTheme();
+  function openCalendar(){
+    Keyboard.dismiss();
+    DateTimePickerAndroid.open({
+      value:dateForPicker(value),mode:'date',
+      minimumDate:dateForPicker('0001-01-01'),maximumDate:dateForPicker('9999-12-31'),
+      onValueChange:(_event,selected)=>onChange(dateFromPicker(selected)),
+      positiveButton:{label:'Set date',textColor:theme.colors.primary},
+      negativeButton:{label:'Cancel',textColor:theme.colors.primary},
+      ...(date==='optional'?{neutralButton:{label:'Clear',textColor:theme.colors.primary},onNeutralButtonPress:()=>onChange('')}:{}),
+    });
+  }
+  const input=<TextInput mode="outlined" outlineStyle={{borderRadius:10}} label={label} accessibilityLabel={label} value={value} onChangeText={onChange} right={date?<TextInput.Icon icon="calendar-outline" accessibilityLabel={`Open calendar for ${label}`} forceTextInputFocus={false} hitSlop={4} onPress={openCalendar}/>:undefined} keyboardType={decimal?(Platform.OS==='ios'?'numbers-and-punctuation':'numeric'):'default'} secureTextEntry={secret} autoCapitalize="none" autoCorrect={false} multiline={multiline} style={[styles.field,date&&styles.grow]}/>;
+  return date?<View style={styles.row}>{input}<Button mode="text" textColor={theme.colors.onSurface} accessibilityLabel={`Use today for ${label}`} contentStyle={{minHeight:48}} onPress={()=>{Keyboard.dismiss();onChange(dateFromPicker(new Date()));}}>Today</Button></View>:input;
+}
 export function Choice({label,value,options,onChange}:{label:string;value:string;options:{label:string;value:string}[];onChange:(v:string)=>void}) {
   return <View style={{gap:4}}><Text variant="labelLarge">{label}</Text><RadioButton.Group value={value} onValueChange={onChange}>{options.map(option=><RadioButton.Item key={option.value} label={option.label} value={option.value} style={{minHeight:48}} labelStyle={{flexShrink:1}} position="leading"/>)}</RadioButton.Group>{options.length===0&&<Text>Create a record first.</Text>}</View>;
 }
