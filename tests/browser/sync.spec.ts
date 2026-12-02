@@ -1,3 +1,4 @@
+import { openApp, reloadApp } from "./helpers.ts";
 import { test, expect, type Page } from "@playwright/test";
 const base = {
   enrolled: false,
@@ -66,7 +67,7 @@ async function setup(
       });
     else await route.fulfill({ json: result ?? {} });
   });
-  await page.goto("/");
+  await openApp(page);
   const menu = page.getByRole("button", { name: "Menu", exact: true, includeHidden: true });
   await expect(menu).toBeAttached();
   if (await menu.isVisible()) await menu.click();
@@ -226,7 +227,7 @@ test("conflicts retain failed corrections and permit financial browsing and expo
   await expect(
     page.getByRole("button", { name: "Download backup", exact: true }),
   ).toBeEnabled();
-  await page.reload();
+  await reloadApp(page);
   await page.getByRole("button", { name: "Sync", exact: true }).click();
   await expect(
     page.getByRole("heading", { name: "Conflicts need review" }),

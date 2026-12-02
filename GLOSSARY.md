@@ -66,7 +66,7 @@ _Avoid_: Financial backup, report export, sync file
 The Google identity used to authorize access to the synchronized dataset in Google Drive. It is separate from a tracked bank or broker account.
 
 **App unlock**:
-The user's verification to access Financial Life on a particular phone. It is separate from Google sign-in for synchronization.
+The user's verification to access Financial Life on a particular device. It is separate from Google sign-in for synchronization.
 _Avoid_: Biometric login, Google sign-in
 
 **Connection file**:

@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test";
-import { seed } from "./helpers.ts";
+import { openApp, reloadApp, seed } from "./helpers.ts";
 
 test("choice searches remain recoverable after report scope shrinks and reset clears them", async ({ page, request }) => {
   const first = await seed(request, "choice-search-first"), second = await seed(request, "choice-search-second");
@@ -7,7 +7,7 @@ test("choice searches remain recoverable after report scope shrinks and reset cl
     const i = index === 0 ? first.i : await (await request.post("/api/instruments", { data: { name: "Choice scope instrument " + index, assetType: "etf", quotation: "per-unit" } })).json();
     await request.post("/api/transactions", { data: { accountId: index === 8 ? second.a.id : first.a.id, instrumentId: i.id, date: "2024-01-01", action: "buy", quantity: "1", quote: "10", fee: "0" } });
   }
-  await page.goto("/");
+  await openApp(page);
   await page.getByRole("button", { name: "Reports", exact: true }).click();
   await page.locator('details[data-report="holdings"] > summary').click();
   const controls = page.getByRole("group", { name: "Dated holdings table controls", exact: true });
@@ -36,7 +36,7 @@ test("three thousand prices remain queryable with keyboard sorting and narrow co
     const response = await request.post("/api/batches", { data: { kind: "prices", rows } });
     expect(response.ok(), await response.text()).toBeTruthy();
   }
-  await page.goto("/");
+  await openApp(page);
   await page.getByRole("button", { name: "Prices", exact: true }).click();
   const controls = page.getByRole("group", { name: "Saved prices table controls", exact: true });
   const table = page.getByRole("table", { name: "Saved prices", exact: true });
@@ -73,7 +73,7 @@ test("allocation and profit/loss row queries preserve percentages and chart bars
     await request.patch(`/api/prices/${instrument.id}/2024-01-01`, { data: { quote: "12" } });
   }
   await request.post("/api/cash", { data: { accountId: a.id, date: "2024-01-01", balance: "6" } });
-  await page.goto("/");
+  await openApp(page);
   await page.getByRole("button", { name: "Reports", exact: true }).click();
   await page.getByRole("combobox", { name: "Report account", exact: true }).selectOption(a.id);
   await page.getByLabel("From date", { exact: true }).fill("01/01/2024");
@@ -106,7 +106,7 @@ test("report table queries preserve calculations and selected choices across sco
     await request.post("/api/transactions", { data: { accountId: a.id, instrumentId: i.id, date: "2024-01-01", action: "buy", quantity: "1", quote: "10", fee: "0" } });
     await request.post("/api/cash", { data: { accountId: a.id, date: "2024-01-01", balance: "5" } });
   }
-  await page.goto("/");
+  await openApp(page);
   await page.getByRole("button", { name: "Reports", exact: true }).click();
   await page.getByLabel("From date", { exact: true }).fill("01/01/2024");
   await page.getByLabel("To date", { exact: true }).fill("03/01/2024");
@@ -148,7 +148,7 @@ test("report table queries preserve calculations and selected choices across sco
 test("metadata table filters reset independently and support assigned or unassigned brokers", async ({ page, request }) => {
   const { a, i } = await seed(request, "metadata-filters");
   await request.post("/api/instruments", { data: { name: "Assigned metadata-filters", assetType: "etf", quotation: "per-unit", defaultBrokerId: a.id } });
-  await page.goto("/");
+  await openApp(page);
   await page.getByRole("button", { name: "Accounts & instruments", exact: true }).click();
   const accounts = page.getByRole("group", { name: "Accounts table controls", exact: true });
   const instruments = page.getByRole("group", { name: "Instruments table controls", exact: true });
@@ -177,7 +177,7 @@ test("saved table controls retain invalid criteria and reset filters independent
   for (const [quote, ref] of [["10", "large"], ["2", "small"]]) {
     expect((await request.post("/api/transactions", { data: { accountId: a.id, instrumentId: i.id, date: "2024-01-01", action: "buy", quantity: "1", quote, fee: "0", transactionRef: ref } })).ok()).toBeTruthy();
   }
-  await page.goto("/");
+  await openApp(page);
   const controls = page.getByRole("group", { name: "Saved transactions table controls", exact: true });
   const table = page.getByRole("table", { name: "Saved transactions" });
   await controls.getByRole("searchbox").fill(i.name);
@@ -205,7 +205,7 @@ test("each entry view retains its own query during navigation and resets on relo
   const { a, i } = await seed(request, "table-navigation");
   await request.post("/api/transactions", { data: { accountId: a.id, instrumentId: i.id, date: "2024-01-01", action: "buy", quantity: "1", quote: "3", fee: "0" } });
   await request.post("/api/cash", { data: { accountId: a.id, date: "2024-01-01", balance: "9" } });
-  await page.goto("/");
+  await openApp(page);
   await page.getByRole("searchbox", { name: "Search saved transactions", exact: true }).fill("no-transactions-match");
   await expect(page.getByText("No matching records", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Prices", exact: true }).click();
@@ -216,14 +216,14 @@ test("each entry view retains its own query during navigation and resets on relo
   await expect(page.getByRole("searchbox", { name: "Search saved transactions", exact: true })).toHaveValue("no-transactions-match");
   await page.getByRole("button", { name: "Prices", exact: true }).click();
   await expect(page.getByRole("searchbox", { name: "Search saved prices", exact: true })).toHaveValue(i.name);
-  await page.reload();
+  await reloadApp(page);
   await expect(page.getByRole("searchbox", { name: "Search saved transactions", exact: true })).toHaveValue("");
 });
 
 test("an edited transaction that leaves the result set explains its disappearance", async ({ page, request }) => {
   const { a, i } = await seed(request, "table-hidden-edit");
   await request.post("/api/transactions", { data: { accountId: a.id, instrumentId: i.id, date: "2024-01-01", action: "buy", quantity: "1", quote: "3", fee: "0", transactionRef: "visible-filter-ref" } });
-  await page.goto("/");
+  await openApp(page);
   const search = page.getByRole("searchbox", { name: "Search saved transactions", exact: true });
   await search.fill("visible-filter-ref");
   await page.getByRole("table", { name: "Saved transactions" }).getByRole("button", { name: "Edit", exact: true }).click();

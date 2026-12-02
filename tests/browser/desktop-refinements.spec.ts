@@ -1,11 +1,11 @@
 import { test, expect } from "@playwright/test";
-import { seed, pick } from "./helpers.ts";
+import { openApp, seed, pick } from "./helpers.ts";
 
 // These tests use Playwright's temporary SQLite database, never the user's ledger.
 test("calendar selection preserves typed dates, validation, and optional empty dates", async ({ page, request }) => {
   const { a, i } = await seed(request, "calendar-entry");
   await request.post("/api/transactions", { data: { accountId: a.id, instrumentId: i.id, date: "2023-01-01", action: "buy", quantity: "1", quote: "10", fee: "0" } });
-  await page.goto("/");
+  await openApp(page);
   await expect(page.getByRole("button", { name: "Transactions", exact: true })).toBeVisible();
   const add = page.getByRole("button", { name: "Add transaction", exact: true });
   if (await add.isVisible()) await add.click();
@@ -61,7 +61,7 @@ for (const width of [1280, 1440]) {
       await page.screenshot({ path: test.info().outputPath(`${width}-${name}.png`), fullPage: true });
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
     };
-    await page.goto("/");
+    await openApp(page);
     await page.getByRole("button", { name: "Add transaction", exact: true }).click();
     for (const label of ["Date", "Account", "Instrument", "Action", "Quantity or nominal amount", "Quote", "Fee", "Total paid"]) {
       const box = (await page.getByLabel(label, { exact: true }).boundingBox())!;
@@ -169,7 +169,7 @@ for (const width of [1280, 1440]) {
 test("optional transaction details expand with Enter without submitting", async ({ page, request }) => {
   const { a, i } = await seed(request, "optional-keyboard");
   await request.post("/api/transactions", { data: { accountId: a.id, instrumentId: i.id, date: "2024-01-01", action: "buy", quantity: "1", quote: "10", fee: "0" } });
-  await page.goto("/");
+  await openApp(page);
   await page.getByRole("button", { name: "Add transaction", exact: true }).click();
   const summary = page.getByText("Reference and note (optional)", { exact: true });
   await summary.focus();

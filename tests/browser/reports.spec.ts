@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test";
-import { seed } from "./helpers.ts";
+import { openApp, reloadApp, seed } from "./helpers.ts";
 
 test("report sections share applied filters and retain disclosure state", async ({ page, request }) => {
   await page.clock.setFixedTime(new Date("2026-11-27T12:00:00Z"));
@@ -7,7 +7,7 @@ test("report sections share applied filters and retain disclosure state", async 
   expect((await request.post("/api/transactions", { data: { accountId: a.id, instrumentId: i.id, date: "2026-01-01", action: "buy", quantity: "2", quote: "10", fee: "0" } })).ok()).toBeTruthy();
   expect((await request.patch(`/api/prices/${i.id}/2026-01-01`, { data: { quote: "15" } })).ok()).toBeTruthy();
   expect((await request.post("/api/cash", { data: { accountId: a.id, date: "2026-01-01", balance: "-5" } })).ok()).toBeTruthy();
-  await page.goto("/");
+  await openApp(page);
   await page.getByRole("button", { name: "Reports", exact: true }).click();
   await expect(page.getByLabel("From date", { exact: true })).toHaveValue("27/11/2025");
   await expect(page.getByLabel("To date", { exact: true })).toHaveValue("27/11/2026");
@@ -60,7 +60,7 @@ test("missing cash leaves investment profit/loss available and warnings visible 
   const { a, i } = await seed(request, "report-partial");
   await request.post("/api/transactions", { data: { accountId: a.id, instrumentId: i.id, date: "2024-01-01", action: "buy", quantity: "2", quote: "10", fee: "0" } });
   await request.patch(`/api/prices/${i.id}/2024-01-01`, { data: { quote: "12" } });
-  await page.goto("/");
+  await openApp(page);
   await page.getByRole("button", { name: "Reports", exact: true }).click();
   await page.getByLabel("Report account").selectOption(a.id);
   await page.getByLabel("From date", { exact: true }).fill("01/01/2024");
@@ -83,7 +83,7 @@ test("period comparison identifies missing observations at each date until resol
   })).ok()).toBeTruthy();
   expect((await request.delete(`/api/prices/${i.id}/2024-01-01`)).ok()).toBeTruthy();
 
-  await page.goto("/");
+  await openApp(page);
   await page.getByRole("button", { name: "Reports", exact: true }).click();
   await page.locator('details[data-report="holdings"] > summary').click();
   await page.getByLabel("Report account").selectOption(a.id);
@@ -132,7 +132,7 @@ test("period comparison distinguishes a missing end price from a zero starting v
     data: { accountId: a.id, instrumentId: i.id, date: "2024-01-02", action: "buy", quantity: "2", quote: "10", fee: "0" },
   })).ok()).toBeTruthy();
   expect((await request.delete(`/api/prices/${i.id}/2024-01-02`)).ok()).toBeTruthy();
-  await page.goto("/");
+  await openApp(page);
   await page.getByRole("button", { name: "Reports", exact: true }).click();
   await page.locator('details[data-report="holdings"] > summary').click();
   await page.getByLabel("Report account").selectOption(a.id);
@@ -159,7 +159,7 @@ test("financial tables round displayed values while editing and saving retain ex
   const saved = await request.post("/api/transactions", { data: { accountId: a.id, instrumentId: i.id, date: "2024-01-01", action: "buy", quantity, quote, fee: "0", transactionRef: "rounding-precision" } });
   expect(saved.ok()).toBeTruthy();
   const transaction = await saved.json();
-  await page.goto("/");
+  await openApp(page);
   await page.getByRole("button", { name: "More columns", exact: true }).click();
   const row = page.getByRole("table", { name: "Saved transactions" }).getByRole("row").filter({ hasText: "rounding-precision" });
   await expect(row.locator('[data-label="Quantity / nominal"]')).toHaveText("3.12");
@@ -201,7 +201,7 @@ test("reports show exact P&L, missing observations, and updated historical value
   await request.post("/api/prices", {
     data: { instrumentId: i.id, date: "2024-03-01", quote: "8" },
   });
-  await page.goto("/");
+  await openApp(page);
   await page.getByRole("button", { name: "Reports", exact: true }).click();
   await page.locator('details[data-report="holdings"] > summary').click();
   await page.getByLabel("From date", { exact: true }).fill("01/03/2024");
@@ -247,7 +247,7 @@ test("cash details and totals change together only when report filters are appli
   await request.post("/api/cash", {
     data: { accountId: a.id, date: "2024-01-01", balance: "100" },
   });
-  await page.goto("/");
+  await openApp(page);
   await page.getByRole("button", { name: "Reports", exact: true }).click();
   await page.locator('details[data-report="holdings"] > summary').click();
   await page.getByLabel("From date", { exact: true }).fill("01/01/2024");
@@ -287,7 +287,7 @@ test("report dates use the range end and all history reveals cash changes", asyn
   for (const [date, balance] of [["2026-05-28", "10"], ["2026-08-04", "20"], ["2026-10-22", "15"]]) {
     expect((await request.post("/api/cash", { data: { accountId: a.id, date, balance } })).ok()).toBeTruthy();
   }
-  await page.goto("/");
+  await openApp(page);
   await page.getByRole("button", { name: "Reports", exact: true }).click();
   await page.locator('details[data-report="holdings"] > summary').click();
   await expect(page.getByLabel("Holdings date")).toHaveCount(0);
@@ -323,14 +323,14 @@ test("a broker can opt out of cash while remaining in all-account reports", asyn
   const { a, i } = await seed(request, "no-cash-broker");
   await request.post("/api/transactions", { data: { accountId: a.id, instrumentId: i.id, date: "2026-01-01", action: "buy", quantity: "2", quote: "3", fee: "0" } });
   expect((await request.patch(`/api/prices/${i.id}/2026-01-01`, { data: { quote: "4" } })).ok()).toBeTruthy();
-  await page.goto("/");
+  await openApp(page);
   await page.getByRole("button", { name: "Accounts & instruments", exact: true }).click();
   await page.getByRole("row").filter({ has: page.getByRole("cell").filter({ hasText: a.id }) }).getByRole("button", { name: "Edit account", exact: true }).click();
   await expect(page.getByLabel("This account holds cash")).toBeChecked();
   await page.getByLabel("This account holds cash").uncheck();
   await page.getByRole("button", { name: "Save account", exact: true }).click();
   await expect(page.getByRole("status")).toContainText("Saved account");
-  await page.reload();
+  await reloadApp(page);
   // Give other seeded accounts explicit zero cash; the broker under test has no snapshot.
   const accounts = await (await request.get("/api/accounts")).json();
   for (const other of accounts.filter((other: any) => other.id !== a.id)) {

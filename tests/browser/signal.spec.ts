@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { seed } from './helpers.ts';
+import { openApp, seed } from './helpers.ts';
 
 // Review captures and interaction checks use only the test server's temporary ledger.
 test('Signal preserves table context, record details, and narrow navigation', async ({ page, request }) => {
@@ -8,7 +8,7 @@ test('Signal preserves table context, record details, and narrow navigation', as
     const result=await request.post('/api/transactions',{data:{accountId:a.id,instrumentId:i.id,date,action:'buy',quantity,quote:'102.40',fee:'2',transactionRef:'signal-'+date}});
     expect(result.ok()).toBeTruthy();
   }
-  await page.goto('/');
+  await openApp(page);
   await expect(page.getByRole('navigation')).toContainText('Portfolio');
   await expect(page.getByRole('navigation')).toContainText('Records');
   await expect(page.getByRole('navigation')).toContainText('Data');

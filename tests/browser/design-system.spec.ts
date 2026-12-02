@@ -1,3 +1,4 @@
+import { openApp } from "./helpers.ts";
 import { test, expect } from "@playwright/test";
 
 test("instrument provider disclosure works with the keyboard and preserves configuration and CSV IDs", async ({ page, request }) => {
@@ -5,7 +6,7 @@ test("instrument provider disclosure works with the keyboard and preserves confi
     name: "Disclosure ETF", assetType: "etf", quotation: "per-unit",
     eodhdTicker: "DISC", eodhdExchange: "MI", eodhdQuotationConfirmed: true,
   } })).json();
-  await page.goto("/");
+  await openApp(page);
   await page.getByRole("button", { name: "Accounts & instruments", exact: true }).click();
   const row = page.getByRole("row").filter({ hasText: "Disclosure ETF" });
   await expect(row.getByText(instrument.id, { exact: true })).toBeHidden();
@@ -31,7 +32,7 @@ test("instrument provider disclosure works with the keyboard and preserves confi
 test("empty automatic pricing leads to instrument configuration without irrelevant selection controls", async ({ page }) => {
   await page.route("**/api/instruments", route => route.fulfill({ json: [] }));
   await page.route("**/api/eodhd/status", route => route.fulfill({ json: { configured: true } }));
-  await page.goto("/");
+  await openApp(page);
   await page.getByRole("button", { name: "Automatic pricing", exact: true }).click();
   await expect(page.getByRole("button", { name: "Select all", exact: true })).toBeHidden();
   await page.getByRole("button", { name: "Configure instruments", exact: true }).click();
@@ -52,7 +53,7 @@ test("pricing distinguishes status loading, unavailable configuration, and recov
       await route.fulfill({ json: { configured: false } });
     }
   });
-  await page.goto("/");
+  await openApp(page);
   await page.getByRole("button", { name: "Automatic pricing", exact: true }).click();
   await expect(page.getByRole("alert")).toContainText("Temporary provider status failure");
   await page.getByRole("button", { name: "Retry connection check", exact: true }).click();
@@ -80,7 +81,7 @@ test("pricing fetch errors retain selection and allow a retry with dated source 
     instrumentId: instrument.id, name: instrument.name, ticker: "RETRY", exchange: "MI",
     date: "2026-11-20", quote: "12.5", existing: null, action: "create", quotation: "per-unit",
   }] } }));
-  await page.goto("/");
+  await openApp(page);
   await page.getByRole("button", { name: "Automatic pricing", exact: true }).click();
   const picker = page.getByRole("checkbox", { name: /Retry pricing ETF/ });
   await picker.check();

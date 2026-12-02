@@ -6,6 +6,8 @@ See [Planned features](docs/planned-features.md) for the feature tracker and que
 
 ## macOS pilot app
 
+The browser UI requires a local six-digit PIN before loading records. Read the [desktop app unlock guide](docs/desktop-app-unlock.md) for setup, lock timing, and forgotten-PIN recovery.
+
 Build an unsigned Apple Silicon macOS app with `pnpm desktop:package`. Recipients extract the ZIP, move the app to Applications, and open it. The app includes Node and starts the local server automatically. The interface opens in the normal browser. Data stays in `~/Library/Application Support/Financial Life/`, outside the app bundle.
 
 Use `pnpm desktop:package -- --oauth-config /path/to/desktop-client.json` to explicitly include Google Drive application configuration. A build without this option supports local use. The pilot has no Developer ID signature or Apple notarization. Read the [macOS distribution guide](docs/macos-distribution.md) for build requirements, first launch, Google test users, updates, and verification limits.

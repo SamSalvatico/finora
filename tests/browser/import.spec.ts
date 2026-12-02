@@ -1,9 +1,9 @@
 import { test, expect } from "@playwright/test";
-import { seed } from "./helpers.ts";
+import { openApp, seed } from "./helpers.ts";
 
 test("instrument CSV previews and saves a default broker from its optional column", async ({ page, request }) => {
  const { a } = await seed(request, "csv-default-broker");
- await page.goto("/"); await page.getByRole("button", { name: "Import", exact: true }).click();
+ await openApp(page); await page.getByRole("button", { name: "Import", exact: true }).click();
  await page.getByLabel("CSV type").selectOption("instruments");
  await page.locator(".column-guide > summary").click();
  const guide = page.getByRole("table", { name: "CSV column guide" }).getByRole("row").filter({ hasText: "default_broker" });
@@ -20,7 +20,7 @@ test("instrument CSV previews and saves a default broker from its optional colum
 });
 
 test("column guide describes each import and supplies a template", async ({ page }) => {
- await page.goto("/"); await page.getByRole("button", { name: "Import", exact: true }).click();
+ await openApp(page); await page.getByRole("button", { name: "Import", exact: true }).click();
  await page.getByLabel("CSV type", { exact: true }).selectOption("instruments");
  await page.locator(".column-guide > summary").click();
  const guide = page.getByRole("table", { name: "CSV column guide" });
@@ -32,7 +32,7 @@ test("column guide describes each import and supplies a template", async ({ page
 });
 
 test("preview and save a cash snapshot", async ({ page, request }) => {
- const { a } = await seed(request, "csv-cash"); await page.goto("/");
+ const { a } = await seed(request, "csv-cash"); await openApp(page);
  await page.getByRole("button", { name: "Import", exact: true }).click();
  await page.getByLabel("CSV type").selectOption("cash");
  await page.getByLabel("CSV file").setInputFiles({ name: "cash.csv", mimeType: "text/csv", buffer: Buffer.from(`date,account,balance\n2024-01-01,${a.id},22`) });
@@ -44,7 +44,7 @@ test("preview and save a cash snapshot", async ({ page, request }) => {
 });
 
 test("a delayed preview cannot replace a newly selected file", async ({ page, request }) => {
- const { a } = await seed(request, "csv-race"); await page.goto("/"); await page.getByRole("button", { name: "Import", exact: true }).click(); await page.getByLabel("CSV type").selectOption("cash");
+ const { a } = await seed(request, "csv-race"); await openApp(page); await page.getByRole("button", { name: "Import", exact: true }).click(); await page.getByLabel("CSV type").selectOption("cash");
  const input = page.getByLabel("CSV file");
  await input.setInputFiles({ name: "old.csv", mimeType: "text/csv", buffer: Buffer.from(`date,account,balance\n2024-01-01,${a.id},1`) });
  await page.route("**/api/imports/preview", async route => { await new Promise(r => setTimeout(r, 800)); await route.continue(); });
@@ -57,7 +57,7 @@ test("a delayed preview cannot replace a newly selected file", async ({ page, re
 });
 
 test("lost response retry sends the same request and creates one transaction", async ({ page, request }) => {
- const { a, i } = await seed(request, "csv-retry"); await page.goto("/"); await page.getByRole("button", { name: "Import", exact: true }).click(); await page.getByLabel("CSV type").selectOption("transactions");
+ const { a, i } = await seed(request, "csv-retry"); await openApp(page); await page.getByRole("button", { name: "Import", exact: true }).click(); await page.getByLabel("CSV type").selectOption("transactions");
  await page.getByLabel("CSV file").setInputFiles({ name: "trades.csv", mimeType: "text/csv", buffer: Buffer.from(`date,account,instrument,action,quantity,quote\n2024-01-01,${a.id},${i.id},buy,1,2`) });
  await page.getByRole("button", { name: "Preview", exact: true }).click(); await expect(page.getByRole("button", { name: "Save import" })).toBeEnabled();
  let first: string | null = null;
@@ -72,7 +72,7 @@ test("lost response retry sends the same request and creates one transaction", a
 test("duplicate decisions are reviewed again and can skip all rows", async ({ page, request }) => {
  const { a, i } = await seed(request, "csv-dupe");
  await request.post("/api/transactions", { data: { date: "2024-01-01", accountId: a.id, instrumentId: i.id, action: "buy", quantity: "1", quote: "2", fee: "0", actualTotal: null } });
- await page.goto("/"); await page.getByRole("button", { name: "Import", exact: true }).click(); await page.getByLabel("CSV type").selectOption("transactions");
+ await openApp(page); await page.getByRole("button", { name: "Import", exact: true }).click(); await page.getByLabel("CSV type").selectOption("transactions");
  await page.getByLabel("CSV file").setInputFiles({ name: "dup.csv", mimeType: "text/csv", buffer: Buffer.from(`date,account,instrument,action,quantity,quote\n2024-01-01,${a.id},${i.id},buy,1,2`) });
  await page.getByRole("button", { name: "Preview", exact: true }).click(); await expect(page.getByRole("button", { name: "Save import" })).toBeDisabled();
  await page.getByLabel("Row 1 decision").selectOption("skip"); await expect(page.getByText("0 to create, 1 to skip")).toBeVisible();
@@ -80,7 +80,7 @@ test("duplicate decisions are reviewed again and can skip all rows", async ({ pa
 });
 
 test("stale save requires a fresh preview and keeps the source", async ({ page, request }) => {
- const { a } = await seed(request, "csv-stale"); await page.goto("/"); await page.getByRole("button", { name: "Import", exact: true }).click(); await page.getByLabel("CSV type").selectOption("cash");
+ const { a } = await seed(request, "csv-stale"); await openApp(page); await page.getByRole("button", { name: "Import", exact: true }).click(); await page.getByLabel("CSV type").selectOption("cash");
  await page.getByLabel("CSV file").setInputFiles({ name: "cash.csv", mimeType: "text/csv", buffer: Buffer.from(`date,account,balance\n2024-01-01,${a.id},1`) });
  await page.getByRole("button", { name: "Preview", exact: true }).click(); await expect(page.getByRole("button", { name: "Save import" })).toBeEnabled();
  await request.post("/api/cash", { data: { accountId: a.id, date: "2024-01-01", balance: "1" } });
@@ -90,7 +90,7 @@ test("stale save requires a fresh preview and keeps the source", async ({ page, 
 });
 
 test("saving disables navigation and repeated submissions", async ({ page, request }) => {
- const { a } = await seed(request, "csv-pending"); await page.goto("/"); await page.getByRole("button", { name: "Import", exact: true }).click(); await page.getByLabel("CSV type").selectOption("cash");
+ const { a } = await seed(request, "csv-pending"); await openApp(page); await page.getByRole("button", { name: "Import", exact: true }).click(); await page.getByLabel("CSV type").selectOption("cash");
  await page.getByLabel("CSV file").setInputFiles({ name: "cash.csv", mimeType: "text/csv", buffer: Buffer.from(`date,account,balance\n2024-01-01,${a.id},1`) });
  await page.getByRole("button", { name: "Preview", exact: true }).click(); await expect(page.getByRole("button", { name: "Save import" })).toBeEnabled();
  let count = 0; await page.route("**/api/imports", async route => { count++; await new Promise(r => setTimeout(r, 600)); await route.continue(); });
@@ -99,14 +99,14 @@ test("saving disables navigation and repeated submissions", async ({ page, reque
 });
 
 test("an empty CSV can be previewed to explain the error", async ({ page }) => {
- await page.goto("/"); await page.getByRole("button", { name: "Import", exact: true }).click();
+ await openApp(page); await page.getByRole("button", { name: "Import", exact: true }).click();
  await page.getByLabel("CSV file").setInputFiles({ name: "empty.csv", mimeType: "text/csv", buffer: Buffer.from("") });
  await page.getByRole("button", { name: "Preview", exact: true }).click();
  await expect(page.getByRole("alert")).toContainText("data rows");
 });
 
 test("invalid file errors receive focus and allow a corrected upload", async ({ page, request }) => {
- const { a } = await seed(request, "csv-invalid"); await page.goto("/"); await page.getByRole("button", { name: "Import", exact: true }).click(); await page.getByLabel("CSV type").selectOption("cash");
+ const { a } = await seed(request, "csv-invalid"); await openApp(page); await page.getByRole("button", { name: "Import", exact: true }).click(); await page.getByLabel("CSV type").selectOption("cash");
  const input = page.getByLabel("CSV file"); await input.setInputFiles({ name: "bad.csv", mimeType: "text/csv", buffer: Buffer.from("date,account,balance\nwrong,Broker,1") });
  await page.getByRole("button", { name: "Preview", exact: true }).click(); await expect(page.getByRole("alert")).toBeFocused();
  await input.setInputFiles({ name: "fixed.csv", mimeType: "text/csv", buffer: Buffer.from(`date,account,balance\n2024-01-01,${a.id},1`) });
@@ -114,7 +114,7 @@ test("invalid file errors receive focus and allow a corrected upload", async ({ 
 });
 
 test("each CSV type shows its complete column guide and correct template", async ({ page }) => {
- await page.goto("/"); await page.getByRole("button", { name: "Import", exact: true }).click();
+ await openApp(page); await page.getByRole("button", { name: "Import", exact: true }).click();
  const expected: Record<string, string[]> = { accounts: ["name","institution","kind","id","tracking_start","tracking_end"], instruments: ["name","asset_type","quotation","id","isin","exposure","default_broker","market","eodhd_ticker","eodhd_exchange"], cash: ["date","account","balance","currency"], transactions: ["date","account","instrument","action","quantity","quote","fee","actual_total","note","transaction_ref","currency"], prices: ["date","instrument","quote","currency"] };
  for (const [kind, headers] of Object.entries(expected)) {
   await page.getByLabel("CSV type").selectOption(kind);
@@ -127,7 +127,7 @@ test("each CSV type shows its complete column guide and correct template", async
 });
 
 test("the 300 row limit is enforced before import", async ({ page }) => {
- await page.goto("/"); await page.getByRole("button", { name: "Import", exact: true }).click();
+ await openApp(page); await page.getByRole("button", { name: "Import", exact: true }).click();
  const input = page.getByLabel("CSV file");
  const make = (n: number) => "name,institution,kind\n" + Array.from({ length: n }, (_, i) => `Account ${i},Bank,broker`).join("\n");
  await input.setInputFiles({ name: "300.csv", mimeType: "text/csv", buffer: Buffer.from(make(300)) }); await page.getByRole("button", { name: "Preview", exact: true }).click(); await expect(page.getByText("300 to create, 0 to skip")).toBeVisible();
@@ -136,7 +136,7 @@ test("the 300 row limit is enforced before import", async ({ page }) => {
 
 test("transaction imports supply prices while reports remain incomplete until cash is recorded", async ({ page, request }) => {
  const suffix = Date.now().toString(); const account = `Import broker ${suffix}`, instrument = `Import fund ${suffix}`;
- await page.goto("/"); await page.getByRole("button", { name: "Import", exact: true }).click();
+ await openApp(page); await page.getByRole("button", { name: "Import", exact: true }).click();
  async function run(kind: string, csv: string) {
   await page.getByLabel("CSV type").selectOption(kind);
   await page.getByLabel("CSV file").setInputFiles({ name: `${kind}.csv`, mimeType: "text/csv", buffer: Buffer.from(csv) });
@@ -158,7 +158,7 @@ test("transaction imports supply prices while reports remain incomplete until ca
 test("clearing a duplicate decision keeps the draft reviewable", async ({ page, request }) => {
  const { a, i } = await seed(request, "csv-clear-choice");
  await request.post("/api/transactions", { data: { date: "2024-01-01", accountId: a.id, instrumentId: i.id, action: "buy", quantity: "1", quote: "2", fee: "0", actualTotal: null } });
- await page.goto("/"); await page.getByRole("button", { name: "Import", exact: true }).click(); await page.getByLabel("CSV type").selectOption("transactions");
+ await openApp(page); await page.getByRole("button", { name: "Import", exact: true }).click(); await page.getByLabel("CSV type").selectOption("transactions");
  await page.getByLabel("CSV file").setInputFiles({ name: "dup.csv", mimeType: "text/csv", buffer: Buffer.from(`date,account,instrument,action,quantity,quote\n2024-01-01,${a.id},${i.id},buy,1,2`) });
  await page.getByRole("button", { name: "Preview", exact: true }).click(); await page.getByLabel("Row 1 decision").selectOption("skip");
  await expect(page.getByText("0 to create, 1 to skip")).toBeVisible(); await page.getByLabel("Row 1 decision").selectOption("");
@@ -168,7 +168,7 @@ test("clearing a duplicate decision keeps the draft reviewable", async ({ page, 
 
 test("malformed records and reference errors are visible during review", async ({ page, request }) => {
  const { a } = await seed(request, "csv-review-errors");
- await page.goto("/"); await page.getByRole("button", { name: "Import", exact: true }).click(); await page.getByLabel("CSV type").selectOption("transactions");
+ await openApp(page); await page.getByRole("button", { name: "Import", exact: true }).click(); await page.getByLabel("CSV type").selectOption("transactions");
  await page.getByLabel("CSV file").setInputFiles({ name: "bad.csv", mimeType: "text/csv", buffer: Buffer.from(`date,account,instrument,action,quantity,quote\n2024-01-01,${a.id},missing,buy,1,2\n2024-01-02,${a.id},short\n2024-01-03,${a.id},extra,buy,1,2,unexpected`) });
  await page.getByRole("button", { name: "Preview", exact: true }).click();
  await expect(page.getByRole("alert")).toContainText("Row 1: instrument: Unknown reference");

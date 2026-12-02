@@ -1,3 +1,4 @@
+import { openApp, reloadApp } from "./helpers.ts";
 import { test, expect } from "@playwright/test";
 
 async function seedPlanning(request: any, suffix: string, exposure = "equity") {
@@ -7,7 +8,7 @@ async function seedPlanning(request: any, suffix: string, exposure = "equity") {
   return { account, instrument };
 }
 const planning = async (page: any) => {
-  await page.goto("/");
+  await openApp(page);
   await page.getByRole("button", { name: "Planning", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Planning", exact: true })).toBeVisible();
 };
@@ -48,7 +49,7 @@ test("saved targets drive before/after budgets independently of reports and surv
   await page.getByLabel("Include cash").uncheck();
   await page.getByRole("button", { name: "Planning", exact: true }).click();
   await expect(page.getByTestId("planning-scope")).toContainText(account.name);
-  await page.reload();
+  await reloadApp(page);
   await page.getByRole("button", { name: "Planning", exact: true }).click();
   await page.locator("details[data-planning=settings] > summary").click();
   await expect(page.getByLabel("Equity target (%)", { exact: true })).toHaveValue("50");
@@ -115,7 +116,7 @@ test("empty and loading settings have clear states and a working retry", async (
   let finish: () => void = () => {};
   const gate = new Promise<void>(resolve => finish = resolve);
   await page.route("**/api/planning", async route => { await gate; await route.continue(); });
-  await page.reload();
+  await reloadApp(page);
   await page.getByRole("button", { name: "Planning", exact: true }).click();
   await expect(page.getByRole("status")).toContainText("Loading target settings");
   await page.screenshot({ path: test.info().outputPath("planning-loading.png"), fullPage: true });
@@ -123,7 +124,7 @@ test("empty and loading settings have clear states and a working retry", async (
   await expect(page.getByRole("button", { name: "Update plan" })).toBeVisible();
   await page.unroute("**/api/planning");
   await page.route("**/api/planning", route => route.abort());
-  await page.reload();
+  await reloadApp(page);
   await page.getByRole("button", { name: "Planning", exact: true }).click();
   await expect(page.getByRole("alert")).toContainText("Could not reach");
   await page.unroute("**/api/planning");

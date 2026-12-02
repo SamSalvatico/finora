@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test";
-import { seed, fillTransaction } from "./helpers.ts";
+import { openApp, seed, fillTransaction } from "./helpers.ts";
 async function delay(page: import("@playwright/test").Page, path: string) {
   let release!: () => void;
   let arrived!: () => void;
@@ -23,7 +23,7 @@ test("pending row save blocks navigation and leaves no saved row ready to resubm
   request,
 }) => {
   const { a, i } = await seed(request, "pending-nav");
-  await page.goto("/");
+  await openApp(page);
   await fillTransaction(page, a.name, i.name);
   const pending = await delay(page, "/api/transactions");
   try {
@@ -49,7 +49,7 @@ test("pending row save protects fields, row actions and the new-row shortcut", a
   request,
 }) => {
   const { a, i } = await seed(request, "pending-fields");
-  await page.goto("/");
+  await openApp(page);
   await fillTransaction(page, a.name, i.name);
   const pending = await delay(page, "/api/transactions");
   try {
@@ -72,7 +72,7 @@ test("pending row save protects fields, row actions and the new-row shortcut", a
 test("pending metadata save protects both forms and navigation", async ({
   page,
 }) => {
-  await page.goto("/");
+  await openApp(page);
   await page.getByRole("button", { name: "Accounts & instruments" }).click();
   await page.getByRole("button", { name: "Add account", exact: true }).click();
   await page.getByRole("button", { name: "Add instrument", exact: true }).click();
@@ -99,7 +99,7 @@ test("pending batch save protects pasted source, cells and navigation", async ({
   request,
 }) => {
   const { a } = await seed(request, "pending-paste");
-  await page.goto("/");
+  await openApp(page);
   await page
     .getByRole("button", { name: "Cash snapshots", exact: true })
     .click();
@@ -130,7 +130,7 @@ test("changing pasted source requires a fresh preview and drafts survive other p
   request,
 }) => {
   const { a } = await seed(request, "paste-source");
-  await page.goto("/");
+  await openApp(page);
   await page
     .getByRole("button", { name: "Cash snapshots", exact: true })
     .click();

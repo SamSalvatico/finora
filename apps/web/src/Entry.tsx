@@ -18,6 +18,7 @@ import { useRecordEditor } from "./useRecordEditor.ts";
 import { TableControls, SortHeader, useTableView } from "./TableControls.tsx";
 import { entryTable, effectiveSettlement } from "./entry-table.ts";
 import { queryRows } from "./table-query.ts";
+import { appUnlock } from './app-unlock.ts';
 type Saved = Transaction | Price | CashSnapshot;
 export type EntryState = {
   draft: Record<string, string>;
@@ -213,7 +214,7 @@ export function Entry({
   }
   useEffect(() => {
     const handler = (event: KeyboardEvent) => {
-      if (event.altKey && event.key.toLowerCase() === "n") {
+      if (event.altKey && event.key.toLowerCase() === "n" && appUnlock.requestEpoch() !== null) {
         event.preventDefault();
         newRow();
       }

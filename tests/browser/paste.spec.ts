@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test";
-import { seed } from "./helpers.ts";
+import { openApp, seed } from "./helpers.ts";
 async function paste(page: import("@playwright/test").Page, text: string) {
   await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
   await page.evaluate((value) => navigator.clipboard.writeText(value), text);
@@ -14,7 +14,7 @@ test("spreadsheet paste corrects a row, reviews duplicates and saves atomically 
   request,
 }) => {
   const { a, i } = await seed(request, "paste");
-  await page.goto("/");
+  await openApp(page);
   await page
     .getByRole("button", { name: "Paste rows", exact: true })
     .press("Enter");
@@ -58,7 +58,7 @@ test("price and cash paste preserve drafts when a collision appears after review
   request,
 }) => {
   const { a, i } = await seed(request, "paste-collision");
-  await page.goto("/");
+  await openApp(page);
   await page.getByRole("button", { name: "Prices", exact: true }).click();
   await page.getByRole("button", { name: "Paste rows", exact: true }).click();
   await paste(page, `2024-01-01\t${i.id}\t8,50`);
@@ -110,7 +110,7 @@ test("unknown mappings stay editable and historical changes after preview reject
       },
     })
   ).json();
-  await page.goto("/");
+  await openApp(page);
   await page.getByRole("button", { name: "Paste rows", exact: true }).click();
   await paste(page, `2024-02-01\t${a.id}\tUnknown\tsell\t5\t8\t0`);
   await expect(page.getByTestId("paste-errors")).toContainText("instrument");

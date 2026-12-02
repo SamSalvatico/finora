@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test";
-import { seed, pick, fillTransaction } from "./helpers.ts";
+import { openApp, seed, pick, fillTransaction } from "./helpers.ts";
 
 test("settlement displays quote times quantity without fees and retains explicit totals", async ({ page, request }) => {
   const { a, i } = await seed(request, "settlement-display");
@@ -17,7 +17,7 @@ test("settlement displays quote times quantity without fees and retains explicit
     const response = await request.post("/api/transactions", { data: { accountId: a.id, instrumentId: sample.instrumentId, date: "2024-01-01", action: "buy", quantity: sample.quantity, quote: sample.quote, fee: "7", actualTotal: sample.actualTotal, transactionRef: sample.ref } });
     expect(response.ok()).toBeTruthy();
   }
-  await page.goto("/");
+  await openApp(page);
   await page.getByRole("button", { name: "More columns", exact: true }).click();
   const table = page.getByRole("table", { name: "Saved transactions" });
   for (const sample of cases) {
@@ -29,7 +29,7 @@ test("keyboard entry retains IDs and date, searches instruments, and guards pick
   request,
 }) => {
   const { a, i } = await seed(request, "keyboard");
-  await page.goto("/");
+  await openApp(page);
   await fillTransaction(page, a.name, i.name);
   await page.getByRole("button", { name: "Save and add another", exact: true }).press("Enter");
   await expect(page.getByRole("status")).toContainText("Saved");
@@ -65,7 +65,7 @@ test("validation and server errors preserve draft; repeated Enter saves only onc
   request,
 }) => {
   const { a, i } = await seed(request, "errors");
-  await page.goto("/");
+  await openApp(page);
   await fillTransaction(page, a.name, i.name);
   await page.getByLabel("Date", { exact: true }).fill("31/02/2024");
   await page.getByLabel("Note", { exact: true }).fill("keep this");
@@ -112,7 +112,7 @@ test("metadata and corrections work with keyboard, Escape, reorder and delete co
   page,
   request,
 }) => {
-  await page.goto("/");
+  await openApp(page);
   await page
     .getByRole("button", { name: "Accounts & instruments" })
     .press("Enter");
@@ -169,7 +169,7 @@ test("entry drafts survive navigation and instrument search can replace a retain
       },
     })
   ).json();
-  await page.goto("/");
+  await openApp(page);
   await fillTransaction(page, a.name, i.isin);
   await page.getByLabel("Note", { exact: true }).fill("unsaved history");
   await page.getByRole("button", { name: "Prices", exact: true }).click();
@@ -212,7 +212,7 @@ test("keyboard same-day reordering refreshes cost and rejects an overselling ord
         ).json()
       ).id,
     );
-  await page.goto("/");
+  await openApp(page);
   const rows = page
     .getByRole("table", { name: "Saved transactions" })
     .getByRole("row")
@@ -266,7 +266,7 @@ test("keyboard same-day reordering refreshes cost and rejects an overselling ord
 
 test("transaction reference is editable and clears after saving", async ({ page, request }) => {
   const { a, i } = await seed(request, "reference");
-  await page.goto("/");
+  await openApp(page);
   await fillTransaction(page, a.name, i.name);
   await page.getByLabel("Transaction reference", { exact: true }).fill("000123");
   await page.getByRole("button", { name: "Save and add another", exact: true }).click();

@@ -1,3 +1,4 @@
+import { openApp, reloadApp } from "./helpers.ts";
 import { test, expect } from "@playwright/test";
 
 test("automatic pricing starts unselected and asks before replacing an existing price", async ({page,request}) => {
@@ -7,7 +8,7 @@ test("automatic pricing starts unselected and asks before replacing an existing 
  await page.route("**/api/eodhd/fetch", route=>route.fulfill({json:[{instrumentId:instrument.id,status:"success",quote:"12"}]}));
  await page.route("**/api/eodhd/review", route=>route.fulfill({json:{token:"token",rows:[{instrumentId:instrument.id,name:"EOD sample",ticker:"SAMPLE",exchange:"MI",date:"2026-11-20",quote:"12",existing:"10",action:"replace",quotation:"per-unit"}]}}));
  await page.route("**/api/eodhd/commit", route=>{ commits++; return route.fulfill({json:{saved:1}}); });
- await page.goto("/"); await page.getByRole("button",{name:"Automatic pricing"}).click();
+ await openApp(page); await page.getByRole("button",{name:"Automatic pricing"}).click();
  const picker=page.getByRole("checkbox",{name:/EOD sample/}); await expect(picker).not.toBeChecked();
  await page.getByLabel("Price date", { exact: true }).fill("2026-11-20"); await page.getByRole("button",{name:"Select all",exact:true}).click(); await expect(picker).toBeChecked();
  await page.getByRole("button",{name:"Fetch prices",exact:true}).click();
@@ -20,7 +21,7 @@ test("automatic pricing starts unselected and asks before replacing an existing 
 
 test("automatic pricing defaults to the previous local calendar day", async ({page}) => {
  await page.clock.setFixedTime(new Date(2027, 0, 1, 12));
- await page.goto("/");
+ await openApp(page);
  await page.getByRole("button",{name:"Automatic pricing"}).click();
  await expect(page.getByLabel("Price date", { exact: true })).toHaveValue("2026-12-31");
  await page.getByLabel("Price date", { exact: true }).fill("2027-01-01");
@@ -38,8 +39,8 @@ test("cached quotes remain readable after reopening during a sync conflict witho
   expect(route.request().postDataJSON()).toEqual({date:"2026-11-20",ids:[instrument.id]});
   return route.fulfill({json:{token:"cached-review",rows:[{instrumentId:instrument.id,name:"Cached conflict quote",ticker:"CACHE",exchange:"MI",date:"2026-11-20",quote:"12.34",existing:"10",action:"replace",quotation:"per-unit"}]}});
  });
- await page.goto("/");
- await page.reload();
+ await openApp(page);
+ await reloadApp(page);
  await page.getByRole("button",{name:"Automatic pricing",exact:true}).click();
  await page.getByLabel("Price date",{exact:true}).fill("2026-11-20");
  await page.getByRole("checkbox",{name:/Cached conflict quote/}).check();

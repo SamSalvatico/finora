@@ -1,11 +1,11 @@
 import { test, expect } from "@playwright/test";
-import { seed, pick } from "./helpers.ts";
+import { openApp, seed, pick } from "./helpers.ts";
 
 test("record editors keep drafts on collapse and return to the table after saving", async ({ page, request }) => {
   const { a, i } = await seed(request, "editor-flow");
   await request.post("/api/transactions", { data: { accountId: a.id, instrumentId: i.id, date: "2024-01-01", action: "buy", quantity: "1", quote: "5", fee: "0" } });
   await request.post("/api/cash", { data: { accountId: a.id, date: "2024-01-01", balance: "10" } });
-  await page.goto("/");
+  await openApp(page);
   for (const [view, singular, field] of [
     ["Transactions", "transaction", "Quantity or nominal amount"],
     ["Prices", "price", "Quote"],
@@ -42,7 +42,7 @@ test("record editors keep drafts on collapse and return to the table after savin
 
 test("metadata editors open on demand and restore row focus after cancel or save", async ({ page, request }) => {
   const { a, i } = await seed(request, "metadata-editor-flow");
-  await page.goto("/");
+  await openApp(page);
   await page.getByRole("button", { name: "Accounts & instruments", exact: true }).click();
   await expect(page.getByLabel("Account name")).toBeHidden();
   await expect(page.getByLabel("Instrument name")).toBeHidden();
@@ -81,7 +81,7 @@ test("closing an edit returns a deep table row to its previous viewport position
   for (let n = 0; n < 25; n++) {
     await request.post("/api/transactions", { data: { accountId: a.id, instrumentId: i.id, date: "2024-01-01", action: "buy", quantity: "1", quote: "5", fee: "0", transactionRef: "editor-scroll-" + n } });
   }
-  await page.goto("/");
+  await openApp(page);
   const edit = page.getByRole("row").filter({ hasText: "editor-scroll-24" }).getByRole("button", { name: "Edit", exact: true });
   await edit.scrollIntoViewIfNeeded();
   const before = (await edit.boundingBox())!.y;
@@ -96,7 +96,7 @@ test("empty record lists show an editor immediately", async ({ page }) => {
   for (const kind of ["accounts", "instruments", "transactions", "cash", "prices"]) {
     await page.route("**/api/" + kind, route => route.fulfill({ json: [] }));
   }
-  await page.goto("/");
+  await openApp(page);
   await expect(page.getByLabel("Date", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Accounts & instruments", exact: true }).click();
   await expect(page.getByLabel("Account name")).toBeVisible();
@@ -107,7 +107,7 @@ test("changing a snapshot date keeps focus on a stable table action after record
   const { a, i } = await seed(request, "editor-key-change");
   await request.post("/api/cash", { data: { accountId: a.id, date: "2024-02-01", balance: "10" } });
   await request.post("/api/prices", { data: { instrumentId: i.id, date: "2024-02-01", quote: "5" } });
-  await page.goto("/");
+  await openApp(page);
   for (const [view, kind, singular, name] of [
     ["Cash snapshots", "cash", "cash snapshot", a.name],
     ["Prices", "prices", "price", i.name],

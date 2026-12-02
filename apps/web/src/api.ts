@@ -1,5 +1,6 @@
 import type { ApiFailure, RowError } from "@financial-life/domain/contracts";
 import { Decimal } from "decimal.js";
+import { appUnlock } from './app-unlock.ts';
 export class RequestError extends Error {
   errors: RowError[];
   code: string;
@@ -18,6 +19,11 @@ export function announceDatasetReplacement(value:string){
 }
 function replaced(){return new RequestError({code:'dataset_replaced',errors:[{message:'The dataset was replaced. Start a new form or preview using the restored data.'}]});}
 export async function request<T>(path: string, init?: RequestInit): Promise<T> {
+  const read = ['GET', 'HEAD'].includes((init?.method ?? 'GET').toUpperCase());
+  const paused = () => new RequestError({code:'app_locked',errors:[{message:'App access paused. Your draft is intact. Check the result before retrying a save.'}]});
+  if (read) await appUnlock.waitForAccess(init?.signal ?? undefined);
+  const access = appUnlock.requestEpoch();
+  if (access === null) throw paused();
   const expectedGeneration=generation;
   let response: Response;
   try {
@@ -30,6 +36,7 @@ export async function request<T>(path: string, init?: RequestInit): Promise<T> {
       },
     });
   } catch {
+    if (appUnlock.requestEpoch() !== access) throw paused();
     throw new RequestError({
       code: "network",
       errors: [
@@ -40,6 +47,8 @@ export async function request<T>(path: string, init?: RequestInit): Promise<T> {
       ],
     });
   }
+  if (read) await appUnlock.waitForAccess(init?.signal ?? undefined);
+  else if (appUnlock.requestEpoch() !== access) throw paused();
   const observed=response.headers.get('x-dataset-generation');
   if(expectedGeneration!==generation)throw replaced();
   if(observed&&generation&&observed!==generation){
@@ -60,7 +69,12 @@ export async function request<T>(path: string, init?: RequestInit): Promise<T> {
     }
     throw new RequestError(failure);
   }
-  return response.status === 204 ? (undefined as T) : response.json();
+  const acceptedGeneration = generation;
+  const result = response.status === 204 ? (undefined as T) : await response.json() as T;
+  if (read) await appUnlock.waitForAccess(init?.signal ?? undefined);
+  else if (appUnlock.requestEpoch() !== access) throw paused();
+  if (generation !== acceptedGeneration) throw replaced();
+  return result;
 }
 export const write = <T>(path: string, body: unknown, method = "POST") =>
   request<T>(path, { method, body: JSON.stringify(body) });

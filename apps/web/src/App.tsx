@@ -20,18 +20,21 @@ import { Sync } from "./Sync.tsx";
 import { FinancialAccess } from "./financial-access.tsx";
 import type { SyncStatus } from "@financial-life/sync/presentation";
 import { Settings } from './Settings.tsx';
+import { appUnlock } from './app-unlock.ts';
 type View = EntryKind | 'review' | 'calendar' | 'income' | 'reports' | 'metadata' | 'import' | 'eodhd' | 'planning' | 'settings' | 'sync';
 export function App(){
  const [activeView,setActiveView]=useState<View>(localStorage.getItem('financial-life-restore-operation')?'settings':'transactions');
  const [epoch,setEpoch]=useState<string|null>(null),[message,setMessage]=useState(''),[bootError,setBootError]=useState('');
  async function refresh(){try{const status=await request<{generation:string}>('/api/backups/status');setDatasetGeneration(status.generation);setEpoch(status.generation);setBootError('');}catch(e){setBootError((e as Error).message);}}
  useEffect(()=>{
+  const resume=new AbortController();
   const replaced=(event:Event)=>{const value=(event as CustomEvent<string>).detail;setDatasetGeneration(value);flushSync(()=>{setEpoch(value);setMessage('The dataset was replaced. Current data has been reloaded. Old unsaved forms and previews were cleared.');});};
   const storage=(event:StorageEvent)=>{if(event.key==='financial-life-dataset-generation'&&event.newValue)replaced(new CustomEvent('dataset-replaced',{detail:event.newValue}));};
   window.addEventListener('dataset-replaced',replaced);window.addEventListener('storage',storage);
-  const check=()=>{void request('/api/backups/status').catch(()=>{});};
+  const check=()=>{if(appUnlock.requestEpoch()!==null)void request('/api/backups/status').catch(()=>{});};
   window.addEventListener('focus',check);const timer=window.setInterval(check,5000);void refresh();
-  return()=>{window.removeEventListener('dataset-replaced',replaced);window.removeEventListener('storage',storage);window.removeEventListener('focus',check);clearInterval(timer);};
+  window.addEventListener('app-access-resumed',()=>void refresh(),{signal:resume.signal});
+  return()=>{resume.abort();window.removeEventListener('dataset-replaced',replaced);window.removeEventListener('storage',storage);window.removeEventListener('focus',check);clearInterval(timer);};
  },[]);
  if(!epoch)return <main><h1><img className="brand-logo" src="/brand/finora-horizontal-graphite.svg" width="160" height="43" alt="Finora"/></h1>{bootError?<><p role="alert">{bootError}</p><button onClick={()=>void refresh()}>Retry loading data</button></>:<p role="status">Loading saved data…</p>}</main>;
  return <>{message&&<p className="notice" role="status">{message}</p>}<Workspace key={epoch} initialView={activeView} onViewChange={setActiveView}/></>;
@@ -68,7 +71,8 @@ function Workspace({initialView,onViewChange}:{initialView:View;onViewChange:(v:
   }, [revision]);
   useEffect(()=>onViewChange(view),[view]);
   const [syncStatus,setSyncStatus]=useState<SyncStatus|null>(null);
-  useEffect(()=>{const check=()=>{void request<SyncStatus>("/api/sync/status").then(setSyncStatus).catch(()=>{});};check();const timer=setInterval(check,3000);return()=>clearInterval(timer);},[revision]);
+  useEffect(()=>{const check=()=>{if(appUnlock.requestEpoch()!==null)void request<SyncStatus>("/api/sync/status").then(setSyncStatus).catch(()=>{});};check();const timer=setInterval(check,3000);return()=>clearInterval(timer);},[revision]);
+  useEffect(()=>{const resumed=()=>setRevision(n=>n+1);window.addEventListener('app-access-resumed',resumed);return()=>window.removeEventListener('app-access-resumed',resumed);},[]);
   const [pastes, setPastes] = useState<
     Partial<Record<EntryKind, Record<string, string>>>
   >({});
