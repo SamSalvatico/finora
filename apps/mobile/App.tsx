@@ -17,6 +17,7 @@ import { Prices } from './src/screens/Prices';
 import { Transfer } from './src/screens/Transfer';
 import { ErrorMessage, styles } from './src/components';
 import { AppUnlock } from './src/AppUnlock';
+import { pruneStagedExports } from './src/transfer';
 const routes=[{key:'overview',title:'Overview',focusedIcon:'chart-box-outline'},{key:'records',title:'Records',focusedIcon:'format-list-bulleted'},{key:'prices',title:'Prices',focusedIcon:'tag-outline'},{key:'transfer',title:'Transfer',focusedIcon:'file-swap-outline'},{key:'sync',title:'Sync',focusedIcon:'sync'}];
 function Companion(){
   const theme=useTheme();
@@ -49,4 +50,8 @@ function Companion(){
     </View>
   </View>;
 }
-export default function App(){const dark=useColorScheme()==='dark';return <GestureHandlerRootView style={{flex:1}}><SafeAreaProvider><PaperProvider theme={ledgerTheme(dark)} settings={{icon:props=><MaterialCommunityIcons {...props} name={props.name as any}/>}}><StatusBar barStyle={dark?'light-content':'dark-content'}/><AppUnlock><Companion/></AppUnlock></PaperProvider></SafeAreaProvider></GestureHandlerRootView>;}
+export default function App(){
+  const dark=useColorScheme()==='dark';
+  useEffect(pruneStagedExports,[]);
+  return <GestureHandlerRootView style={{flex:1}}><SafeAreaProvider><PaperProvider theme={ledgerTheme(dark)} settings={{icon:props=><MaterialCommunityIcons {...props} name={props.name as any}/>}}><StatusBar barStyle={dark?'light-content':'dark-content'}/><AppUnlock><Companion/></AppUnlock></PaperProvider></SafeAreaProvider></GestureHandlerRootView>;
+}
