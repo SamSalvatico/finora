@@ -57,3 +57,17 @@ test('access endpoints bypass financial dataset guards',async t=>{
  assert.equal((await app.inject({method:'POST',url:'/api/access/lock',headers:stale,payload:{}})).statusCode,200);
  assert.equal((await app.inject({method:'POST',url:'/api/access/unlock',headers:stale,payload:{pin:'123456'}})).statusCode,200);
 });
+
+
+test('listener host policy accepts the default HTTP port after URL normalization',async t=>{
+ const {listenerHosts}=await import('../apps/api/src/access-http.ts');
+ const dir=mkdtempSync(join(tmpdir(),'default-host-')),db=openDatabase(':memory:');
+ const access=createAppAccess({statePath:join(dir,'state.json')});
+ const app=buildApp({db,access,allowedHosts:listenerHosts('http://127.0.0.1:80')});
+ t.after(async()=>{await app.close();db.close();rmSync(dir,{recursive:true,force:true});});
+ for(const host of ['127.0.0.1','localhost']) {
+  assert.equal((await app.inject({url:'/api/health',headers:{host}})).statusCode,200);
+  assert.equal((await app.inject({url:'/api/accounts',headers:{host}})).statusCode,401);
+ }
+ assert.equal((await app.inject({url:'/api/health',headers:{host:'evil.example'}})).statusCode,403);
+});

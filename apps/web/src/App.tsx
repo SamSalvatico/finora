@@ -19,11 +19,11 @@ import { flushSync } from 'react-dom';
 import { Sync } from "./Sync.tsx";
 import { FinancialAccess } from "./financial-access.tsx";
 import type { SyncStatus } from "@financial-life/sync/presentation";
-import { Settings } from './Settings.tsx';
+import { Settings,retainedRestoreOperation } from './Settings.tsx';
 import { appUnlock } from './app-unlock.ts';
 type View = EntryKind | 'review' | 'calendar' | 'income' | 'reports' | 'metadata' | 'import' | 'eodhd' | 'planning' | 'settings' | 'sync';
 export function App(){
- const [activeView,setActiveView]=useState<View>(localStorage.getItem('financial-life-restore-operation')?'settings':'transactions');
+ const [activeView,setActiveView]=useState<View>(()=>retainedRestoreOperation()?'settings':'transactions');
  const [epoch,setEpoch]=useState<string|null>(null),[message,setMessage]=useState(''),[bootError,setBootError]=useState('');
  async function refresh(){try{const status=await request<{generation:string}>('/api/backups/status');setDatasetGeneration(status.generation);setEpoch(status.generation);setBootError('');}catch(e){setBootError((e as Error).message);}}
  useEffect(()=>{

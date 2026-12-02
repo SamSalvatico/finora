@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { once } from "node:events";
-import { mkdtempSync, rmSync, readFileSync, symlinkSync } from "node:fs";
+import { mkdtempSync, rmSync, readFileSync, symlinkSync, linkSync } from "node:fs";
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -140,4 +140,34 @@ test('standalone servers exclusively own the dataset before loading access state
   await restarted.ready();
   restarted.child.kill('SIGTERM');
   assert.deepEqual(await within(restarted.exited), [0, null]);
+});
+
+test('configured dataset symlink supports local setup and recovery commands',async t=>{
+ const {issueLocalAccessCapability}=await import('../apps/api/src/access-control.ts');
+ const directory=mkdtempSync(join(tmpdir(),'alias-access-'));
+ t.after(()=>rmSync(directory,{recursive:true,force:true}));
+ const target=join(directory,'target.sqlite'),alias=join(directory,'alias.sqlite');
+ openDatabase(target).close();symlinkSync(target,alias);
+ const server=start(t,alias,0,false),origin=await server.ready();
+ for(const purpose of ['setup','recover'] as const) {
+  const link=new URL(await issueLocalAccessCapability({databasePath:alias,purpose}));
+  const response=await fetch(origin+'/api/access/setup',{method:'POST',headers:{origin,'content-type':'application/json'},body:JSON.stringify({capability:new URLSearchParams(link.hash.slice(1)).get('capability'),purpose,pin:'123456',confirmation:'123456'})});
+  assert.equal(response.status,200,await response.clone().text());
+ }
+ server.child.kill('SIGTERM');assert.deepEqual(await within(server.exited),[0,null]);
+});
+
+
+test('hard-linked dataset names cannot create a second access authority',async t=>{
+ const directory=mkdtempSync(join(tmpdir(),'hardlink-owner-'));
+ t.after(()=>rmSync(directory,{recursive:true,force:true}));
+ const database=join(directory,'dataset.sqlite'),alias=join(directory,'hardlink.sqlite');
+ const first=start(t,database,0,false);await first.ready();linkSync(database,alias);
+ const second=start(t,alias,0,false);
+ assert.notEqual((await within(second.exited))[0],0);
+ assert.match(second.errors(),/multiple hard links/i);
+ first.child.kill('SIGTERM');await within(first.exited);
+ const restarted=start(t,database,0,false);
+ assert.notEqual((await within(restarted.exited))[0],0);
+ assert.match(restarted.errors(),/multiple hard links/i);
 });

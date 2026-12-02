@@ -14,3 +14,8 @@ export function verifyAction(access:AppAccess,request:FastifyRequest) {
  const pin=request.headers['x-app-pin'];
  return access.verifySensitive(request.cookies[sessionCookie]!,typeof pin==='string'?pin:undefined);
 }
+
+export function listenerHosts(address:string):string[] {
+ const local=new URL(address),alias=new URL(address);alias.hostname='localhost';
+ return [local.host,alias.host];
+}

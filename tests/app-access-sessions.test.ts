@@ -73,3 +73,9 @@ test('expiry during slow sensitive verification prevents admission',async t=>{
  const {token}=await a.unlock('123456');const verification=a.verifySensitive(token,'123456'),rejection=assert.rejects(verification,{status:401,code:'app_locked'});
  await new Promise(resolve=>setImmediate(resolve));c.advance(30000);await rejection;assert.equal(a.status(token).unlocked,false);
 });
+
+test('status supplies a remaining server lease without browser clock assumptions',()=>{
+ const c=clock(),sessions=createSessions(c),{token}=sessions.issue();
+ c.advance(29999);assert.equal(sessions.status(token).validForMs,1);
+ c.advance(1);assert.equal(sessions.status(token).unlocked,false);
+});

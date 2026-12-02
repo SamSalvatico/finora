@@ -2,7 +2,7 @@ import {randomBytes} from 'node:crypto';
 import {DomainError} from '@financial-life/domain/contracts';
 export type Presence={tabId:string;visible:boolean;activity:boolean};
 export type Session={id:string;csrf:string};
-export type SessionStatus={unlocked:boolean;csrf?:string;expiresAt?:number;idleExpiresAt?:number;hiddenExpiresAt?:number};
+export type SessionStatus={unlocked:boolean;validForMs?:number;csrf?:string;expiresAt?:number;idleExpiresAt?:number;hiddenExpiresAt?:number};
 type Record={session:Session;created:number;activity:number;hiddenSince:number|undefined;tabs:Map<string,{visible:boolean;at:number}>};
 export function createSessions({now=Date.now}:{now?:()=>number}={}) {
  const records=new Map<string,Record>();
@@ -21,7 +21,10 @@ export function createSessions({now=Date.now}:{now?:()=>number}={}) {
    const record=get(token);if(!record)throw new DomainError('Unlock the app',401,undefined,'app_locked');return record.session;
  }
  function status(token:string|undefined):SessionStatus {
-   const record=get(token);return record?{unlocked:true,csrf:record.session.csrf,...deadlines(record)}:{unlocked:false};
+   const record=get(token);
+   if(!record)return {unlocked:false};
+   const limits=deadlines(record);
+   return {unlocked:true,csrf:record.session.csrf,...limits,validForMs:Math.max(0,Math.min(...Object.values(limits))-now())};
  }
  return {
    issue() {const token=randomBytes(32).toString('hex'),session={id:randomBytes(32).toString('hex'),csrf:randomBytes(32).toString('hex')};

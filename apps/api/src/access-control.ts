@@ -1,7 +1,7 @@
 import {randomBytes,createHash,timingSafeEqual} from 'node:crypto';
 import {mkdirSync,chmodSync,writeFileSync,readFileSync,renameSync,unlinkSync,existsSync} from 'node:fs';
 import {join,isAbsolute} from 'node:path';
-import {accessDirectory} from './paths.ts';
+import {accessDirectory,canonicalDatabasePath} from './paths.ts';
 import {DomainError} from '@financial-life/domain/contracts';
 export type Purpose='setup'|'recover';
 type Runtime={origin:string;uiOrigins:string[];instance:string;pid:number};
@@ -31,8 +31,8 @@ export function createLocalControl(directory:string,origin:string,uiOrigins:stri
 }
 export async function issueLocalAccessCapability({databasePath,purpose,uiOrigin}:{databasePath:string;purpose:Purpose;uiOrigin?:string}):Promise<string> {
  if(!isAbsolute(databasePath) || !['setup','recover'].includes(purpose))throw Error('Use an absolute database path and setup or recover');
- const directory=accessDirectory(databasePath);let runtime:Runtime;
- try {runtime=JSON.parse(readFileSync(join(directory,'runtime.json'),'utf8'));process.kill(runtime.pid,0);
+ let directory:string,runtime:Runtime;
+ try {directory=accessDirectory(canonicalDatabasePath(databasePath));runtime=JSON.parse(readFileSync(join(directory,'runtime.json'),'utf8'));process.kill(runtime.pid,0);
    const origin=new URL(runtime.origin);if(origin.protocol!=='http:' || origin.hostname!=='127.0.0.1' || !/^[a-f0-9]{64}$/.test(runtime.instance))throw Error();
  }catch{throw Error('Start this local installation before PIN setup or recovery');}
  if(purpose==='setup' && existsSync(join(directory,'state.json')))throw Error('This device already has access state. Use explicit PIN recovery.');

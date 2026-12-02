@@ -4,6 +4,7 @@ import { openDatabase } from "@financial-life/data/node/db";
 import { loadServerEnvironment } from "./env.ts";
 import { repositoryRoot, defaultDatabasePath, uiDirectory } from './paths.ts';
 import {createAppAccess} from "./access.ts";
+import {listenerHosts} from "./access-http.ts";
 import {acquireDatasetOwnership} from "./dataset-ownership.ts";
 const server = createServer();
 await loadServerEnvironment(server);
@@ -42,8 +43,7 @@ if (process.env.FINANCIAL_LIFE_LAUNCHER === "1") {
 }
 try {
   const address = await app.listen({ port, host: "127.0.0.1" });
-  const actualPort=new URL(address).port;
-  allowedHosts.splice(0,allowedHosts.length,`127.0.0.1:${actualPort}`,`localhost:${actualPort}`);
+  allowedHosts.splice(0,allowedHosts.length,...listenerHosts(address));
   if(!closing)access.startLocalControl(address,developmentOrigins);
   if (!closing) console.log(`Financial Life: ${address}`);
 } catch (error) {

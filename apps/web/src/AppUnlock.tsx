@@ -56,7 +56,7 @@ export function AppUnlock({ children }: { children: ReactNode }) {
     const hide = () => flushSync(() => appUnlock.setVisible(false));
     const channel=new BroadcastChannel('financial-life-app-access');
     const announce=(event:Event)=>channel.postMessage((event as CustomEvent).detail);
-    channel.onmessage=event=>{if(event.data==='lock'){flushSync(()=>appUnlock.invalidate());void appUnlock.initialize();}else if(event.data==='unlock')void appUnlock.initialize();};
+    channel.onmessage=event=>flushSync(()=>appUnlock.receiveNotification(event.data));
     const input=()=>{appUnlock.noteActivity();};
     const fragment=()=>void appUnlock.initialize();
     window.addEventListener('hashchange',fragment);

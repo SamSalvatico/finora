@@ -91,3 +91,31 @@ test('failed Lock now covers shared tabs and reload until revocation succeeds',a
  await unlockApp(page);
  await expect(other.getByRole('heading',{name:'Transactions',exact:true})).toBeVisible();
 });
+
+
+for(const storageMode of ['quota','disabled'] as const) {
+ test(`failed lock stays covered in shared tabs with ${storageMode} browser storage`,async({page,context})=>{
+  await context.addInitScript((mode)=>{
+   Storage.prototype.setItem=()=>{throw new DOMException('Storage unavailable','QuotaExceededError');};
+   if(mode==='disabled')Storage.prototype.getItem=()=>{throw new DOMException('Storage unavailable','SecurityError');};
+  },storageMode);
+  await openApp(page);
+  const other=await context.newPage();await other.goto('/');
+  await expect(other.getByRole('heading',{name:'Transactions',exact:true})).toBeVisible();
+  await context.route('**/api/access/lock',route=>route.abort('failed'));
+  await page.getByRole('button',{name:'Settings',exact:true}).click();
+  await page.getByRole('button',{name:'Lock now',exact:true}).click();
+  await expect(page.getByRole('button',{name:'Retry lock',exact:true})).toBeVisible();
+  await expect(other.getByRole('button',{name:'Retry lock',exact:true})).toBeVisible();
+  await visibility(other,false);await visibility(other,true);
+  await expect(other.getByRole('button',{name:'Retry lock',exact:true})).toBeVisible();
+  await page.reload();
+  await expect(page.getByRole('button',{name:'Retry lock',exact:true})).toBeVisible();
+  await context.unroute('**/api/access/lock');
+  await page.getByRole('button',{name:'Retry lock',exact:true}).click();
+  await expect(page.getByLabel('PIN',{exact:true})).toBeVisible();
+  expect((await context.request.get('/api/accounts')).status()).toBe(401);
+  await unlockApp(page);
+  await expect(other.getByRole('heading',{name:'Transactions',exact:true})).toBeVisible();
+ });
+}

@@ -2,7 +2,8 @@ export type UnlockSnapshot = {
  mode:'loading'|'setup'|'locked'|'unlocked'|'error';covered:boolean;visible:boolean;busy:boolean;error:string;retryAt:number;
  setupAuthorized:boolean;recoveryRequired:boolean;lockPending:boolean;
 };
-type Status={configured?:boolean;recoveryRequired?:boolean;retryAt?:number;unlocked:boolean;csrf?:string;expiresAt?:number;idleExpiresAt?:number;hiddenExpiresAt?:number};
+type Notification='lock'|'unlock'|{kind:'lock-pending'|'lock-confirmed';intent:string};
+type Status={validForMs?:number;leaseUntil?:number;configured?:boolean;recoveryRequired?:boolean;retryAt?:number;unlocked:boolean;csrf?:string;expiresAt?:number;idleExpiresAt?:number;hiddenExpiresAt?:number};
 type Setup={capability:string;purpose:'setup'|'recover'};
 function consumeSetupFragment():Setup|undefined {
  if(typeof location==='undefined' || !location.hash)return;
@@ -15,20 +16,35 @@ function consumeSetupFragment():Setup|undefined {
 export function createDesktopUnlock(ports:{fetch:typeof fetch;visible():boolean;now?:()=>number;tabId:string;setup?:Setup}) {
  let setup=ports.setup;
  const lockKey='financial-life-pending-lock';
- let pendingLock:string|undefined;
+ // This session cookie records lock intent only; it cannot authorize API access.
+ const lockCookie='financial_life_pending_lock_'+(typeof location==='undefined'?'default':location.port||'default');
+ function cookieIntent():string|undefined {
+  try {return document.cookie.split(';').map(part=>part.trim()).find(part=>part.startsWith(lockCookie+'='))?.slice(lockCookie.length+1)||undefined;}catch{return;}
+ }
+ function saveCookieIntent(value:string|undefined) {
+  try {document.cookie=lockCookie+'='+(value??'')+'; Path=/; SameSite=Strict'+(value?'':'; Max-Age=0');return cookieIntent()===value;}catch{return false;}
+ }
+ let pendingLock:string|undefined,persistedLock=false;
  function lockIntent() {
   if(typeof window==='undefined')return pendingLock;
-  try {return localStorage.getItem(lockKey)||undefined;}catch{return pendingLock;}
+  if(pendingLock&&!persistedLock)return pendingLock;
+  try {pendingLock=cookieIntent()||localStorage.getItem(lockKey)||undefined;return pendingLock;}catch{pendingLock=cookieIntent()||pendingLock;return pendingLock;}
  }
  function saveLockIntent(value:string) {
-  pendingLock=value;
-  if(typeof window!=='undefined')try {localStorage.setItem(lockKey,value);}catch{}
+  pendingLock=value;persistedLock=false;
+  if(typeof window!=='undefined'){
+   try {localStorage.setItem(lockKey,value);persistedLock=true;}catch{}
+   if(saveCookieIntent(value))persistedLock=true;
+  }
  }
  function clearLockIntent(value:string|undefined) {
   if(lockIntent()!==value)return;
-  pendingLock=undefined;
-  if(typeof window!=='undefined')try {localStorage.removeItem(lockKey);}catch{}
+  pendingLock=undefined;persistedLock=false;
+  if(cookieIntent()===value)saveCookieIntent(undefined);
+  if(typeof window!=='undefined')try {if(localStorage.getItem(lockKey)===value)localStorage.removeItem(lockKey);}catch{}
  }
+ const monotonic=ports.now??(()=>performance.now());
+ let leaseUntil=0,leaseTimer:ReturnType<typeof setTimeout>|undefined,presenceRequest:AbortController|undefined;
  let visible=ports.visible(),epoch=0,operation=0,csrf:string|undefined,activity=false;
  let state:UnlockSnapshot={mode:'loading',covered:true,visible,busy:false,error:'',retryAt:0,setupAuthorized:!!setup,recoveryRequired:false,lockPending:!!lockIntent()};
  const listeners=new Set<()=>void>();
@@ -37,17 +53,25 @@ export function createDesktopUnlock(ports:{fetch:typeof fetch;visible():boolean;
   if(next.covered!==state.covered)epoch++;
   state=next;listeners.forEach(listener=>listener());
  }
- function invalidate(){operation++;epoch++;csrf=undefined;update({mode:'locked',busy:false,error:''});}
+ function invalidate(){operation++;epoch++;csrf=undefined;clearTimeout(leaseTimer);presenceRequest?.abort();presenceRequest=undefined;update({mode:'locked',busy:false,error:''});}
+ function watchLease() {
+  clearTimeout(leaseTimer);
+  leaseTimer=setTimeout(()=>{if(monotonic()>=leaseUntil)invalidate();else watchLease();},Math.max(1,leaseUntil-monotonic()));
+  leaseTimer.unref?.();
+ }
  function apply(status:Status) {
+  clearTimeout(leaseTimer);
+  if(status.unlocked){leaseUntil=status.leaseUntil!;if(monotonic()>=leaseUntil){invalidate();return;}watchLease();}
   csrf=status.unlocked?status.csrf:undefined;
   update({mode:status.unlocked?'unlocked':setup||status.configured===false?'setup':'locked',retryAt:status.retryAt??0,error:'',recoveryRequired:!!status.recoveryRequired,setupAuthorized:!!setup});
  }
- async function transport(path:string,body?:unknown,keepalive=false,requestCsrf=csrf):Promise<Status> {
-  const response=await ports.fetch('/api/access/'+path,{method:body===undefined?'GET':'POST',credentials:'same-origin',cache:'no-store',keepalive,
+ async function transport(path:string,body?:unknown,keepalive=false,requestCsrf=csrf,signal?:AbortSignal):Promise<Status> {
+  const started=monotonic();
+  const response=await ports.fetch('/api/access/'+path,{method:body===undefined?'GET':'POST',credentials:'same-origin',cache:'no-store',keepalive,signal,
    headers:body===undefined?{}:{'content-type':'application/json',...(requestCsrf?{'x-app-csrf':requestCsrf}:{})},body:body===undefined?undefined:JSON.stringify(body)});
   const value=await response.json();
   if(!response.ok)throw Object.assign(new Error(value.errors?.map((e:{message:string})=>e.message).join('; ')||'App access is unavailable'),{code:value.code,status:response.status});
-  return value;
+  return {...value,leaseUntil:started+Math.max(0,Math.min(30000,value.validForMs??30000))};
  }
  async function retryLock() {
   const intent=lockIntent();
@@ -59,12 +83,12 @@ export function createDesktopUnlock(ports:{fetch:typeof fetch;visible():boolean;
    if(currentOperation!==operation)return false;
    if(status.unlocked)await transport('lock',{},false,status.csrf);
    if(currentOperation!==operation)return false;
-   clearLockIntent(intent);update({mode:'locked',error:''});notify('lock');return true;
+   clearLockIntent(intent);update({mode:'locked',error:''});notify({kind:'lock-confirmed',intent});return true;
   }catch(error) {
    // A rejected session is already revoked. Network and CSRF failures need a retry.
    if(currentOperation!==operation)return false;
    if((error as {status?:number;code?:string}).status===401 && (error as {code?:string}).code==='app_locked') {
-    clearLockIntent(intent);update({mode:'locked',error:''});return true;
+    clearLockIntent(intent);update({mode:'locked',error:''});notify({kind:'lock-confirmed',intent});return true;
    }
    update({error:'Could not confirm locking. Keep this page covered and retry.'});return false;
   }
@@ -79,17 +103,21 @@ export function createDesktopUnlock(ports:{fetch:typeof fetch;visible():boolean;
   catch {if(stamp===operation)update({mode:'error',error:'Could not reach app protection. Retry, or use local PIN recovery.'});}
  }
  function requestEpoch():number|null {
-  // The API owns expiry. Presence and protected-request rejection cover this tab.
+  // Server durations are measured with elapsed time, independent of financial dates.
+  if(state.mode==='unlocked'&&monotonic()>=leaseUntil)invalidate();
   return !lockIntent()&&state.mode==='unlocked'&&visible&&ports.visible()?epoch:null;
  }
  async function presence(keepalive=false) {
   if(lockIntent()){await retryLock();return;}
   if(state.mode!=='unlocked' || !csrf || state.busy)return;
+  if(presenceRequest){if(visible)return;presenceRequest.abort();}
+  const pendingRequest=new AbortController();presenceRequest=pendingRequest;
   const stamp=operation,pendingActivity=activity;activity=false;
-  try {const status=await transport('presence',{tabId:ports.tabId,visible,activity:visible&&pendingActivity},keepalive);if(stamp===operation)apply(status);}
-  catch(error) {if(stamp===operation){invalidate();update({error:(error as Error).message});}}
+  try {const status=await transport('presence',{tabId:ports.tabId,visible,activity:visible&&pendingActivity},keepalive,csrf,pendingRequest.signal);if(stamp===operation)apply(status);}
+  catch(error) {if(stamp===operation&&!pendingRequest.signal.aborted){invalidate();update({error:(error as Error).message});}}
+  finally {if(presenceRequest===pendingRequest)presenceRequest=undefined;}
  }
- function notify(kind:'lock'|'unlock') {if(typeof window!=='undefined')window.dispatchEvent(new CustomEvent('app-access-notification',{detail:kind}));}
+ function notify(kind:Notification) {if(typeof window!=='undefined')window.dispatchEvent(new CustomEvent('app-access-notification',{detail:kind}));}
  async function submit(kind:'setup'|'unlock'|'pin',body:Record<string,string>) {
   if(state.busy || !visible || !ports.visible())return false;
   if(kind==='setup'&&!setup){update({error:'Open PIN setup from the local launcher or command.'});return false;}
@@ -116,6 +144,14 @@ export function createDesktopUnlock(ports:{fetch:typeof fetch;visible():boolean;
  return {
   snapshot:()=>state,subscribe(listener:()=>void){listeners.add(listener);return()=>{listeners.delete(listener);};},
   initialize,refresh:initialize,requestEpoch,csrf:()=>csrf,invalidate,
+  receiveNotification(value:Notification) {
+   if(typeof value==='object'&&value.kind==='lock-pending') {
+    saveLockIntent(value.intent);invalidate();void retryLock();
+   }else if(typeof value==='object'&&value.kind==='lock-confirmed') {
+    clearLockIntent(value.intent);invalidate();void initialize();
+   }else if(value==='lock'){invalidate();void initialize();}
+   else if(value==='unlock')void initialize();
+  },
   noteActivity(){if(requestEpoch()!==null)activity=true;},presence,
   setVisible(value:boolean) {
    if(value===visible)return;operation++;visible=value;
@@ -126,7 +162,7 @@ export function createDesktopUnlock(ports:{fetch:typeof fetch;visible():boolean;
   unlock:(pin:string)=>submit('unlock',{pin}),
   changePin:(currentPin:string,nextPin:string,confirmation:string)=>submit('pin',{currentPin,nextPin,confirmation}),
   async lockAll() {
-   saveLockIntent(globalThis.crypto.randomUUID());invalidate();notify('lock');
+   const intent=globalThis.crypto.randomUUID();saveLockIntent(intent);invalidate();notify({kind:'lock-pending',intent});
    return retryLock();
   },
   waitForAccess(signal?:AbortSignal):Promise<void> {

@@ -49,3 +49,15 @@ test('PIN confirmation cancels without sending and clears on hide',async({page},
  await page.evaluate(()=>{Object.defineProperty(document,'visibilityState',{configurable:true,value:'visible'});document.dispatchEvent(new Event('visibilitychange'));});await expect(page.getByRole('heading',{name:'Settings',exact:true})).toBeVisible();expect(exports).toBe(0);
  await page.setViewportSize({width:390,height:844});await page.getByRole('button',{name:'Download backup',exact:true}).click();await expect(dialog.getByLabel('App PIN',{exact:true})).toHaveValue('');await page.screenshot({path:testInfo.outputPath('fresh-pin-mobile.png'),fullPage:true});await dialog.getByRole('button',{name:'Cancel',exact:true}).click();expect(exports).toBe(0);
 });
+
+
+test('restore reports unavailable receipt storage before sending replacement',async({page,request})=>{
+ const backup=await (await request.post('/api/backups/download',{headers:{'x-app-pin':'123456'},data:{configuration:{staleDays:3}}})).json();
+ await openApp(page);await settings(page);await upload(page,backup);
+ await page.evaluate(()=>{Storage.prototype.setItem=()=>{throw new DOMException('Full','QuotaExceededError');};});
+ let replacements=0;page.on('request',r=>{if(new URL(r.url()).pathname==='/api/backups/restore')replacements++;});
+ await page.getByLabel('I understand that this will replace the complete current dataset.',{exact:true}).check();
+ await page.getByRole('button',{name:'Replace dataset',exact:true}).click();await confirmPin(page);
+ await expect(page.getByRole('alert')).toContainText('Browser storage is unavailable');
+ expect(replacements).toBe(0);
+});

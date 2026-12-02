@@ -99,3 +99,57 @@ test('pending lock survives reload and shared tabs clear the same intent',async 
  assert.notEqual(first.requestEpoch(),null);
  assert.equal(unlocked,true);
 });
+
+test('a full storage quota cannot discard pending lock intent',async t=>{
+ const descriptors=new Map(['window','localStorage'].map(key=>[key,Object.getOwnPropertyDescriptor(globalThis,key)]));
+ Object.defineProperty(globalThis,'window',{configurable:true,value:new EventTarget()});
+ Object.defineProperty(globalThis,'localStorage',{configurable:true,value:{getItem:()=>null,setItem:()=>{throw new DOMException('Full','QuotaExceededError');},removeItem:()=>{}}});
+ t.after(()=>{for(const [key,value] of descriptors){if(value)Object.defineProperty(globalThis,key,value);else Reflect.deleteProperty(globalThis,key);}});
+ let unlocked=true,offline=true;
+ const app=createDesktopUnlock({tabId:'quota',visible:()=>true,fetch:(async(path)=>{
+  if(String(path).endsWith('/lock')){if(offline)throw Error('offline');unlocked=false;}
+  return json({configured:true,unlocked,...(unlocked?{csrf:'server'}:{})});
+ }) as typeof fetch});
+ await app.initialize();assert.equal(await app.lockAll(),false);
+ await app.initialize();assert.equal(app.requestEpoch(),null);
+ offline=false;await app.initialize();assert.equal(unlocked,false);
+});
+
+test('server lease covers records while presence stalls despite a calendar clock jump',async t=>{
+ t.mock.timers.enable({apis:['setTimeout']});
+ let elapsed=0;
+ const app=createDesktopUnlock({tabId:'lease',now:()=>elapsed,visible:()=>true,fetch:(async(path)=>{
+  if(String(path).endsWith('/presence'))return new Promise<Response>(()=>{});
+  return json({configured:true,unlocked:true,csrf:'server',validForMs:30000});
+ }) as typeof fetch});
+ await app.initialize();void app.presence();
+ t.mock.method(Date,'now',()=>Date.UTC(2035,0,1));
+ elapsed=29999;t.mock.timers.tick(29999);assert.equal(app.snapshot().covered,false);
+ elapsed=30000;t.mock.timers.tick(1);assert.equal(app.snapshot().covered,true);
+ assert.equal(app.requestEpoch(),null);
+});
+
+test('a late status cannot reveal an already expired server lease',async()=>{
+ let elapsed=0,release!:(r:Response)=>void;
+ const app=createDesktopUnlock({tabId:'late-status',now:()=>elapsed,visible:()=>true,fetch:(()=>new Promise<Response>(r=>release=r)) as typeof fetch});
+ const loading=app.initialize();elapsed=30001;
+ release(json({configured:true,unlocked:true,csrf:'server',validForMs:30000}));await loading;
+ assert.equal(app.requestEpoch(),null);assert.equal(app.snapshot().covered,true);
+});
+
+test('presence coalesces polls without dropping an explicit hidden transition',async()=>{
+ const reports:{body:{visible:boolean};signal:AbortSignal|null|undefined}[]=[];
+ const app=createDesktopUnlock({tabId:'presence-order',visible:()=>true,fetch:(async(path,init)=>{
+  if(String(path).endsWith('/presence')) {
+   const body=JSON.parse(String(init?.body));reports.push({body,signal:init?.signal});
+   if(body.visible)return new Promise<Response>(()=>{});
+  }
+  return json({configured:true,unlocked:true,csrf:'server',validForMs:30000});
+ }) as typeof fetch});
+ await app.initialize();void app.presence();void app.presence();
+ assert.equal(reports.length,1);
+ app.setVisible(false);await new Promise(resolve=>setImmediate(resolve));
+ assert.equal(reports.length,2);assert.equal(reports[1].body.visible,false);
+ assert.equal(reports[0].signal?.aborted,true);
+ app.invalidate();
+});
