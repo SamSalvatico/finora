@@ -36,6 +36,8 @@ An older app may not support a database updated by a newer app.
 
 IF THE APP DOES NOT START
 Quit other copies and try again. Another local app may be using port 3000.
+If the app recently stopped unexpectedly, wait before reopening it.
+An active Google operation can delay local shutdown.
 Contact your distributor if the problem continues. Local startup details
 are in ~/Library/Application Support/Financial Life/server.log.
 Do not delete the data folder to fix a startup problem.

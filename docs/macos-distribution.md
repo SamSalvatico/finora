@@ -77,3 +77,11 @@ pnpm build
 The desktop tests compile the real server owner and build an archive. They extract the archive to a separate path and run the bundled server with temporary user data. They check static assets, API writes, restart persistence, relocation, dependency links, inherited environment isolation, duplicate ownership, occupied ports, and graceful shutdown. The crash test checks that a draining child retains the data lock.
 
 These tests do not automate the default browser's launch through Finder or Google consent. Before delivering the pilot, verify the actual downloaded ZIP on a separate Mac without Node or pnpm. Check first-launch approval, Open and Quit, manual replacement, backup export/restore, Keychain retention, and Google synchronization. Test macOS 13.5 separately if that minimum is advertised.
+
+## Verification record: 2026-12-02
+
+The implementation passed 383 tests, including all 13 desktop checks. Type checking and the retained ZIP build passed. ZIP integrity checking reported no errors. A fresh code review found no Critical or Important issues.
+
+The retained ZIP is a local-only build without Google application configuration. Build again with `--oauth-config` after checking the pilot project and test users.
+
+One minor recovery issue is deferred. After a launcher crash, its child can retain the data lock while finishing shutdown. An immediate new launch can return silently because the original launcher cannot receive the Open notification. Wait for shutdown to finish and reopen the app. Keep the data lock; do not delete the data directory as a workaround.
