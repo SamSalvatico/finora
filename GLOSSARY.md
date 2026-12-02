@@ -58,6 +58,13 @@ _Avoid_: Report export, statement file
 The retained local financial backup of the dataset before the most recent successful replacement restore.
 _Avoid_: Backup archive, merged dataset
 
+**Financial dataset**:
+The financial records, retained evidence, settings, and operational history managed together for one person. Copies on different devices can represent the same financial dataset.
+
+**Dataset owner**:
+The person who controls access to a financial dataset.
+_Avoid_: Account, Google account
+
 **Synchronized dataset**:
 The financial records, retained evidence, portable settings, and operational history shared across a person's connected Financial Life devices.
 _Avoid_: Financial backup, report export, sync file

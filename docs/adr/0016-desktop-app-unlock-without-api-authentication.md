@@ -4,6 +4,8 @@ status: accepted
 
 # Desktop app unlock without API authentication
 
+The unauthenticated API boundary in this decision is superseded by [ADR 0017](0017-local-dataset-ownership-and-api-access.md). This document records the existing behavior; the remaining unlock details must be reviewed when API enforcement is designed.
+
 Add desktop app unlock with an app-managed PIN to hide financial data and block frontend API requests until the user unlocks the app. Keep the API unauthenticated for now, as requested.
 
 This boundary controls access through the frontend. It does not restrict direct API access or add encryption to stored financial data. A visual cover alone is insufficient because the web UI currently requests data on startup, on focus, and through polling.
