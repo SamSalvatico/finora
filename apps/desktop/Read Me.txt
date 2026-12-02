@@ -1,0 +1,41 @@
+FINANCIAL LIFE — macOS pilot
+
+Requirements: an Apple Silicon Mac (M1 or newer), macOS 13.5 or later,
+and a web browser. This pilot does not support Intel Macs.
+
+INSTALL
+1. Extract the ZIP file.
+2. Move Financial Life.app to Applications.
+3. Open Financial Life. Your browser opens when the app is ready.
+
+This pilot has no Apple notarization or identified developer signature.
+If macOS blocks first launch, follow Apple's instructions for an app
+that you trust: https://support.apple.com/en-us/102445
+You may need System Settings > Privacy & Security > Open Anyway.
+
+USE AND QUIT
+Your financial records stay on this Mac. Local use does not need internet.
+Closing the browser tab leaves Financial Life running.
+Choose Open Financial Life from the app menu to reopen the interface.
+Choose Quit Financial Life to stop it. Wait for the app to quit before
+replacing it or turning off the Mac. An active sync may take time to finish.
+
+GOOGLE DRIVE
+Google Drive sync is optional. Your distributor must enable it in the app.
+Sign in, save your recovery secret separately, and choose Sync now.
+The pilot can require Google sign-in again after seven days.
+Keep the recovery secret. Google sign-in alone cannot recover encrypted data.
+
+DATA AND UPDATES
+Your data is in ~/Library/Application Support/Financial Life/.
+Use the app's backup export and restore controls to move financial records.
+Before updating, export a financial backup and quit Financial Life.
+Replace the old app with the new app. Your local records stay in place.
+Keep the previous app and backup until you have checked the update.
+An older app may not support a database updated by a newer app.
+
+IF THE APP DOES NOT START
+Quit other copies and try again. Another local app may be using port 3000.
+Contact your distributor if the problem continues. Local startup details
+are in ~/Library/Application Support/Financial Life/server.log.
+Do not delete the data folder to fix a startup problem.

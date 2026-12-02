@@ -4,6 +4,12 @@ A local, single-user tracker for manually recorded investment history and indepe
 
 See [Planned features](docs/planned-features.md) for the feature tracker and questions for future discovery sessions.
 
+## macOS pilot app
+
+Build an unsigned Apple Silicon macOS app with `pnpm desktop:package`. Recipients extract the ZIP, move the app to Applications, and open it. The app includes Node and starts the local server automatically. The interface opens in the normal browser. Data stays in `~/Library/Application Support/Financial Life/`, outside the app bundle.
+
+Use `pnpm desktop:package -- --oauth-config /path/to/desktop-client.json` to explicitly include Google Drive application configuration. A build without this option supports local use. The pilot has no Developer ID signature or Apple notarization. Read the [macOS distribution guide](docs/macos-distribution.md) for build requirements, first launch, Google test users, updates, and verification limits.
+
 ## Run locally
 
 Requires Node 26.13+ and pnpm 12.18.0. From this directory:
@@ -25,6 +31,7 @@ The SQLite database is **`data/financial-life.sqlite`**, resolved from the repos
 | `apps/web` | React/Vite desktop interface |
 | `apps/api` | Fastify application, routes, configuration, and provider integration |
 | `apps/mobile` | Offline Expo Android companion and separate Drive verification app |
+| `apps/desktop` | Native macOS launcher and recipient instructions |
 | `packages/domain` | Platform-neutral financial rules, contracts, and calculations |
 | `packages/data` | Backup contracts, shared SQL operations, migrations, and Node/Expo SQLite adapters |
 | `packages/sync` | Encrypted batch protocol, merge staging, and immutable Drive transport |

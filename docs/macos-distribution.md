@@ -1,0 +1,79 @@
+# macOS pilot distribution
+
+The [accepted design](adr/0014-macos-local-app-distribution.md) covers a small group of nontechnical users on Apple Silicon Macs. The app starts the existing Fastify server and opens the default browser. It includes Node and production dependencies. Recipients do not install developer tools.
+
+The current target is macOS 13.5 or later. Validate this minimum on a separate Mac before claiming support for that version. Intel Macs are outside the pilot.
+
+## Build
+
+Use an Apple Silicon Mac with Xcode command line tools, the official Node 26.13.0 arm64 distribution, and pnpm 12.18.0. Install the repository dependencies first.
+
+```sh
+pnpm install --frozen-lockfile
+pnpm desktop:package
+```
+
+The command builds the web interface, compiles the native launcher, stages production resources, and tests native SQLite and Fastify autoload. It creates `dist/macos/Financial-Life-0.1.0-macos-arm64.zip`. The filename uses the root package version.
+
+Use `--node /path/to/node` if the build process runs under another Node installation. Use `--node-license /path/to/LICENSE` when the selected Node license is not beside its distribution. The packager rejects Node versions other than 26.13.0 and binaries that need non-system dynamic libraries.
+
+The ZIP contains `Financial Life.app` and `Read Me.txt`. It has no Developer ID signature or Apple notarization. This is a deliberate pilot limit. Do not remove quarantine attributes or disable Gatekeeper in a delivery script. Give recipients [Apple's first-launch instructions](https://support.apple.com/en-us/102445).
+
+## Optional Google Drive
+
+Configuration is an explicit build input:
+
+```sh
+pnpm desktop:package -- --oauth-config /path/to/desktop-client.json
+```
+
+The selected JSON must contain a Desktop client ID, its Desktop client secret, and the companion's public Web client ID:
+
+```json
+{
+  "clientId": "123-desktop.apps.googleusercontent.com",
+  "clientSecret": "desktop-application-client-secret",
+  "webClientId": "123-web.apps.googleusercontent.com"
+}
+```
+
+These are application OAuth configuration. Google treats installed desktop apps as public clients; their client secret cannot remain confidential. Never supply a service account credential or Web client secret. See [Google's desktop authorization guide](https://developers.google.com/identity/protocols/oauth2/native-app).
+
+The packager retains only these three fields. It never implicitly copies the local `.drive` directory, OAuth tokens, recovery secrets, financial database, or environment files. A build without configuration remains usable locally and directs sync users to the distributor for an enabled copy.
+
+Before sharing a sync-enabled build:
+
+1. Confirm that the Google project uses External Testing and add the pilot Google accounts as test users. The packager does not change the project.
+2. Verify that Desktop and Android client registrations belong to the intended project. Keep the Web client ID consistent with the distributed Android companion.
+3. Test sign-in with a recipient account. A project in Personal mode cannot serve the pilot group. See [Google's audience settings](https://support.google.com/cloud/answer/15549945).
+4. Explain that Drive access in External Testing requires renewed sign-in after seven days. See [Google's refresh-token rules](https://developers.google.com/identity/protocols/oauth2#expiration).
+5. Verify creation and joining of an encrypted synchronized dataset. Recipients save the recovery secret separately and enter it once on another device.
+
+Google project configuration and physical-account consent are owner release checks. Building the app does not prove either one works.
+
+## Data, shutdown, and updates
+
+The launcher uses `~/Library/Application Support/Financial Life/financial-life.sqlite`. The app bundle is read-only at runtime. Local tracking works offline. Price entry and imports remain available; simplified EODHD key setup is deferred.
+
+Closing a browser tab does not stop the server. Choose **Quit Financial Life** from the app menu and wait for it to exit. The launcher waits for Fastify and SQLite to close. Active requests, including Google authorization, can delay shutdown. If the launcher crashes, its pipe closes and the child starts the same shutdown. The child retains the data lock until it exits.
+
+An occupied port stops startup. The launcher never opens an unrelated service that happens to answer a health request. Reopening the running app opens its browser page. A second launcher cannot start another server for the same data directory.
+
+The data directory and `server.log` have restricted user permissions. The launcher clears inherited development settings before starting the child. Keychain services retain their existing identity across app replacement.
+
+Before updating, export a financial backup, quit the app, and replace the old app. Keep the data directory. Database migrations run at startup. An older app can reject a newer database schema; do not assume replacement with an older app reverses a migration. Keep the previous app and an exported backup for recovery.
+
+New recipients start with empty local records. The package does not import the distributor's dataset. To move records from a development checkout, export a financial backup from the old app and restore it explicitly in the installed app. JSON backups exclude credentials and local sync state. Reconnect Google Drive through the existing recovery and join flow when needed.
+
+## Verification
+
+```sh
+pnpm desktop:test
+pnpm test
+pnpm typecheck
+pnpm build
+```
+
+The desktop tests compile the real server owner and build an archive. They extract the archive to a separate path and run the bundled server with temporary user data. They check static assets, API writes, restart persistence, relocation, dependency links, inherited environment isolation, duplicate ownership, occupied ports, and graceful shutdown. The crash test checks that a draining child retains the data lock.
+
+These tests do not automate the default browser's launch through Finder or Google consent. Before delivering the pilot, verify the actual downloaded ZIP on a separate Mac without Node or pnpm. Check first-launch approval, Open and Quit, manual replacement, backup export/restore, Keychain retention, and Google synchronization. Test macOS 13.5 separately if that minimum is advertised.

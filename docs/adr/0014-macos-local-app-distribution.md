@@ -10,7 +10,7 @@ The initial pilot supports Apple Silicon Macs (M1 and newer). Use Google Externa
 
 Defer simplified setup for automatic EODHD price downloads. Manual pricing and existing price imports remain available. Closing the browser tab leaves Fastify running; choosing Quit in the launcher stops it safely.
 
-The owner confirmed the requirements and packaging design on 2026-12-02. The design interview is complete. No installer has been implemented or verified.
+The owner confirmed the requirements and packaging design on 2026-12-02. The design interview is complete. The [macOS packager and launcher](../macos-distribution.md) implement this design. Automated archive tests cover native startup, isolated dependencies, financial writes, backup restore, app relocation, replacement, and shutdown. Finder launch, Google consent, and the minimum macOS version still need separate-Mac verification before pilot delivery.
 
 ## Accepted packaging design
 

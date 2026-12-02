@@ -76,6 +76,7 @@
 - Create: `apps/desktop/ServerProcess.swift`
 - Create: `apps/desktop/main.swift`
 - Create: `apps/desktop/Info.plist`
+- Create: `apps/desktop/Read Me.txt`
 - Create: `scripts/package-macos.mjs`
 - Create: `tests/macos/ServerProcessTests.swift`
 - Create: `tests/macos-launcher.test.ts`
