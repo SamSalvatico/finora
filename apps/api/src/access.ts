@@ -1,6 +1,7 @@
 import { randomBytes, scrypt, timingSafeEqual } from 'node:crypto';
 import { mkdirSync, chmodSync, readFileSync, writeFileSync, renameSync, unlinkSync } from 'node:fs';
 import { dirname } from 'node:path';
+import { createSessions } from './access-sessions.ts';
 import { DomainError } from '@financial-life/domain/contracts';
 
 const N = 131072, r = 8, p = 1;
@@ -15,6 +16,7 @@ function validState(s:Credential) {
     Number.isSafeInteger(s.retryAt) && s.retryAt>=0;
 }
 export function createAppAccess({statePath, now=Date.now}:{statePath:string;now?:()=>number}) {
+  const sessions=createSessions({now});
   let state:Credential|undefined, corrupt=false, revision=0;
   try { state=JSON.parse(readFileSync(statePath,'utf8')); if(!validState(state!)) throw Error(); }
   catch(error) { if((error as NodeJS.ErrnoException).code!=='ENOENT') corrupt=true; state=undefined; }
@@ -55,11 +57,23 @@ export function createAppAccess({statePath, now=Date.now}:{statePath:string;now?
     persist({version:1,salt,key:key.toString('hex'),N,r,p,failures:0,retryAt:0});
   }
   return {
+    ...sessions,
+    async unlock(pin:string) { const stamp=revision; return serialized(async()=>{await verify(pin,stamp);current(stamp);return sessions.issue();}); },
+    async verifySensitive(token:string,pin:string|undefined) {
+      sessions.require(token);
+      if(pin===undefined)throw accessError('Confirm this action with your PIN',409,'pin_required');
+      const stamp=revision;
+      return serialized(async()=>{sessions.require(token);await verify(pin,stamp);current(stamp);sessions.require(token);});
+    },
+    async changePin(token:string,currentPin:string,next:string,confirmation:string) {
+      sessions.require(token); const stamp=++revision;
+      return serialized(async()=>{sessions.require(token);await verify(currentPin,stamp);sessions.require(token);await replace(next,confirmation,stamp);sessions.revokeAll();});
+    },
     configured:()=>!!state && !corrupt,
     recoveryRequired:()=>corrupt,
     retryAt:()=>state?.retryAt||0,
     verifyPin(pin:string) { const stamp=revision; return serialized(()=>verify(pin,stamp)); },
-    replaceCredential(pin:string,confirmation:string) { const stamp=++revision; return serialized(()=>replace(pin,confirmation,stamp)); },
+    replaceCredential(pin:string,confirmation:string) { const stamp=++revision; return serialized(async()=>{await replace(pin,confirmation,stamp);sessions.revokeAll();}); },
   };
 }
 export type AppAccess = ReturnType<typeof createAppAccess>;
