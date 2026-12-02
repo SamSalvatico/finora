@@ -28,7 +28,7 @@ The server permits only its configured UI origins. Never share setup or recovery
 
 ## Sessions and locking
 
-Tabs at the same browser origin share a session. Unlocking one tab allows its visible tabs to resume after API confirmation. Other browser profiles have separate sessions. A valid session survives page reload. Restarting the API invalidates every session.
+Tabs at the same browser origin share a session. Unlocking one tab allows its visible tabs to resume after API confirmation. Other browser profiles have separate sessions. A valid session survives page reload. Restarting the API invalidates every session. Only one API process can open a dataset, including when started without the launcher.
 
 - A hidden tab immediately covers financial data and stops new financial requests.
 - All tabs hidden for 30 seconds expires the shared session.
@@ -42,7 +42,7 @@ Five incorrect PIN attempts start a 30-second wait. The API shares this limit ac
 
 ## Lock, change, and confirm the PIN
 
-Open **Settings → App unlock**. **Lock now** revokes the shared browser session. **Change PIN** requires the current PIN and the new PIN twice. A successful change revokes all browser sessions.
+Open **Settings → App unlock**. **Lock now** revokes the shared browser session. If delivery fails, all tabs stay covered. Use **Retry lock**, or reconnect to let the app retry. Pending lock intent survives page reload when browser storage is available. **Change PIN** requires the current PIN and the new PIN twice. A successful change revokes all browser sessions.
 
 Confirm the PIN for each backup export, backup restore, sync recovery-copy export, sync dataset replacement, and new sync recovery-secret creation. Ordinary edits and normal sync exchanges use the existing session.
 

@@ -56,7 +56,7 @@ export function AppUnlock({ children }: { children: ReactNode }) {
     const hide = () => flushSync(() => appUnlock.setVisible(false));
     const channel=new BroadcastChannel('financial-life-app-access');
     const announce=(event:Event)=>channel.postMessage((event as CustomEvent).detail);
-    channel.onmessage=event=>{if(event.data==='lock')flushSync(()=>appUnlock.invalidate());else if(event.data==='unlock')void appUnlock.initialize();};
+    channel.onmessage=event=>{if(event.data==='lock'){flushSync(()=>appUnlock.invalidate());void appUnlock.initialize();}else if(event.data==='unlock')void appUnlock.initialize();};
     const input=()=>{appUnlock.noteActivity();};
     const fragment=()=>void appUnlock.initialize();
     window.addEventListener('hashchange',fragment);
@@ -84,7 +84,7 @@ export function AppUnlock({ children }: { children: ReactNode }) {
       <div className="app-unlock-panel">
         <img className="brand-logo" src="/brand/finora-horizontal-graphite.svg" width="160" height="43" alt="Finora" />
         <h1>{state.mode === 'setup' ? state.recoveryRequired ? 'Reset your PIN' : 'Create your PIN' : state.mode === 'error' ? 'App protection unavailable' : state.mode === 'unlocked' ? 'Finora is hidden' : 'Unlock Finora'}</h1>
-        {state.mode === 'loading' ? <p role="status">Loading app protection…</p>
+        {state.lockPending ? <><p className="error-list" role="alert">{state.error || 'Confirming session lock…'}</p><button onClick={() => void appUnlock.initialize()}>Retry lock</button></> : state.mode === 'loading' ? <p role="status">Loading app protection…</p>
           : state.mode === 'error' ? <><p className="error-list" role="alert">{state.error}</p><button onClick={() => appUnlock.initialize()}>Retry app protection</button></>
           : state.mode === 'unlocked' ? <p>Return to this page to continue. Your drafts are retained.</p>
           : <><p>{state.mode === 'setup' ? 'Set a PIN before opening your local financial records.' : 'Your local records are locked. Enter your PIN to continue.'}</p>{state.mode !== 'setup' || state.setupAuthorized ? <PinForm key={state.mode} kind={state.mode === 'setup' ? 'setup' : 'unlock'} /> : <p>Use the local launcher or setup command to authorize PIN setup on this device.</p>}</>}

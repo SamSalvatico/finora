@@ -69,3 +69,25 @@ test('a write finishing after lock is hidden and never replayed',async({page,req
  await page.getByRole('button',{name:'Save transaction',exact:true}).click();await expect.poll(()=>writes).toBe(1);await visibility(page,false);release();await visibility(page,true);
  await expect(page.getByRole('alert')).toContainText('Check the result');await expect(page.getByLabel('Note',{exact:true})).toHaveValue('retain draft');expect(writes).toBe(1);
 });
+
+
+test('failed Lock now covers shared tabs and reload until revocation succeeds',async({page,context})=>{
+ await openApp(page);
+ const other=await context.newPage();await other.goto('/');
+ await expect(other.getByRole('heading',{name:'Transactions',exact:true})).toBeVisible();
+ await context.route('**/api/access/lock',route=>route.abort('failed'));
+ await page.getByRole('button',{name:'Settings',exact:true}).click();
+ await page.getByRole('button',{name:'Lock now',exact:true}).click();
+ await expect(page.getByRole('button',{name:'Retry lock',exact:true})).toBeVisible();
+ await expect(other.getByRole('button',{name:'Retry lock',exact:true})).toBeVisible();
+ await visibility(other,false);await visibility(other,true);
+ await page.reload();
+ await expect(page.getByRole('button',{name:'Retry lock',exact:true})).toBeVisible();
+ await expect(page.getByRole('heading',{name:'Transactions',exact:true})).toBeHidden();
+ await context.unroute('**/api/access/lock');
+ await page.getByRole('button',{name:'Retry lock',exact:true}).click();
+ await expect(page.getByLabel('PIN',{exact:true})).toBeVisible();
+ expect((await context.request.get('/api/accounts')).status()).toBe(401);
+ await unlockApp(page);
+ await expect(other.getByRole('heading',{name:'Transactions',exact:true})).toBeVisible();
+});

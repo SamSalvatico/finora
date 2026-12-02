@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { once } from "node:events";
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, rmSync, readFileSync, symlinkSync } from "node:fs";
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -12,10 +12,10 @@ import type { TestContext } from "node:test";
 
 const entry = fileURLToPath(new URL("../apps/api/src/index.ts", import.meta.url));
 
-function start(t: TestContext, database: string, port = 0) {
+function start(t: TestContext, database: string, port = 0, launcher = true) {
   const child = spawn(process.execPath, [entry], {
     cwd: tmpdir(),
-    env: { ...process.env, PORT: String(port), FINANCIAL_LIFE_DB: database, FINANCIAL_LIFE_LAUNCHER: "1" },
+    env: { ...process.env, PORT: String(port), FINANCIAL_LIFE_DB: database, FINANCIAL_LIFE_LAUNCHER: launcher ? "1" : "0" },
     stdio: ["pipe", "pipe", "pipe"],
   });
   let output = "", errors = "";
@@ -114,4 +114,30 @@ test('local setup and recovery use the actual port without logging capabilities'
  const records=await fetch(origin+'/api/accounts',{headers:{cookie:recovery.headers.get('set-cookie')!.split(';')[0]}});assert.equal((await records.json())[0].name,'Retained');
  assert.equal(server.output().includes(capability!),false);assert.equal(server.errors().includes(capability!),false);
  server.child.kill('SIGTERM');await within(server.exited);
+});
+
+
+test('standalone servers exclusively own the dataset before loading access state', async t => {
+  const directory = mkdtempSync(join(tmpdir(), 'standalone-owner-'));
+  t.after(() => rmSync(directory, {recursive:true, force:true}));
+  const database = join(directory, 'financial-life.sqlite');
+  const first = start(t, database, 0, false);
+  const origin = await first.ready();
+  const runtime = readFileSync(database+'.access/runtime.json', 'utf8');
+  const second = start(t, database, 0, false);
+  assert.notEqual((await within(second.exited))[0], 0);
+  assert.match(second.errors(), /dataset is already open/i);
+  assert.equal(readFileSync(database+'.access/runtime.json', 'utf8'), runtime);
+  assert.equal((await fetch(origin+'/api/health')).status, 200);
+  const alias = join(directory, 'alias.sqlite');
+  symlinkSync(database, alias);
+  const aliased = start(t, alias, 0, false);
+  assert.notEqual((await within(aliased.exited))[0], 0);
+  assert.match(aliased.errors(), /dataset is already open/i);
+  first.child.kill('SIGKILL');
+  await within(first.exited);
+  const restarted = start(t, database, 0, false);
+  await restarted.ready();
+  restarted.child.kill('SIGTERM');
+  assert.deepEqual(await within(restarted.exited), [0, null]);
 });

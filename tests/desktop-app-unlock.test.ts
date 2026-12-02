@@ -57,3 +57,45 @@ test('financial calendar clock changes cannot expire an API-confirmed session',a
  const app=createDesktopUnlock({fetch:(async()=>json({configured:true,unlocked:true,csrf:'server',expiresAt:serverNow+43200000,idleExpiresAt:serverNow+300000,hiddenExpiresAt:serverNow+30000})) as typeof fetch,visible:()=>true,tabId:'calendar'});
  await app.initialize();assert.notEqual(app.requestEpoch(),null);
 });
+
+
+test('failed lock delivery stays covered across refresh and retries revocation',async()=>{
+ let unlocked=true,offline=true;
+ const app=createDesktopUnlock({tabId:'lock-retry',visible:()=>true,fetch:(async(path,init)=>{
+  if(String(path).endsWith('/lock')) {
+   if(offline)throw Error('offline');
+   assert.equal(new Headers(init?.headers).get('x-app-csrf'),'server-csrf');
+   unlocked=false;
+  }
+  return json({configured:true,unlocked,...(unlocked?{csrf:'server-csrf'}:{})});
+ }) as typeof fetch});
+ await app.initialize();
+ assert.equal(await app.lockAll(),false);
+ await app.initialize();
+ assert.equal(app.requestEpoch(),null);
+ assert.equal(app.snapshot().covered,true);
+ offline=false;
+ await app.initialize();
+ assert.equal(unlocked,false);
+ assert.equal(app.requestEpoch(),null);
+});
+
+test('pending lock survives reload and shared tabs clear the same intent',async t=>{
+ const descriptors=new Map(['window','localStorage'].map(key=>[key,Object.getOwnPropertyDescriptor(globalThis,key)]));
+ const storage=new Map<string,string>();
+ Object.defineProperty(globalThis,'window',{configurable:true,value:new EventTarget()});
+ Object.defineProperty(globalThis,'localStorage',{configurable:true,value:{getItem:(key:string)=>storage.get(key)??null,setItem:(key:string,value:string)=>storage.set(key,value),removeItem:(key:string)=>storage.delete(key)}});
+ t.after(()=>{for(const [key,value] of descriptors){if(value)Object.defineProperty(globalThis,key,value);else Reflect.deleteProperty(globalThis,key);}});
+ let unlocked=true,offline=true;
+ const create=()=>createDesktopUnlock({tabId:crypto.randomUUID(),visible:()=>true,fetch:(async(path)=>{
+  if(String(path).endsWith('/lock')){if(offline)throw Error('offline');unlocked=false;}
+  if(String(path).endsWith('/unlock'))unlocked=true;
+  return json({configured:true,unlocked,...(unlocked?{csrf:'server'}:{})});
+ }) as typeof fetch});
+ const first=create();await first.initialize();await first.lockAll();
+ const reload=create();await reload.initialize();assert.equal(reload.requestEpoch(),null);
+ offline=false;await reload.initialize();assert.equal(unlocked,false);
+ await reload.unlock('123456');await first.initialize();
+ assert.notEqual(first.requestEpoch(),null);
+ assert.equal(unlocked,true);
+});

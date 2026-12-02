@@ -4,9 +4,12 @@ import { openDatabase } from "@financial-life/data/node/db";
 import { loadServerEnvironment } from "./env.ts";
 import { repositoryRoot, defaultDatabasePath, uiDirectory } from './paths.ts';
 import {createAppAccess} from "./access.ts";
+import {acquireDatasetOwnership} from "./dataset-ownership.ts";
 const server = createServer();
 await loadServerEnvironment(server);
-const databasePath=resolve(repositoryRoot, process.env.FINANCIAL_LIFE_DB || defaultDatabasePath);
+const ownership=acquireDatasetOwnership(resolve(repositoryRoot, process.env.FINANCIAL_LIFE_DB || defaultDatabasePath));
+const {databasePath}=ownership;
+try {
 const db = openDatabase(databasePath);
 const access=createAppAccess({statePath:databasePath+".access/state.json"});
 const port = Number(process.env.PORT || 3000);
@@ -24,7 +27,7 @@ let closing: Promise<void> | undefined;
 function close() {
   return closing ??= (async () => {
     try { await app.close(); }
-    finally { access.close();db.close(); }
+    finally { try { access.close();db.close(); } finally { ownership.close(); } }
   })();
 }
 function shutdown() {
@@ -45,5 +48,10 @@ try {
   if (!closing) console.log(`Financial Life: ${address}`);
 } catch (error) {
   await close();
+  throw error;
+}
+
+} catch(error) {
+  ownership.close();
   throw error;
 }
