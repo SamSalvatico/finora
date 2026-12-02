@@ -1,14 +1,17 @@
 import {replicaStatus} from '@financial-life/sync/local';
 import { useState } from 'react';
 import {withFinancialWrite} from '@financial-life/sync/access';
-import { Button, Checkbox, Text } from 'react-native-paper';
+import { Button, Checkbox, Switch, Text } from 'react-native-paper';
+import { View } from 'react-native';
 import * as Crypto from 'expo-crypto';
 import type { Database } from '@financial-life/data/database';
 import type { BackupConfiguration, PortableBackup, RestorePreview, RestoreOperation } from '@financial-life/data/backups';
 import { Page, Section, Notice, Row, ErrorMessage } from '../components';
 import { backups } from '../storage';
 import { pickBackup, shareBackup } from '../transfer';
+import { useAppUnlock } from '../AppUnlock';
 export function Transfer({db,config,onChanged}:{db:Database;config:BackupConfiguration;onChanged:()=>void}) {
+  const unlock = useAppUnlock();
   const [error,setError]=useState(''),[message,setMessage]=useState(''),[busy,setBusy]=useState(false),[confirmed,setConfirmed]=useState(false);
   const [pending,setPending]=useState<{raw:unknown;preview:RestorePreview;id:string}|null>(null);
   const status=backups.backupStatus(db),readOnly=replicaStatus(db).blocked;
@@ -18,6 +21,15 @@ export function Transfer({db,config,onChanged}:{db:Database;config:BackupConfigu
   function preview(raw:unknown){setPending({raw,preview:backups.previewRestore(db,raw,config),id:Crypto.randomUUID()});setConfirmed(false);}
   function recovery():PortableBackup {const row=db.prepare('SELECT backup_json FROM backup_recovery WHERE singleton=1').get() as {backup_json:string}|undefined;if(!row)throw new Error('No recovery copy is available.');return backups.validateBackup(JSON.parse(row.backup_json));}
   return <Page>
+    <Section title="App unlock">
+      <View style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between',gap:16}}>
+        <Text style={{flex:1}}>Verify with this phone</Text>
+        <Switch accessibilityLabel="App unlock" value={unlock.enabled} disabled={unlock.busy} onValueChange={enabled=>{void unlock.setEnabled(enabled);}}/>
+      </View>
+      <Notice>{unlock.enabled?'App unlock is enabled. Verification is required at startup and after 30 seconds in the background.':'App unlock is disabled. Screenshots and recordings are allowed.'} Changes require verification. Recent-app previews stay hidden.</Notice>
+      <Notice>This setting stays on this phone. It is not included in backups or sync.</Notice>
+      {!!unlock.error&&<Notice error>{unlock.error}</Notice>}
+    </Section>
     <Text variant="headlineSmall" accessibilityRole="header">JSON transfer</Text>
     <Notice>Exports are unencrypted financial backups. Store and share them privately. Provider credentials stay on this phone.</Notice>
     <Button mode="contained" icon="export" disabled={busy||!!pending} onPress={()=>run(async()=>{await shareBackup(backups.createBackup(db,config));setMessage('Export opened in Android sharing. Choose Files or a destination to retain the backup.');})} contentStyle={{minHeight:48}}>Export complete dataset</Button>

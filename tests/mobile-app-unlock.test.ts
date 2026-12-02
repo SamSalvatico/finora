@@ -4,17 +4,18 @@ import { createAppUnlock, type UnlockPorts, type UnlockResult } from '../apps/mo
 
 function deferred<T>() {
   let resolve!: (value: T) => void;
-  const promise = new Promise<T>(done => { resolve = done; });
-  return { promise, resolve };
+  let reject!: (error: Error) => void;
+  const promise = new Promise<T>((done, fail) => { resolve = done; reject = fail; });
+  return { promise, resolve, reject };
 }
 function harness(saved = true) {
-  let clock = 0, calls = 0, readFails = false, writesFail = 0;
+  let clock = 0, calls = 0, readFails = false, writesFail = 0, partialWrite = false;
   const writes: boolean[] = [], captures: boolean[] = [];
   let captureFailures: boolean[] = [];
   let verify: () => Promise<UnlockResult> = async () => ({ success: true });
   const ports: UnlockPorts = {
     readEnabled: async () => { if (readFails) throw Error('storage'); return saved; },
-    writeEnabled: async value => { writes.push(value); if (writesFail-- > 0) throw Error('storage'); saved = value; },
+    writeEnabled: async value => { writes.push(value); if (writesFail-- > 0) { if (partialWrite) { saved = value; partialWrite = false; } throw Error('storage'); } saved = value; },
     authenticate: () => { calls++; return verify(); },
     setCaptureBlocked: async value => { captures.push(value); if (captureFailures.shift()) throw Error('capture'); },
     now: () => clock,
@@ -27,6 +28,7 @@ function harness(saved = true) {
     time: (value: number) => { clock = value; },
     readFailure: (value: boolean) => { readFails = value; },
     writeFailures: (value: number) => { writesFail = value; },
+    partialWrite: () => { partialWrite = true; },
     captureFailures: (...values: boolean[]) => { captureFailures = values; },
     verify: (action: () => Promise<UnlockResult>) => { verify = action; },
     async open() { await controller.initialize(); await controller.unlock(); },
@@ -222,4 +224,47 @@ test('subscribers receive current policy and can unsubscribe', async () => {
   await h.open(); assert.equal(covers.at(-1), false);
   unsubscribe(); c.setForeground(false);
   assert.equal(covers.at(-1), false);
+});
+
+test('Retry restores prior protection instead of trusting a partially saved opt-out', async () => {
+  const h = harness(), c = h.controller; await h.open();
+  h.writeFailures(2); h.partialWrite(); await c.setEnabled(false);
+  assert.equal(h.saved, false);
+  assert.equal(c.snapshot().covered, true);
+  assert.equal(c.snapshot().ready, false);
+  await c.initialize();
+  assert.equal(h.saved, true);
+  assert.equal(c.snapshot().enabled, true);
+  assert.equal(c.snapshot().covered, true);
+  await c.unlock(); assert.equal(c.snapshot().covered, false);
+});
+
+test('a pending or failed disable never reveals records before policy is saved', async () => {
+  const write = deferred<void>(), started = deferred<void>(), captures: boolean[] = [];
+  const c = createAppUnlock({
+    readEnabled: async () => true,
+    writeEnabled: async enabled => { if (!enabled) { started.resolve(); await write.promise; } },
+    authenticate: async () => ({ success: true }),
+    setCaptureBlocked: async value => { captures.push(value); }, now: () => 0,
+  });
+  await c.initialize(); await c.unlock();
+  const action = c.setEnabled(false); await started.promise;
+  assert.equal(c.snapshot().enabled, true);
+  assert.equal(c.snapshot().covered, true);
+  assert.deepEqual(captures, [true]);
+  write.reject(Error('write failed')); await action;
+  assert.equal(c.snapshot().covered, true);
+  assert.equal(c.snapshot().enabled, true);
+});
+
+test('enabling cannot report protection saved without device security', async () => {
+  const h = harness(false), c = h.controller; await h.open();
+  h.verify(async () => ({ success: false, needsDeviceSecurity: true }));
+  await c.setEnabled(true);
+  assert.equal(c.snapshot().enabled, false);
+  assert.equal(h.saved, false);
+  assert.deepEqual(h.writes, []);
+  assert.ok(c.snapshot().error);
+  h.verify(async () => ({ success: true })); await c.setEnabled(true);
+  assert.equal(c.snapshot().enabled, true);
 });

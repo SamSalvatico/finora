@@ -36,3 +36,23 @@ test('unsupported languages and missing insertion points fail the build', async 
   await assert.rejects(() => apply('class MainActivity : ReactActivity() {}'), /onCreate/);
   await assert.rejects(() => apply(activity.replace('super.onCreate(null)', '// no parent call')), /onCreate/);
 });
+test('app dialogs retain focus while system blur observes every app window', async () => {
+  const result = await apply(activity);
+  assert.match(result, /override fun onWindowFocusChanged\(hasFocus: Boolean\)/);
+  assert.match(result, /WindowInspector\.getGlobalWindowViews\(\)/);
+  assert.match(result, /addOnWindowFocusChangeListener/);
+  assert.match(result, /val focused = roots\.any\s*\{ it\.hasWindowFocus\(\) \}/);
+  assert.match(result, /if \(finoraLastFocus != focused\)/);
+  assert.match(result, /super\.onWindowFocusChanged\(focused\)/);
+  assert.match(result, /postDelayed/);
+  assert.match(result, /removeOnWindowFocusChangeListener/);
+  assert.match(result, /override fun onWindowAttributesChanged/);
+  assert.match(result, /FLAG_SECURE/);
+  assert.match(result, /updateViewLayout/);
+  assert.match(result, /addExtraWindowEventListener/);
+  assert.match(result, /registerFragmentLifecycleCallbacks/);
+  assert.match(result, /onExtraWindowCreate/);
+  assert.match(result, /override fun onFragmentStarted/);
+  assert.match(result, /super\.onCreate\(null\)[\s\S]*?finoraRegisterWindows\(\)/);
+  assert.equal(await apply(result), result);
+});

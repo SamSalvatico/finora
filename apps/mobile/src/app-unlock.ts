@@ -26,11 +26,13 @@ export function createAppUnlock(ports: UnlockPorts) {
   let foreground = true, focused = true, disposed = false;
   let backgroundAt: number | null = null;
   let authenticating = false;
+  let changingPolicy = false;
+  let recoveryPolicy: boolean | null = null;
   const listeners = new Set<() => void>();
   function update(change: Partial<UnlockSnapshot> = {}) {
     if (disposed) return;
     state = { ...state, ...change };
-    state.covered = !state.ready || !foreground || !focused || (state.enabled && state.locked);
+    state.covered = !state.ready || changingPolicy || !foreground || !focused || (state.enabled && state.locked);
     listeners.forEach(listener => listener());
   }
   async function verify() {
@@ -67,9 +69,14 @@ export function createAppUnlock(ports: UnlockPorts) {
       if (disposed || state.busy || state.ready) return;
       update({ busy: true, error: '' });
       try {
-        const enabled = await ports.readEnabled();
+        // A failed policy transaction can leave an ambiguous value in storage.
+        // Repair the prior policy before trusting storage again in this session.
+        const enabled = recoveryPolicy ?? await ports.readEnabled();
+        if (disposed) return;
+        if (recoveryPolicy !== null) await ports.writeEnabled(enabled);
         if (disposed) return;
         await ports.setCaptureBlocked(enabled);
+        recoveryPolicy = null;
         update({ ready: true, enabled, locked: enabled });
       } catch {
         update({ ready: false, error: 'Could not load app protection. Retry to keep your records protected.' });
@@ -96,24 +103,29 @@ export function createAppUnlock(ports: UnlockPorts) {
     async setEnabled(enabled: boolean) {
       if (disposed || !state.ready || state.busy || !foreground || !focused || enabled === state.enabled) return;
       const previous = state.enabled;
+      changingPolicy = true;
       update({ busy: true, error: '' });
       try {
-        if (!enabled && !await verify()) return;
+        if (!await verify()) return;
         if (disposed) return;
         try {
-          await ports.setCaptureBlocked(enabled);
+          if (enabled) await ports.setCaptureBlocked(true);
           if (disposed) return;
           await ports.writeEnabled(enabled);
+          if (disposed) return;
+          if (!enabled) await ports.setCaptureBlocked(false);
           update({ enabled, locked: false });
         } catch {
           // A rejected write may already have reached storage. Restore both ports.
+          recoveryPolicy = previous;
           let restored = true;
           try { await ports.writeEnabled(previous); } catch { restored = false; }
           try { await ports.setCaptureBlocked(previous); } catch { restored = false; }
+          if (restored) recoveryPolicy = null;
           update({ ready: restored, enabled: previous, locked: previous,
             error: 'Could not save app protection. The change was not applied. Retry.' });
         }
-      } finally { update({ busy: false }); }
+      } finally { changingPolicy = false; update({ busy: false }); }
     },
     dispose() { disposed = true; listeners.clear(); },
   };

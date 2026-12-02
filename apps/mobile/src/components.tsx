@@ -1,10 +1,11 @@
 import { ScrollView, StyleSheet, View, Alert, Keyboard, KeyboardAvoidingView, Platform, FlatList, Modal } from 'react-native';
 import { Button, Text, TextInput, useTheme, RadioButton } from 'react-native-paper';
-import { useState, type ReactNode } from 'react';
+import { useContext, useState, type ReactNode } from 'react';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Decimal } from '@financial-life/domain/finance';
 import { DateTimePickerAndroid } from '@react-native-community/datetimepicker';
 import { dateForPicker, dateFromPicker } from './dates';
+import { AppUnlockContext } from './app-unlock-context';
 export const money=(value: string|null|undefined)=>value==null?'Unknown':new Decimal(value).toFixed(2)+' EUR';
 export const styles=StyleSheet.create({page:{padding:20,gap:16,paddingBottom:32},row:{flexDirection:'row',alignItems:'center',gap:8,flexWrap:'wrap'},section:{gap:12,marginTop:12},item:{gap:8,padding:16},grow:{flex:1},actions:{flexDirection:'row',gap:8,flexWrap:'wrap',marginTop:8},amount:{fontVariant:['tabular-nums']},field:{marginVertical:4,backgroundColor:'transparent'}});
 export function Page({children}: {children:ReactNode}) { const theme=useTheme();return <KeyboardAvoidingView style={[styles.grow,{backgroundColor:theme.colors.background}]} behavior={Platform.OS==='ios'?'padding':undefined}><ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.page}>{children}</ScrollView></KeyboardAvoidingView>; }
@@ -38,13 +39,14 @@ export function Action({children,onPress,disabled=false}:{children:string;onPres
 /** Search keeps long account and instrument lists out of the editor's scroll path. */
 export function SearchChoice({label,value,options,onChange}:{label:string;value:string;options:{label:string;value:string}[];onChange:(value:string)=>void}) {
   const [open,setOpen]=useState(false),[search,setSearch]=useState('');
+  const covered=useContext(AppUnlockContext)?.covered??false;
   const theme=useTheme(),insets=useSafeAreaInsets();
   const selected=options.find(option=>option.value===value);
   const matches=options.filter(option=>option.label.toLocaleLowerCase().includes(search.toLocaleLowerCase()));
   return <View style={{gap:6}}>
     <Text variant="labelLarge">{label}</Text>
     <Button mode="outlined" textColor={theme.colors.onSurface} accessibilityLabel={`${label}: ${selected?.label??'Select'}`} onPress={()=>{setSearch('');setOpen(true);}} contentStyle={{minHeight:52,justifyContent:'flex-start'}} labelStyle={{flexShrink:1,textAlign:'left'}} style={{backgroundColor:theme.colors.surface,borderRadius:10}}>{selected?.label??`Select ${label.toLowerCase()}`}</Button>
-    <Modal visible={open} transparent onRequestClose={()=>setOpen(false)}><KeyboardAvoidingView behavior={Platform.OS==='ios'?'padding':'height'} style={{flex:1,justifyContent:'center',backgroundColor:'#00000066',paddingTop:insets.top,paddingBottom:insets.bottom}}><View style={{marginHorizontal:20,padding:20,borderRadius:16,backgroundColor:theme.colors.surface,maxHeight:'85%'}}>
+    <Modal visible={open&&!covered} transparent onRequestClose={()=>setOpen(false)}><KeyboardAvoidingView behavior={Platform.OS==='ios'?'padding':'height'} style={{flex:1,justifyContent:'center',backgroundColor:'#00000066',paddingTop:insets.top,paddingBottom:insets.bottom}}><View style={{marginHorizontal:20,padding:20,borderRadius:16,backgroundColor:theme.colors.surface,maxHeight:'85%'}}>
       <Text accessibilityRole="header" variant="titleLarge">Select {label.toLowerCase()}</Text>
       <TextInput mode="outlined" outlineStyle={{borderRadius:10}} label={`Search ${label.toLowerCase()}`} value={search} onChangeText={setSearch} autoCorrect={false} style={{marginVertical:16}}/>
       <FlatList keyboardShouldPersistTaps="handled" data={matches} keyExtractor={option=>option.value} renderItem={({item})=><RadioButton.Item value={item.value} label={item.label} status={value===item.value?'checked':'unchecked'} onPress={()=>{onChange(item.value);setOpen(false);}} color={theme.colors.onSurface} labelStyle={{flexShrink:1}} style={{minHeight:48}}/>} ListEmptyComponent={<Text>{options.length?'No matches. Try another name.':'Create a record in Records first.'}</Text>}/>
