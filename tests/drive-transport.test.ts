@@ -51,6 +51,23 @@ test("Drive listing follows empty next pages and rejects partial or cyclic listi
     /repeated/,
   );
 });
+test("Drive accepts 10,000 files and stops at the first page over the limit", async () => {
+  for (const extra of [false, true]) {
+    let pages = 0;
+    const drive = createDrive(async () => "test-token", async (url) => {
+      assert.equal(new URL(url).searchParams.get("pageToken"), pages ? String(pages) : null);
+      const current = pages++;
+      assert.ok(current <= 10, "Drive requested a page after exceeding the limit");
+      const files = Array.from({ length: current < 10 ? 1000 : 1 }, (_, index) => ({
+        id: `file-${current}-${index}`, name: "batch", parents: ["folder"],
+      }));
+      return json({ files, ...(current < 9 || extra ? { nextPageToken: String(pages) } : {}) });
+    });
+    if (extra) await assert.rejects(drive.list("folder"), /too many files/);
+    else assert.equal((await drive.list("folder")).length, 10_000);
+    assert.equal(pages, extra ? 11 : 10);
+  }
+});
 test("immutable upload retries only identical generated-ID content in the expected folder", async () => {
   let posts = 0;
   const drive = createDrive(

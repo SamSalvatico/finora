@@ -1,4 +1,5 @@
 import type { createDrive, DriveFile } from "./drive.ts";
+import { MAX_FOLDER_FILES } from "./drive.ts";
 import type { Connection } from "./remote.ts";
 import { canonical, exact, identity, MAX_BYTES, object } from "./protocol.ts";
 
@@ -80,7 +81,7 @@ export async function discoverDataset(
     }
   }
   let bytes = 0;
-  for (const file of unique(await drive.list(folder.id), 10000)) {
+  for (const file of unique(await drive.list(folder.id), MAX_FOLDER_FILES)) {
     const match = /^(batch|generation|publication)-([a-f0-9]{64})\.flsync$/.exec(
       file.name,
     );

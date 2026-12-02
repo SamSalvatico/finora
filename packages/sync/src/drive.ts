@@ -1,5 +1,6 @@
 import { canonical, MAX_BYTES } from "./protocol.ts";
 export const DRIVE_SCOPE = "https://www.googleapis.com/auth/drive.file";
+export const MAX_FOLDER_FILES = 10_000;
 export type DriveFile = {
   id: string;
   name: string;
@@ -218,10 +219,13 @@ export function createDrive(
         throw new Error(
           "Drive listing is incomplete; local data remains unchanged",
         );
+      if (!Array.isArray(value.files)) throw new Error("Drive: invalid folder listing");
+      if (files.length + value.files.length > MAX_FOLDER_FILES)
+        throw new Error("Drive: too many files in the sync folder; local data remains unchanged");
       if (
-        !Array.isArray(value.files) ||
         value.files.some(
           (f: any) =>
+            !f ||
             typeof f.id !== "string" ||
             typeof f.name !== "string" ||
             (f.version !== undefined &&

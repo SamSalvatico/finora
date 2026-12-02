@@ -6,6 +6,7 @@ import type { CryptoAdapter } from "./crypto.ts";
 import { openDocument, sealDocument, selectGeneration } from "./generations.ts";
 import type { Generation, Publication, SyncDocument } from "./generations.ts";
 import type { createDrive } from "./drive.ts";
+import { MAX_FOLDER_FILES } from "./drive.ts";
 import { queuedBatches, retainUpload, markUploaded } from "./local.ts";
 import { causalClosure } from "./graph.ts";
 import type { BatchWire, DocumentWire } from "./replica-store.ts";
@@ -32,7 +33,7 @@ export async function downloadSnapshot(
   connection: Connection,
 ): Promise<Snapshot> {
   const files = await drive.list(connection.folderId);
-  if (files.length > 10000)
+  if (files.length > MAX_FOLDER_FILES)
     throw new Error("Sync folder exceeds the supported file limit");
   const batches: BatchWire[] = [],
     documents: DocumentWire[] = [],
