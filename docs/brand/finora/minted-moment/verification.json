@@ -1,0 +1,19 @@
+{
+  "direction": "C1 \u2014 Minted Moment",
+  "svg_artwork_files_checked": 38,
+  "logo_master_files": 19,
+  "png_files_checked": 45,
+  "ico_sizes": [
+    16,
+    32,
+    48
+  ],
+  "master_structure": "pass",
+  "old_symbol_references": "none",
+  "transparent_logo_pngs": "pass",
+  "manifest_assets": "pass",
+  "full_background_icons": "pass",
+  "android_foreground_safe_circle": "pass",
+  "maskable_icon_safe_circle": "pass",
+  "visual_inspection": "preview, identity board, usage guide, and verification sheet inspected"
+}

@@ -1,0 +1,196 @@
+
+=== finora-horizontal-black.svg  (1588 bytes)
+viewBox 0 0 960 256 · aspect 3.75 (horizontal)
+colours 1: #000000 · gradients 0 · anchors 112
+margins L28.8 R47.1 T36.8 B44.4 · bbox fill 0.629
+✔ no issues found
+production-readiness score: 100/100 (heuristic)
+
+=== finora-horizontal-graphite.svg  (1594 bytes)
+viewBox 0 0 960 256 · aspect 3.75 (horizontal)
+colours 1: #20232b · gradients 0 · anchors 112
+margins L28.8 R47.1 T36.8 B44.4 · bbox fill 0.629
+✔ no issues found
+production-readiness score: 100/100 (heuristic)
+
+=== finora-horizontal-on-dark.svg  (1592 bytes)
+viewBox 0 0 960 256 · aspect 3.75 (horizontal)
+colours 2: #f4d53f #ffffff · gradients 0 · anchors 112
+margins L28.8 R47.1 T36.8 B44.4 · bbox fill 0.629
+✔ no issues found
+production-readiness score: 100/100 (heuristic)
+
+=== finora-horizontal-white.svg  (1588 bytes)
+viewBox 0 0 960 256 · aspect 3.75 (horizontal)
+colours 1: #ffffff · gradients 0 · anchors 112
+margins L28.8 R47.1 T36.8 B44.4 · bbox fill 0.629
+✔ no issues found
+production-readiness score: 100/100 (heuristic)
+
+=== finora-horizontal-yellow.svg  (1590 bytes)
+viewBox 0 0 960 256 · aspect 3.75 (horizontal)
+colours 1: #f4d53f · gradients 0 · anchors 112
+margins L28.8 R47.1 T36.8 B44.4 · bbox fill 0.629
+✔ no issues found
+production-readiness score: 100/100 (heuristic)
+
+=== finora-stacked-black.svg  (1574 bytes)
+viewBox 0 0 446 402 · aspect 1.109 (square)
+colours 1: #000000 · gradients 0 · anchors 112
+margins L7.5 R7.5 T28.8 B20.0 · bbox fill 0.849
+· INFO [complexity] 112 anchor points (library median 53.0, p75 95.5). Check every point earns its place.
+production-readiness score: 99/100 (heuristic)
+
+=== finora-stacked-graphite.svg  (1580 bytes)
+viewBox 0 0 446 402 · aspect 1.109 (square)
+colours 1: #20232b · gradients 0 · anchors 112
+margins L7.5 R7.5 T28.8 B20.0 · bbox fill 0.849
+· INFO [complexity] 112 anchor points (library median 53.0, p75 95.5). Check every point earns its place.
+production-readiness score: 99/100 (heuristic)
+
+=== finora-stacked-on-dark.svg  (1578 bytes)
+viewBox 0 0 446 402 · aspect 1.109 (square)
+colours 2: #f4d53f #ffffff · gradients 0 · anchors 112
+margins L7.5 R7.5 T28.8 B20.0 · bbox fill 0.849
+· INFO [complexity] 112 anchor points (library median 53.0, p75 95.5). Check every point earns its place.
+production-readiness score: 99/100 (heuristic)
+
+=== finora-stacked-white.svg  (1574 bytes)
+viewBox 0 0 446 402 · aspect 1.109 (square)
+colours 1: #ffffff · gradients 0 · anchors 112
+margins L7.5 R7.5 T28.8 B20.0 · bbox fill 0.849
+· INFO [complexity] 112 anchor points (library median 53.0, p75 95.5). Check every point earns its place.
+production-readiness score: 99/100 (heuristic)
+
+=== finora-stacked-yellow.svg  (1576 bytes)
+viewBox 0 0 446 402 · aspect 1.109 (square)
+colours 1: #f4d53f · gradients 0 · anchors 112
+margins L7.5 R7.5 T28.8 B20.0 · bbox fill 0.849
+· INFO [complexity] 112 anchor points (library median 53.0, p75 95.5). Check every point earns its place.
+production-readiness score: 99/100 (heuristic)
+
+=== finora-symbol-black.svg  (657 bytes)
+viewBox 0 0 256 256 · aspect 1.0 (square)
+colours 1: #000000 · gradients 0 · anchors 44
+margins L32.0 R32.0 T32.0 B40.0 · bbox fill 0.539
+· INFO [off-centre-y] Vertical margins differ (top 32.0, bottom 40.0). Remember the optical centre sits slightly above the geometric centre.
+production-readiness score: 99/100 (heuristic)
+
+=== finora-symbol-graphite.svg  (663 bytes)
+viewBox 0 0 256 256 · aspect 1.0 (square)
+colours 1: #20232b · gradients 0 · anchors 44
+margins L32.0 R32.0 T32.0 B40.0 · bbox fill 0.539
+· INFO [off-centre-y] Vertical margins differ (top 32.0, bottom 40.0). Remember the optical centre sits slightly above the geometric centre.
+production-readiness score: 99/100 (heuristic)
+
+=== finora-symbol-small.svg  (529 bytes)
+viewBox 0 0 256 256 · aspect 1.0 (square)
+colours 1: #20232b · gradients 0 · anchors 19
+margins L32.0 R32.0 T32.0 B36.0 · bbox fill 0.551
+✔ no issues found
+production-readiness score: 100/100 (heuristic)
+
+=== finora-symbol-white.svg  (657 bytes)
+viewBox 0 0 256 256 · aspect 1.0 (square)
+colours 1: #ffffff · gradients 0 · anchors 44
+margins L32.0 R32.0 T32.0 B40.0 · bbox fill 0.539
+· INFO [off-centre-y] Vertical margins differ (top 32.0, bottom 40.0). Remember the optical centre sits slightly above the geometric centre.
+production-readiness score: 99/100 (heuristic)
+
+=== finora-symbol-yellow.svg  (659 bytes)
+viewBox 0 0 256 256 · aspect 1.0 (square)
+colours 1: #f4d53f · gradients 0 · anchors 44
+margins L32.0 R32.0 T32.0 B40.0 · bbox fill 0.539
+· INFO [off-centre-y] Vertical margins differ (top 32.0, bottom 40.0). Remember the optical centre sits slightly above the geometric centre.
+production-readiness score: 99/100 (heuristic)
+
+=== finora-wordmark-black.svg  (1041 bytes)
+viewBox 0 0 463 148 · aspect 3.128 (horizontal)
+colours 1: #000000 · gradients 0 · anchors 68
+margins L16.0 R16.0 T24.0 B18.0 · bbox fill 0.667
+✔ no issues found
+production-readiness score: 100/100 (heuristic)
+
+=== finora-wordmark-graphite.svg  (1047 bytes)
+viewBox 0 0 463 148 · aspect 3.128 (horizontal)
+colours 1: #20232b · gradients 0 · anchors 68
+margins L16.0 R16.0 T24.0 B18.0 · bbox fill 0.667
+✔ no issues found
+production-readiness score: 100/100 (heuristic)
+
+=== finora-wordmark-white.svg  (1041 bytes)
+viewBox 0 0 463 148 · aspect 3.128 (horizontal)
+colours 1: #ffffff · gradients 0 · anchors 68
+margins L16.0 R16.0 T24.0 B18.0 · bbox fill 0.667
+✔ no issues found
+production-readiness score: 100/100 (heuristic)
+
+=== finora-wordmark-yellow.svg  (1043 bytes)
+viewBox 0 0 463 148 · aspect 3.128 (horizontal)
+colours 1: #f4d53f · gradients 0 · anchors 68
+margins L16.0 R16.0 T24.0 B18.0 · bbox fill 0.667
+✔ no issues found
+production-readiness score: 100/100 (heuristic)
+
+=== adaptive-foreground.svg  (709 bytes)
+viewBox 0 0 108 108 · aspect 1.0 (square)
+colours 1: #20232b · gradients 0 · anchors 44
+margins L27.0 R27.0 T28.1 B28.1 · bbox fill 0.24
+· INFO [small-in-canvas] The mark occupies little of its square canvas; tighten the viewBox or scale up.
+production-readiness score: 99/100 (heuristic)
+
+=== launcher-icon.svg  (748 bytes)
+viewBox 0 0 256 256 · aspect 1.0 (square)
+colours 2: #f4d53f #20232b · gradients 0 · anchors 49
+margins L0.0 R0.0 T0.0 B0.0 · bbox fill 1.0
+✔ no issues found
+production-readiness score: 100/100 (heuristic)
+
+=== monochrome.svg  (724 bytes)
+viewBox 0 0 108 108 · aspect 1.0 (square)
+colours 1: #000000 · gradients 0 · anchors 44
+margins L27.0 R27.0 T28.1 B28.1 · bbox fill 0.24
+· INFO [small-in-canvas] The mark occupies little of its square canvas; tighten the viewBox or scale up.
+production-readiness score: 99/100 (heuristic)
+
+=== favicon.svg  (623 bytes)
+viewBox 0 0 256 256 · aspect 1.0 (square)
+colours 2: #f4d53f #20232b · gradients 0 · anchors 28
+margins L0.0 R0.0 T0.0 B0.0 · bbox fill 1.0
+✔ no issues found
+production-readiness score: 100/100 (heuristic)
+
+=== finora-app-icon.svg  (743 bytes)
+viewBox 0 0 256 256 · aspect 1.0 (square)
+colours 2: #f4d53f #20232b · gradients 0 · anchors 53
+margins L0.0 R0.0 T0.0 B0.0 · bbox fill 1.0
+✔ no issues found
+production-readiness score: 100/100 (heuristic)
+
+=== finora-favicon.svg  (623 bytes)
+viewBox 0 0 256 256 · aspect 1.0 (square)
+colours 2: #f4d53f #20232b · gradients 0 · anchors 28
+margins L0.0 R0.0 T0.0 B0.0 · bbox fill 1.0
+✔ no issues found
+production-readiness score: 100/100 (heuristic)
+
+=== finora-maskable-icon.svg  (745 bytes)
+viewBox 0 0 256 256 · aspect 1.0 (square)
+colours 2: #f4d53f #20232b · gradients 0 · anchors 49
+margins L0.0 R0.0 T0.0 B0.0 · bbox fill 1.0
+✔ no issues found
+production-readiness score: 100/100 (heuristic)
+
+=== finora-social-avatar.svg  (747 bytes)
+viewBox 0 0 256 256 · aspect 1.0 (square)
+colours 2: #f4d53f #20232b · gradients 0 · anchors 53
+margins L0.0 R0.0 T0.0 B0.0 · bbox fill 1.0
+✔ no issues found
+production-readiness score: 100/100 (heuristic)
+
+=== finora-touch-icon.svg  (742 bytes)
+viewBox 0 0 256 256 · aspect 1.0 (square)
+colours 2: #f4d53f #20232b · gradients 0 · anchors 49
+margins L0.0 R0.0 T0.0 B0.0 · bbox fill 1.0
+✔ no issues found
+production-readiness score: 100/100 (heuristic)
