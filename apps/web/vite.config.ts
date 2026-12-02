@@ -29,7 +29,8 @@ export default defineConfig({
     proxy: {
       "/api": {
         target: `http://127.0.0.1:${process.env.PORT || 3000}`,
-        changeOrigin: true,
+        // Keep the UI host so the API binds the session to the Vite origin.
+        changeOrigin: false,
       },
     },
   },

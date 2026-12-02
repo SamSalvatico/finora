@@ -56,10 +56,11 @@ test('Vite proxy preserves real cookies permitted Origin and CSRF',async t=>{
  const link=await issueLocalAccessCapability({databasePath,purpose:'setup',uiOrigin:origin});assert.equal(new URL(link).origin,origin);
  const capability=new URLSearchParams(new URL(link).hash.slice(1)).get('capability');
  const setup=await fetch(origin+'/api/access/setup',{method:'POST',headers:{origin,'content-type':'application/json'},body:JSON.stringify({capability,purpose:'setup',pin:'123456',confirmation:'123456'})});
- assert.equal(setup.status,200,await setup.clone().text());const cookie=setup.headers.get('set-cookie')!.split(';')[0],csrf=(await setup.json()).csrf;
- assert.equal((await fetch(origin+'/api/accounts',{headers:{cookie}})).status,200);
- const post=(extra:Record<string,string>)=>fetch(origin+'/api/accounts',{method:'POST',headers:{origin,cookie,'content-type':'application/json',...extra},body:JSON.stringify({name:'Proxy account',institution:'Bank',kind:'bank'})});
+ assert.equal(setup.status,200);const cookie=setup.headers.get('set-cookie')!.split(';')[0],{csrf,proof}=await setup.json();
+ assert.equal((await fetch(origin+'/api/accounts',{headers:{cookie,'x-app-proof':proof}})).status,200);
+ const post=(extra:Record<string,string>)=>fetch(origin+'/api/accounts',{method:'POST',headers:{origin,cookie,'x-app-proof':proof,'content-type':'application/json',...extra},body:JSON.stringify({name:'Proxy account',institution:'Bank',kind:'bank'})});
  assert.equal((await post({})).status,403);assert.equal((await post({'x-app-csrf':csrf})).status,201);
  assert.equal((await post({'x-app-csrf':csrf,origin:'http://evil.example'})).status,403);
  assert.equal(api.output().includes(capability!),false);assert.equal(vite.output().includes(capability!),false);
+ assert.equal(api.output().includes(proof),false);assert.equal(vite.output().includes(proof),false);
 });

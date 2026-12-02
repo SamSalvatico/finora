@@ -14,11 +14,16 @@ export default defineConfig({
     viewport: { width: 1440, height: 1000 },
     trace: "retain-on-failure",
   },
-  webServer: {
+  webServer: [{
     command: "pnpm build && pnpm start",
     url: "http://127.0.0.1:3100/api/health",
     reuseExistingServer: false,
-    env: { PORT: "3100", FINANCIAL_LIFE_DB: database, VITE_STALE_AFTER_DAYS: "3" },
+    env: { PORT: "3100", FINANCIAL_LIFE_DB: database, FINANCIAL_LIFE_DEV: "1", VITE_STALE_AFTER_DAYS: "3" },
     timeout: 30000,
-  },
+  }, {
+    command: "pnpm --filter @financial-life/web dev",
+    url: "http://127.0.0.1:5173",
+    reuseExistingServer: false,
+    env: { PORT: "3100" },
+  }],
 });

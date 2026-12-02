@@ -19,6 +19,8 @@ export function announceDatasetReplacement(value:string){
 }
 function replaced(){return new RequestError({code:'dataset_replaced',errors:[{message:'The dataset was replaced. Start a new form or preview using the restored data.'}]});}
 export async function request<T>(path: string, init?: RequestInit): Promise<T> {
+  if (!path.startsWith('/api/') || !new URL(path, 'http://localhost').pathname.startsWith('/api/'))
+    throw new Error('Use a local API path');
   const read = ['GET', 'HEAD'].includes((init?.method ?? 'GET').toUpperCase());
   const paused = () => new RequestError({code:'app_locked',errors:[{message:'App access paused. Your draft is intact. Check the result before retrying a save.'}]});
   if (read) await appUnlock.waitForAccess(init?.signal ?? undefined);
@@ -30,8 +32,9 @@ export async function request<T>(path: string, init?: RequestInit): Promise<T> {
     const headers=new Headers(init?.headers);
     if(init?.body)headers.set('Content-Type','application/json');
     if(expectedGeneration)headers.set('x-dataset-generation',expectedGeneration);
+    headers.set('x-app-proof',appUnlock.proof()!);
     if(!read && appUnlock.csrf())headers.set('x-app-csrf',appUnlock.csrf()!);
-    response = await fetch(path, {...init,credentials:'same-origin',cache:'no-store',headers});
+    response = await fetch(path, {...init,credentials:'same-origin',mode:'same-origin',redirect:'error',cache:'no-store',headers});
   } catch {
     if (appUnlock.requestEpoch() !== access) throw paused();
     throw new RequestError({
@@ -46,7 +49,7 @@ export async function request<T>(path: string, init?: RequestInit): Promise<T> {
   }
   if(response.status===401){
     const failure=await response.clone().json().catch(()=>null);
-    if(failure?.code==='app_locked'){appUnlock.invalidate();throw new RequestError(failure);}
+    if(failure?.code==='app_locked'&&appUnlock.requestEpoch()===access){appUnlock.invalidate();throw new RequestError(failure);}
   }
   if (appUnlock.requestEpoch() !== access) throw paused();
   const observed=response.headers.get('x-dataset-generation');

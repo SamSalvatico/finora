@@ -30,6 +30,8 @@ The server permits only its configured UI origins. Never share setup or recovery
 
 Tabs at the same browser origin share a session. Unlocking one tab allows its visible tabs to resume after API confirmation. Other browser profiles have separate sessions. A valid session survives page reload. Restarting the API invalidates every session. Only one API process can open a dataset, including when started without the launcher. Setup and recovery resolve database symlinks to the same installation. Startup rejects database files with multiple hard links; use a single file.
 
+The browser stores a session proof in local storage for the app's origin. If local storage is unavailable or full, the proof stays in the active tab's memory. Other tabs and a reload then require PIN unlock. An interrupted lock stays pending until the server confirms revocation or expiry, even if a reload loses the proof.
+
 - A hidden tab immediately covers financial data and stops new financial requests.
 - All tabs hidden for 30 seconds expires the shared session.
 - Missing visibility reports also expire the session within 30 seconds of the last report.
@@ -68,7 +70,7 @@ App PIN recovery is separate from the encrypted-sync recovery secret. Google can
 
 ## Storage boundary
 
-The API binds to `127.0.0.1` and rejects protected reads and writes without a valid session. It checks Host, Origin, and CSRF. Cookies are host-only, HttpOnly, SameSite=Strict, and restricted to `/api`. Session identifiers never appear in JSON or browser storage.
+The API binds to `127.0.0.1`. Protected requests require the session cookie and a matching proof in `X-App-Proof`. Writes also require CSRF verification. Cookies are host-only, HttpOnly, SameSite=Strict, and restricted to `/api`. The cookie value stays in the cookie. A separate lock reference lets the app confirm revocation or expiry after an interrupted request.
 
 The API stores a salted scrypt PIN verifier and attempt limits in `<database-path>.access/state.json`, outside the financial dataset. Private directories use mode `0700`; private files use `0600`. Backups and synchronization exclude this state. Restore and sync preserve the device PIN.
 

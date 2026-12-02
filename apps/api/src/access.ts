@@ -77,7 +77,7 @@ export function createAppAccess({statePath, now=Date.now}:{statePath:string;now?
     presence(token:string,input:import('./access-sessions.ts').Presence) {requireSession(token);return sessions.presence(token,input);},
     startLocalControl(origin:string,allowedUiOrigins:string[]) {control?.close();control=createLocalControl(dirname(statePath),origin,allowedUiOrigins,now);},
     close() {sessions.revokeAll();control?.close();control=undefined;},
-    completeSetup(capability:string,purpose:Purpose,pin:string,confirmation:string) {
+    completeSetup(capability:string,purpose:Purpose,pin:string,confirmation:string,origin?:string) {
       observeRecovery();
       return serialized(async()=>{
         if(!control)throw accessError('Use local setup or recovery',403,'local_capability_required');
@@ -85,10 +85,10 @@ export function createAppAccess({statePath, now=Date.now}:{statePath:string;now?
         if(purpose==='setup' && (state || corrupt))throw accessError('Use explicit local recovery',403,'local_capability_required');
         const stamp=++revision;
         await replace(pin,confirmation,stamp,()=>control!.check(capability,purpose));
-        control.consume(capability,purpose);recoveryPending=false;sessions.revokeAll();return sessions.issue();
+        control.consume(capability,purpose);recoveryPending=false;sessions.revokeAll();return sessions.issue(origin);
       });
     },
-    async unlock(pin:string) { observeRecovery();if(recoveryPending)throw accessError('Complete local PIN recovery');const stamp=revision; return serialized(async()=>{await verify(pin,stamp);current(stamp);return sessions.issue();}); },
+    async unlock(pin:string,origin?:string) { observeRecovery();if(recoveryPending)throw accessError('Complete local PIN recovery');const stamp=revision; return serialized(async()=>{await verify(pin,stamp);current(stamp);return sessions.issue(origin);}); },
     async verifySensitive(token:string,pin:string|undefined) {
       requireSession(token);
       if(pin===undefined)throw accessError('Confirm this action with your PIN',409,'pin_required');

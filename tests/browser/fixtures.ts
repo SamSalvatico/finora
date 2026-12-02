@@ -8,9 +8,9 @@ export const test=base.extend({
   let timer:ReturnType<typeof setInterval>|undefined;
   try {
    const response=await login.post('/api/access/unlock',{headers:{origin:baseURL!},data:{pin:'123456'}});
-   expect(response.status(),await response.text()).toBe(200);
-   const {csrf}=await response.json();
-   api=await playwright.request.newContext({baseURL,storageState:await login.storageState(),extraHTTPHeaders:{origin:baseURL!,'x-app-csrf':csrf}});
+   expect(response.status()).toBe(200);
+   const {csrf,proof}=await response.json();
+   api=await playwright.request.newContext({baseURL,storageState:await login.storageState(),extraHTTPHeaders:{origin:baseURL!,'x-app-csrf':csrf,'x-app-proof':proof}});
    const presence=()=>api!.post('/api/access/presence',{data:{tabId:'test-seeding',visible:true,activity:false}}).catch(()=>{});
    await presence();timer=setInterval(()=>void presence(),5000);
    await use(api);

@@ -188,9 +188,9 @@ test("the delivered ZIP runs after relocation with bundled Node, persistent data
   const fragment=new URLSearchParams(setupURL.hash.slice(1));
   const setup=await fetch(address+"/api/access/setup",{method:"POST",headers:{origin:address,"content-type":"application/json"},body:JSON.stringify({capability:fragment.get('capability'),purpose:'setup',pin:'123456',confirmation:'123456'})});
   assert.equal(setup.status,200,await setup.clone().text());
-  const cookie=setup.headers.get('set-cookie')!.split(';')[0],csrf=(await setup.json()).csrf;
+  const cookie=setup.headers.get('set-cookie')!.split(';')[0],{csrf,proof}=await setup.json();
   assert.equal(readFileSync(join(data,'server.log'),'utf8').includes(fragment.get('capability')!),false,'launcher never logs capability URLs');
-  const auth={cookie,'x-app-csrf':csrf,'x-app-pin':'123456',"content-type":"application/json"};
+  const auth={cookie,'x-app-proof':proof,'x-app-csrf':csrf,'x-app-pin':'123456',"content-type":"application/json"};
   const saved = await fetch(address + "/api/accounts", {method:"POST", headers:auth, body:JSON.stringify({name:"Pilot account", institution:"Test bank", kind:"bank"})});
   assert.equal(saved.status, 201, await saved.text());
   const post = (path: string, value: unknown) => fetch(address + path, { method: "POST", headers: auth, body: JSON.stringify(value) });
@@ -211,13 +211,13 @@ test("the delivered ZIP runs after relocation with bundled Node, persistent data
   resource = join(relocated, "Contents/Resources");
   const second = launch(t, resource, data, bound.port, { PATH: "/usr/bin:/bin" });
   const secondAddress = await second.ready();
-  assert.equal((await fetch(secondAddress+"/api/accounts",{headers:{cookie}})).status,401);
+  assert.equal((await fetch(secondAddress+"/api/accounts",{headers:{cookie,'x-app-proof':proof}})).status,401);
   async function unlock(origin:string) {
     const response=await fetch(origin+'/api/access/unlock',{method:'POST',headers:{origin,'content-type':'application/json'},body:JSON.stringify({pin:'123456'})});
-    assert.equal(response.status,200);return response.headers.get('set-cookie')!.split(';')[0];
+    assert.equal(response.status,200);return {cookie:response.headers.get('set-cookie')!.split(';')[0],'x-app-proof':(await response.json()).proof};
   }
-  const secondCookie=await unlock(secondAddress);
-  const accounts = await (await fetch(secondAddress + "/api/accounts",{headers:{cookie:secondCookie}})).json();
+  const secondAuth=await unlock(secondAddress);
+  const accounts = await (await fetch(secondAddress + "/api/accounts",{headers:secondAuth})).json();
   assert.equal(accounts.length, 1);
   assert.equal(accounts[0].name, "Pilot account");
   assert.equal(existsSync(join(resource, "app/data")), false);
@@ -226,20 +226,20 @@ test("the delivered ZIP runs after relocation with bundled Node, persistent data
   assert.equal(spawnSync("/usr/bin/ditto", ["-x", "-k", join(output, archives[0]), replacement]).status, 0);
   const third = launch(t, join(replacement, "Financial Life.app/Contents/Resources"), data, bound.port, { PATH: "/usr/bin:/bin" });
   const thirdAddress = await third.ready();
-  assert.equal((await (await fetch(thirdAddress + "/api/accounts",{headers:{cookie:await unlock(thirdAddress)}})).json())[0].name, "Pilot account");
-  const thirdCookie=await unlock(thirdAddress);
-  const thirdStatus=await (await fetch(thirdAddress+'/api/access/status',{headers:{cookie:thirdCookie}})).json();
-  const locked=await fetch(thirdAddress+'/api/access/lock',{method:'POST',headers:{origin:thirdAddress,cookie:thirdCookie,'x-app-csrf':thirdStatus.csrf,'content-type':'application/json'},body:'{}'});
-  assert.equal(locked.status,200);assert.equal((await fetch(thirdAddress+'/api/accounts',{headers:{cookie:thirdCookie}})).status,401);
+  assert.equal((await (await fetch(thirdAddress + "/api/accounts",{headers:await unlock(thirdAddress)})).json())[0].name, "Pilot account");
+  const thirdAuth=await unlock(thirdAddress);
+  const thirdStatus=await (await fetch(thirdAddress+'/api/access/status',{headers:thirdAuth})).json();
+  const locked=await fetch(thirdAddress+'/api/access/lock',{method:'POST',headers:{origin:thirdAddress,...thirdAuth,'x-app-csrf':thirdStatus.csrf,'content-type':'application/json'},body:JSON.stringify({lockRef:thirdStatus.lockRef})});
+  assert.equal(locked.status,200);assert.equal((await fetch(thirdAddress+'/api/accounts',{headers:thirdAuth})).status,401);
   const beforeRecovery=await unlock(thirdAddress);third.child.stdin.write('recover\n');
   await until(()=>third.output().includes('ACCESS_URL:'),'The packaged launcher did not authorize recovery');
   const recoveryURL=new URL(third.output().match(/ACCESS_URL:(\S+)/)![1]);
   const recoveryCapability=new URLSearchParams(recoveryURL.hash.slice(1)).get('capability');
-  assert.equal((await fetch(thirdAddress+'/api/accounts',{headers:{cookie:beforeRecovery}})).status,401);
+  assert.equal((await fetch(thirdAddress+'/api/accounts',{headers:beforeRecovery})).status,401);
   const recovered=await fetch(thirdAddress+'/api/access/setup',{method:'POST',headers:{origin:thirdAddress,'content-type':'application/json'},body:JSON.stringify({capability:recoveryCapability,purpose:'recover',pin:'654321',confirmation:'654321'})});
   assert.equal(recovered.status,200,await recovered.clone().text());
   const recoveredCookie=recovered.headers.get('set-cookie')!.split(';')[0];
-  assert.equal((await (await fetch(thirdAddress+'/api/accounts',{headers:{cookie:recoveredCookie}})).json())[0].name,'Pilot account');
+  assert.equal((await (await fetch(thirdAddress+'/api/accounts',{headers:{cookie:recoveredCookie,'x-app-proof':(await recovered.json()).proof}})).json())[0].name,'Pilot account');
   assert.equal(readFileSync(join(data,'server.log'),'utf8').includes(recoveryCapability!),false);
   await third.quit();
 });

@@ -1,23 +1,8 @@
 import type { FastifyInstance } from "fastify";
 import { DomainError } from "@financial-life/domain/contracts";
-export default async function requestPolicy(app: FastifyInstance, { allowedHosts, developmentOrigins }: { allowedHosts: string[]; developmentOrigins: string[] }) {
+export default async function requestPolicy(app: FastifyInstance) {
   app.addHook("onRequest", async (request, reply) => {
     if (!request.url.startsWith("/api/")) return;
-    const host = request.headers.host || "";
-    const origin = request.headers.origin;
-    if (
-      !allowedHosts.includes(host) ||
-      request.headers["sec-fetch-site"] === "cross-site" ||
-      (origin &&
-        origin !== `http://${host}` &&
-        !developmentOrigins.includes(origin))
-    )
-      return reply
-        .code(403)
-        .send({
-          code: "local_only",
-          errors: [{ message: "Writes require the local application origin" }],
-        });
     if (
       ["POST", "PATCH", "PUT"].includes(request.method) &&
       !/^application\/json(?:\s*;|$)/i.test(

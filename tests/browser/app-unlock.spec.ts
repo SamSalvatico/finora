@@ -1,6 +1,14 @@
 import {test,expect} from './fixtures.ts';
 import {openApp,unlockApp,fillTransaction,seed} from './helpers.ts';
 import {spawnSync} from 'node:child_process';
+import {mkdtempSync,rmSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {join,resolve} from 'node:path';
+import {openDatabase} from '@financial-life/data/node/db';
+import {buildApp} from '../../apps/api/src/app.ts';
+import {createAppAccess} from '../../apps/api/src/access.ts';
+import {listenerHosts} from '../../apps/api/src/access-http.ts';
+import type {BrowserContext,Page} from '@playwright/test';
 const pin='123456';
 function localLink(purpose:'setup'|'recover') {
  const result=spawnSync(process.execPath,['apps/api/src/access-cli.ts',purpose,'--database',process.env.FINANCIAL_LIFE_TEST_DB!],{encoding:'utf8'});
@@ -12,6 +20,20 @@ async function restorePin(origin:string) {
 }
 async function visibility(page:any,visible:boolean) {
  await page.evaluate((value:boolean)=>{Object.defineProperty(document,'visibilityState',{configurable:true,value:value?'visible':'hidden'});document.dispatchEvent(new Event('visibilitychange'));},visible);
+}
+async function openWithCredentials(page:Page,context:BrowserContext) {
+ const issued=page.waitForResponse(response=>new URL(response.url()).pathname==='/api/access/unlock'&&response.ok());
+ await openApp(page);
+ const {proof}=await (await issued).json();
+ const cookie=(await context.cookies()).find(value=>value.name==='app_session')!;
+ return {cookie:`${cookie.name}=${cookie.value}`,'x-app-proof':proof};
+}
+async function retryUntilLocked(page:Page) {
+ const retry=page.getByRole('button',{name:'Retry lock',exact:true});
+ const pinField=page.getByLabel('PIN',{exact:true});
+ await expect(retry.or(pinField)).toBeVisible();
+ if(await retry.isVisible())await retry.click({timeout:1000}).catch(async error=>{if(!await pinField.isVisible())throw error;});
+ await expect(pinField).toBeVisible();
 }
 test('direct unauthenticated API rejection and reload session reuse',async({page,playwright,baseURL})=>{
  const raw=await playwright.request.newContext({baseURL});try{for(const path of ['/api/accounts','/api/sync/status','/api/sync/recoveries/one'])expect((await raw.get(path)).status()).toBe(401);}finally{await raw.dispose();}
@@ -43,7 +65,7 @@ test('local recovery preserves records and consumes its fragment',async({page,re
   await expect(page.getByRole('heading',{name:'Reset your PIN',exact:true})).toBeVisible();expect(new URL(page.url()).hash).toBe('');
   await page.getByLabel('New PIN',{exact:true}).fill('654321');await page.getByLabel('Confirm new PIN',{exact:true}).fill('654321');await page.getByRole('button',{name:'Create PIN',exact:true}).click();
   await expect(page.getByRole('heading',{name:'Transactions',exact:true})).toBeVisible();
-  const accounts=await page.evaluate(()=>fetch('/api/accounts').then(r=>r.json()));expect(accounts.some((a:any)=>a.name===marker)).toBe(true);
+  const accounts=await page.evaluate(()=>fetch('/api/accounts',{headers:{'x-app-proof':localStorage.getItem('financial-life-session-proof')!}}).then(r=>r.json()));expect(accounts.some((a:any)=>a.name===marker)).toBe(true);
  }finally{await restorePin(baseURL!);}
 });
 test('PIN change revokes every profile and requires the new PIN',async({page,browser,baseURL})=>{
@@ -72,7 +94,8 @@ test('a write finishing after lock is hidden and never replayed',async({page,req
 
 
 test('failed Lock now covers shared tabs and reload until revocation succeeds',async({page,context})=>{
- await openApp(page);
+ const headers=await openWithCredentials(page,context);
+ expect((await context.request.get('/api/accounts',{headers})).status()).toBe(200);
  const other=await context.newPage();await other.goto('/');
  await expect(other.getByRole('heading',{name:'Transactions',exact:true})).toBeVisible();
  await context.route('**/api/access/lock',route=>route.abort('failed'));
@@ -85,9 +108,8 @@ test('failed Lock now covers shared tabs and reload until revocation succeeds',a
  await expect(page.getByRole('button',{name:'Retry lock',exact:true})).toBeVisible();
  await expect(page.getByRole('heading',{name:'Transactions',exact:true})).toBeHidden();
  await context.unroute('**/api/access/lock');
- await page.getByRole('button',{name:'Retry lock',exact:true}).click();
- await expect(page.getByLabel('PIN',{exact:true})).toBeVisible();
- expect((await context.request.get('/api/accounts')).status()).toBe(401);
+ await retryUntilLocked(page);
+ expect((await context.request.get('/api/accounts',{headers})).status()).toBe(401);
  await unlockApp(page);
  await expect(other.getByRole('heading',{name:'Transactions',exact:true})).toBeVisible();
 });
@@ -99,9 +121,9 @@ for(const storageMode of ['quota','disabled'] as const) {
    Storage.prototype.setItem=()=>{throw new DOMException('Storage unavailable','QuotaExceededError');};
    if(mode==='disabled')Storage.prototype.getItem=()=>{throw new DOMException('Storage unavailable','SecurityError');};
   },storageMode);
-  await openApp(page);
+  const headers=await openWithCredentials(page,context);
   const other=await context.newPage();await other.goto('/');
-  await expect(other.getByRole('heading',{name:'Transactions',exact:true})).toBeVisible();
+  await expect(other.getByLabel('PIN',{exact:true})).toBeVisible();
   await context.route('**/api/access/lock',route=>route.abort('failed'));
   await page.getByRole('button',{name:'Settings',exact:true}).click();
   await page.getByRole('button',{name:'Lock now',exact:true}).click();
@@ -109,13 +131,62 @@ for(const storageMode of ['quota','disabled'] as const) {
   await expect(other.getByRole('button',{name:'Retry lock',exact:true})).toBeVisible();
   await visibility(other,false);await visibility(other,true);
   await expect(other.getByRole('button',{name:'Retry lock',exact:true})).toBeVisible();
-  await page.reload();
-  await expect(page.getByRole('button',{name:'Retry lock',exact:true})).toBeVisible();
   await context.unroute('**/api/access/lock');
-  await page.getByRole('button',{name:'Retry lock',exact:true}).click();
+  await retryUntilLocked(page);
+  expect((await context.request.get('/api/accounts',{headers})).status()).toBe(401);
+  await expect(other.getByLabel('PIN',{exact:true})).toBeVisible();
+  await unlockApp(page);await page.reload();
   await expect(page.getByLabel('PIN',{exact:true})).toBeVisible();
-  expect((await context.request.get('/api/accounts')).status()).toBe(401);
-  await unlockApp(page);
-  await expect(other.getByRole('heading',{name:'Transactions',exact:true})).toBeVisible();
  });
 }
+
+test('a persisted lock intent from before the proof upgrade clears after restart',async({page,context,baseURL})=>{
+ const name='financial_life_pending_lock_'+new URL(baseURL!).port;
+ await context.addCookies([{name,value:'6311213f-8bf2-4dcc-ae66-be50bc2c673e',url:baseURL!}]);
+ await page.goto('/');
+ await expect(page.getByLabel('PIN',{exact:true})).toBeVisible();
+ expect((await context.cookies()).some(cookie=>cookie.name===name)).toBe(false);
+});
+
+test('a pending lock without storage clears only after the server invalidates the session',async({page,context})=>{
+ const directory=mkdtempSync(join(tmpdir(),'browser-access-restart-'));
+ const statePath=join(directory,'state.json'),db=openDatabase(':memory:');
+ async function start(port:number) {
+  const access=createAppAccess({statePath});
+  if(!access.configured())await access.replaceCredential(pin,pin);
+  const allowedHosts:string[]=[];
+  const app=buildApp({db,access,uiDirectory:resolve('dist/client'),allowedHosts});
+  app.addHook('onClose',async()=>access.close());
+  const origin=await app.listen({host:'127.0.0.1',port});
+  allowedHosts.push(...listenerHosts(origin));
+  return {app,origin};
+ }
+ let server=await start(0);
+ try {
+  await context.addInitScript(()=>{Storage.prototype.setItem=()=>{throw new DOMException('Storage unavailable','QuotaExceededError');};});
+  await page.goto(server.origin);await unlockApp(page);
+  await context.route('**/api/access/lock',route=>route.abort('failed'));
+  await page.getByRole('button',{name:'Settings',exact:true}).click();
+  await page.getByRole('button',{name:'Lock now',exact:true}).click();
+  await expect(page.getByRole('button',{name:'Retry lock',exact:true})).toBeVisible();
+  await page.reload();
+  const retry=page.getByRole('button',{name:'Retry lock',exact:true});
+  await expect(retry).toBeVisible();
+  const denied=page.waitForResponse(response=>new URL(response.url()).pathname==='/api/access/lock'&&response.status()===401);
+  await context.unroute('**/api/access/lock');
+  await retry.click();await denied;
+  await expect(retry).toBeVisible();
+  const port=Number(new URL(server.origin).port);
+  await server.app.close();server=await start(port);
+  await retryUntilLocked(page);
+  await unlockApp(page);
+ }finally{await server.app.close();db.close();rmSync(directory,{recursive:true,force:true});}
+});
+
+test('Vite proxy keeps an origin-scoped session across reload',async({page,baseURL})=>{
+ await page.goto('http://127.0.0.1:5173');await unlockApp(page);
+ await expect(page.getByRole('heading',{name:'Transactions',exact:true})).toBeVisible();
+ await page.reload();await expect(page.getByRole('heading',{name:'Transactions',exact:true})).toBeVisible();
+ await page.goto(baseURL!);
+ await expect(page.getByLabel('PIN',{exact:true})).toBeVisible();
+});

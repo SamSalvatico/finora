@@ -18,7 +18,7 @@ type AppOptions = {
 };
 export function createServer() {
   return Fastify({
-    logger: {level: "silent", redact: ['req.headers.cookie', 'res.headers["set-cookie"]', 'req.headers["x-app-pin"]', '*.pin', '*.currentPin', '*.nextPin', '*.confirmation', '*.capability']},
+    logger: {level: "silent", redact: ['req.headers.cookie', 'res.headers["set-cookie"]', 'req.headers["x-app-pin"]', 'req.headers["x-app-proof"]', 'req.headers["x-app-csrf"]', 'proof', '*.proof', '*.pin', '*.currentPin', '*.nextPin', '*.confirmation', '*.capability']},
     ajv: {
       customOptions: {
         coerceTypes: false,
