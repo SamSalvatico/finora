@@ -1,12 +1,17 @@
 import AppKit
 
 @MainActor
-final class ApplicationDelegate: NSObject, NSApplicationDelegate {
+final class ApplicationDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var server: ServerProcess?
     private var quitting = false
     private let openNotification = NSNotification.Name("app.financiallife.desktop.open")
     private var openItem: NSMenuItem?
+    private var setupItem: NSMenuItem?
     private var resetItem: NSMenuItem?
+
+    private var canSetUpPIN: Bool {
+        !quitting && server?.serverURL != nil && server?.needsSetup == true
+    }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         let menu = NSMenu(), appItem = NSMenuItem(), appMenu = NSMenu()
@@ -14,7 +19,13 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate {
         open.target = self
         open.isEnabled = false
         appMenu.autoenablesItems = false
+        appMenu.delegate = self
         appMenu.addItem(open)
+        let setup = NSMenuItem(title: "Set up app PIN…", action: #selector(setUpPIN), keyEquivalent: "")
+        setup.target = self
+        setup.isHidden = true
+        setupItem = setup
+        appMenu.addItem(setup)
         let reset = NSMenuItem(title: "Reset app PIN…", action: #selector(resetPIN), keyEquivalent: "")
         reset.target = self
         reset.isEnabled = false
@@ -33,10 +44,11 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate {
             let owner = ServerProcess(resourcesDirectory: resources, dataDirectory: support.appendingPathComponent("Financial Life", isDirectory: true))
             server = owner
             owner.onReady = { [weak self] _ in
-                self?.openItem?.isEnabled = true
-                self?.resetItem?.isEnabled = true
-                if owner.needsSetup { self?.openAccess(purpose: "setup") }
-                else { self?.openBrowser() }
+                guard let self else { return }
+                self.openItem?.isEnabled = true
+                self.resetItem?.isEnabled = true
+                if self.canSetUpPIN { self.setUpPIN() }
+                else { self.openBrowser() }
             }
             owner.onExit = { [weak self] _ in
                 guard let self else { return }
@@ -54,16 +66,28 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate {
         }
     }
 
+    func menuNeedsUpdate(_ menu: NSMenu) {
+        setupItem?.isHidden = !canSetUpPIN
+    }
+
+    @objc private func setUpPIN() {
+        guard canSetUpPIN else { return }
+        openAccess(purpose: "setup")
+    }
+
     private func openAccess(purpose: String) {
         do {
             guard let server else { return }
-            NSWorkspace.shared.open(try server.accessURL(purpose: purpose))
+            let url = try server.accessURL(purpose: purpose)
+            if NSWorkspace.shared.open(url) { return }
         } catch {
-            let alert = NSAlert()
-            alert.messageText = "Could not authorize PIN setup"
-            alert.informativeText = "Reopen Financial Life and try again. Your financial data is unchanged."
-            alert.runModal()
+            if purpose == "setup" && !canSetUpPIN { return }
         }
+        let alert = NSAlert()
+        alert.messageText = purpose == "setup" ? "Could not open PIN setup" : "Could not open PIN recovery"
+        let action = purpose == "setup" ? "Set up app PIN…" : "Reset app PIN…"
+        alert.informativeText = "Choose \(action) from the Financial Life menu to try again."
+        alert.runModal()
     }
 
     @objc private func resetPIN() {

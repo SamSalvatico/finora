@@ -29,7 +29,8 @@ final class ServerProcess {
     }
 
     var needsSetup: Bool {
-        !FileManager.default.fileExists(atPath: dataDirectory.appendingPathComponent("financial-life.sqlite.access/state.json").path)
+        let database = dataDirectory.appendingPathComponent("financial-life.sqlite").resolvingSymlinksInPath()
+        return !FileManager.default.fileExists(atPath: database.path + ".access/state.json")
     }
 
     /// The capability travels through a separate pipe, never the server log.

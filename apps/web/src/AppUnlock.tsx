@@ -87,7 +87,15 @@ export function AppUnlock({ children }: { children: ReactNode }) {
         {state.lockPending ? <><p className="error-list" role="alert">{state.error || 'Confirming session lock…'}</p><button onClick={() => void appUnlock.initialize()}>Retry lock</button></> : state.mode === 'loading' ? <p role="status">Loading app protection…</p>
           : state.mode === 'error' ? <><p className="error-list" role="alert">{state.error}</p><button onClick={() => appUnlock.initialize()}>Retry app protection</button></>
           : state.mode === 'unlocked' ? <p>Return to this page to continue. Your drafts are retained.</p>
-          : <><p>{state.mode === 'setup' ? 'Set a PIN before opening your local financial records.' : 'Your local records are locked. Enter your PIN to continue.'}</p>{state.mode !== 'setup' || state.setupAuthorized ? <PinForm key={state.mode} kind={state.mode === 'setup' ? 'setup' : 'unlock'} /> : <p>Use the local launcher or setup command to authorize PIN setup on this device.</p>}</>}
+          : <>
+            <p>{state.mode === 'setup' ? 'Set a PIN before opening your local financial records.' : 'Your local records are locked. Enter your PIN to continue.'}</p>
+            {state.mode !== 'setup' || state.setupAuthorized
+              ? <PinForm key={state.mode} kind={state.mode === 'setup' ? 'setup' : 'unlock'} />
+              : <>
+                {state.error && <p className="error-list" role="alert">This PIN setup link is no longer valid.</p>}
+                <p>Open the macOS app and choose <strong>{state.recoveryRequired ? 'Reset app PIN…' : 'Set up app PIN…'}</strong> from the Financial Life menu.</p>
+              </>}
+          </>}
         <p className="field-help app-unlock-help">{state.mode === 'setup' ? 'The API verifies the device PIN. Your OS account and disk encryption protect stored files.' : 'Forgot your PIN? Choose Reset app PIN… in the local launcher, or use the local recovery command.'}</p>
       </div>
     </main>}

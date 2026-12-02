@@ -101,8 +101,8 @@ export function createAppAccess({statePath, now=Date.now}:{statePath:string;now?
         control.check(capability,purpose);
         if(purpose==='setup' && (state || corrupt))throw accessError('Use explicit local recovery',403,'local_capability_required');
         const stamp=++revision;
-        await replace(pin,confirmation,stamp,()=>control!.check(capability,purpose));
-        control.consume(capability,purpose);recoveryPending=false;sessions.revokeAll();
+        await replace(pin,confirmation,stamp,()=>control!.consume(capability,purpose));
+        recoveryPending=false;sessions.revokeAll();
         if(purpose==='recover')recordEvent('pin_recovered');
         return sessions.issue(origin);
       });

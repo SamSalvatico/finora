@@ -7,7 +7,9 @@ import {join,resolve} from 'node:path';
 import {openDatabase} from '@financial-life/data/node/db';
 import {buildApp} from '../../apps/api/src/app.ts';
 import {createAppAccess} from '../../apps/api/src/access.ts';
+import {issueLocalAccessCapability} from '../../apps/api/src/access-control.ts';
 import {listenerHosts} from '../../apps/api/src/access-http.ts';
+import {accessDirectory} from '../../apps/api/src/paths.ts';
 import type {BrowserContext,Page} from '@playwright/test';
 const pin='123456';
 function localLink(purpose:'setup'|'recover') {
@@ -67,6 +69,43 @@ test('local recovery preserves records and consumes its fragment',async({page,re
   await expect(page.getByRole('heading',{name:'Transactions',exact:true})).toBeVisible();
   const accounts=await page.evaluate(()=>fetch('/api/accounts',{headers:{'x-app-proof':localStorage.getItem('financial-life-session-proof')!}}).then(r=>r.json()));expect(accounts.some((a:any)=>a.name===marker)).toBe(true);
  }finally{await restorePin(baseURL!);}
+});
+test('first PIN setup can resume after the launcher link expires', async ({page}) => {
+ const directory = mkdtempSync(join(tmpdir(), 'browser-pin-setup-'));
+ const databasePath = join(directory, 'financial-life.sqlite');
+ const db = openDatabase(':memory:');
+ let now = Date.now();
+ const access = createAppAccess({statePath: join(accessDirectory(databasePath), 'state.json'), now: () => now});
+ const allowedHosts: string[] = [];
+ const app = buildApp({db, access, uiDirectory: resolve('dist/client'), allowedHosts});
+ try {
+  const origin = await app.listen({host: '127.0.0.1', port: 0});
+  allowedHosts.push(...listenerHosts(origin));
+  access.startLocalControl(origin, []);
+  const setupLink = () => issueLocalAccessCapability({databasePath, purpose: 'setup'});
+  const submitPIN = async () => {
+   await page.getByLabel('New PIN', {exact: true}).fill(pin);
+   await page.getByLabel('Confirm new PIN', {exact: true}).fill(pin);
+   await page.getByRole('button', {name: 'Create PIN', exact: true}).click();
+  };
+
+  await page.goto(await setupLink());
+  await expect(page.getByRole('button', {name: 'Create PIN', exact: true})).toBeVisible();
+  now = Date.now() + 301_000;
+  await submitPIN();
+  await expect(page.getByText('Set up app PIN…', {exact: true})).toBeVisible();
+  await expect(page.getByRole('button', {name: 'Create PIN', exact: true})).toBeHidden();
+
+  now = Date.now();
+  await page.goto(await setupLink());
+  await submitPIN();
+  await expect(page.getByRole('heading', {name: 'Transactions', exact: true})).toBeVisible();
+ } finally {
+  await app.close();
+  access.close();
+  db.close();
+  rmSync(directory, {recursive: true, force: true});
+ }
 });
 test('PIN change revokes every profile and requires the new PIN',async({page,browser,baseURL})=>{
  const separate=await browser.newContext({baseURL});

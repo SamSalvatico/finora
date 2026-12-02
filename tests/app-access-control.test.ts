@@ -10,10 +10,10 @@ import {createBackup} from '@financial-life/data/node/backups';
 import {archiveReplica,recoveryCopies} from '../packages/sync/src/replica-store.ts';
 import {createDesktopSync} from '../apps/api/src/sync/desktop.ts';
 import {buildApp} from '../apps/api/src/app.ts';
-function fixture(t:{after:(fn:()=>void)=>void}) {
+function fixture(t:{after:(fn:()=>void)=>void}, adjustTime:(time:number,statePath:string)=>number = time=>time) {
  const dir=mkdtempSync(join(tmpdir(),'owner with spaces-')),databasePath=join(dir,'financial life.sqlite');
  const statePath=databasePath+'.access/state.json';let time=Date.now();
- const access=createAppAccess({statePath,now:()=>time});access.startLocalControl('http://127.0.0.1:3000',['http://localhost:5173']);
+ const access=createAppAccess({statePath,now:()=>adjustTime(time,statePath)});access.startLocalControl('http://127.0.0.1:3000',['http://localhost:5173']);
  t.after(()=>{access.close();rmSync(dir,{recursive:true,force:true});});
  return {dir,databasePath,statePath,access,setTime:(value:number)=>{time=value;}};
 }
@@ -45,6 +45,17 @@ test('only one concurrent setup consumes a capability',async t=>{
  assert.equal(results.filter(r=>r.status==='fulfilled').length,1);
  await assert.rejects(f.access.completeSetup(cap,'setup','123456','123456'),{status:403});
  await assert.rejects(issueLocalAccessCapability({databasePath:f.databasePath,purpose:'setup'}));
+});
+test('a PIN saved at link expiry still returns its unlock session', async t => {
+ const f = fixture(t, (time, statePath) => time + (existsSync(statePath) ? 1 : 0));
+ const capability = token(await issueLocalAccessCapability({databasePath: f.databasePath, purpose: 'setup'}));
+ const {expiresAt} = JSON.parse(readFileSync(f.databasePath + '.access/capability.json', 'utf8'));
+ f.setTime(expiresAt - 1);
+
+ const session = await f.access.completeSetup(capability, 'setup', '123456', '123456');
+
+ assert.equal(f.access.configured(), true);
+ assert.equal(f.access.status(session.token).unlocked, true);
 });
 test('recovery preserves data and revokes all sessions',async t=>{
  const f=fixture(t),db=openDatabase(f.databasePath);

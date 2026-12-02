@@ -41,9 +41,13 @@ Changing a PIN requires the current PIN and confirmation of the new PIN. Revoke 
 
 The launcher authorizes first setup through a random, short-lived, single-use capability. A supported local command provides the equivalent trusted entry point when the API runs without the launcher. Ordinary browser requests cannot issue this capability.
 
-Pass the capability to the intended browser through a URL fragment, remove the fragment immediately, and exchange it through a same-origin request. Do not place it in query strings, persistent browser storage, or logs. Bind it to the running installation and purpose, expire it after five minutes, and consume it atomically on successful setup. Enter the new PIN twice.
+Pilot users open the installed macOS app. The launcher opens **Create your PIN** on first launch with a new installation. Direct server launches and the setup command are for development.
 
-A configured installation cannot obtain a reset merely by reopening the app. Forgotten-PIN recovery requires an explicit action through the local launcher or command. Recovery revokes every session, preserves financial data, and authorizes a new PIN through the same bounded capability mechanism. It must not expose financial data during recovery.
+While setup is incomplete, show **Set up app PIN…** in the native Financial Life menu. Selecting it opens the setup form with a fresh link. If the user closes the tab or the link expires, they can use that menu item to resume. When the browser needs a fresh link, direct the user to the menu item. Hide the item once the owner creates a PIN. The ordinary **Open Financial Life** action only opens the browser page.
+
+Pass the capability to the intended browser through a URL fragment, remove the fragment immediately, and exchange it through a same-origin request. Do not place it in query strings, persistent browser storage, or logs. Bind it to the running installation and purpose and expire it after five minutes. After the owner enters the new PIN twice, check and consume the capability immediately before saving the PIN.
+
+A configured installation cannot obtain a reset merely by reopening the app. Forgotten-PIN recovery requires confirmation through the separate **Reset app PIN…** launcher action or an explicit local recovery command. Recovery revokes every session, preserves financial data, and authorizes a new PIN through the same bounded capability mechanism. It must not expose financial data during recovery.
 
 Existing browser PIN verifiers cannot establish server ownership. On upgrade, require fresh device-local setup through the trusted entry point. Ignore old browser verifiers for API authentication. Deleting browser storage cannot erase or replace the device-local credential.
 
@@ -106,6 +110,7 @@ Use API integration tests and browser checks for the actual boundaries:
 8. Verify that accepted work finishes after lock, new work is rejected, drafts remain covered, and interrupted writes are not replayed.
 9. Verify that backup restore and sync preserve the device-local PIN and do not export access state.
 10. Verify the packaged launcher and local command can complete initial setup and recovery offline. Keep mobile OS unlock behavior intact.
+11. Verify that the installed app can resume setup after tab closure or link expiry. Confirm that **Open Financial Life** issues no capability and that **Set up app PIN…** disappears after setup.
 
 ## References
 

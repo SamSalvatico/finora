@@ -15,6 +15,8 @@ You may need System Settings > Privacy & Security > Open Anyway.
 
 APP PIN
 First launch opens local PIN setup. Enter a six-digit PIN twice.
+If the setup page closes or its link expires, choose Set up app PIN…
+from the Financial Life menu to open a fresh link.
 Upgrading from browser-only protection requires fresh local setup.
 Tabs at the same address share a session. The API checks every financial request.
 Choose Settings > App unlock to lock now or change the device PIN.

@@ -111,6 +111,26 @@ test("a second launcher cannot start a second server for the same data directory
   await first.quit();
 });
 
+test("launcher setup follows PIN state beside a symlinked database", {skip: !supported}, async t => {
+  const {resource, data} = resources(t);
+  mkdirSync(data);
+  const database = join(data, "existing.sqlite");
+  writeFileSync(database, "");
+  symlinkSync(database, join(data, "financial-life.sqlite"));
+
+  const launcher = launch(t, resource, data);
+  await launcher.ready();
+  launcher.child.stdin.write("setup-status\n");
+  await until(() => launcher.output().includes("NEEDS_SETUP:true"), "An unconfigured database should offer setup");
+
+  mkdirSync(database + ".access");
+  writeFileSync(join(database + ".access", "state.json"), "{}");
+  launcher.child.stdin.write("setup-status\n");
+  await until(() => (launcher.output().match(/NEEDS_SETUP:\w+/g) ?? []).length === 2, "Launcher did not update setup availability");
+  assert.match(launcher.output(), /NEEDS_SETUP:false/, "An existing PIN state should hide setup");
+  await launcher.quit();
+});
+
 test("startup failure leaves an unrelated port listener untouched and never reports readiness", { skip: !supported }, async t => {
   const { resource, data } = resources(t), listener = createServer();
   await new Promise<void>(resolve => listener.listen(0, "127.0.0.1", resolve));
@@ -182,14 +202,32 @@ test("the delivered ZIP runs after relocation with bundled Node, persistent data
   assert.ok(script, "The packaged page must reference built JavaScript");
   assert.equal((await fetch(new URL(script[1], address))).status, 200);
   assert.equal((await fetch(address+"/api/accounts")).status,401);
-  first.child.stdin.write("setup\n");
-  await until(()=>first.output().includes("ACCESS_URL:"),"Launcher did not issue a private setup link");
-  const setupURL=new URL(first.output().match(/ACCESS_URL:(\S+)/)![1]);
-  const fragment=new URLSearchParams(setupURL.hash.slice(1));
-  const setup=await fetch(address+"/api/access/setup",{method:"POST",headers:{origin:address,"content-type":"application/json"},body:JSON.stringify({capability:fragment.get('capability'),purpose:'setup',pin:'123456',confirmation:'123456'})});
+  const setupLinks = () => [...first.output().matchAll(/ACCESS_URL:(\S+)\n/g)];
+  async function issueSetup() {
+    const previousCount = setupLinks().length;
+    first.child.stdin.write("setup\n");
+    await until(() => setupLinks().length > previousCount, "Launcher did not issue a private setup link");
+    const url = new URL(setupLinks()[previousCount]![1]!);
+    return new URLSearchParams(url.hash.slice(1)).get("capability")!;
+  }
+  function submitSetup(capability: string) {
+    return fetch(address + "/api/access/setup", {
+      method: "POST",
+      headers: {origin: address, "content-type": "application/json"},
+      body: JSON.stringify({capability, purpose: "setup", pin: "123456", confirmation: "123456"}),
+    });
+  }
+  const abandonedCapability = await issueSetup();
+  const freshCapability = await issueSetup();
+  assert.equal((await submitSetup(abandonedCapability)).status, 403);
+  const setup = await submitSetup(freshCapability);
   assert.equal(setup.status,200,await setup.clone().text());
   const cookie=setup.headers.get('set-cookie')!.split(';')[0],{csrf,proof}=await setup.json();
-  assert.equal(readFileSync(join(data,'server.log'),'utf8').includes(fragment.get('capability')!),false,'launcher never logs capability URLs');
+  first.child.stdin.write("setup\n");
+  await until(() => first.output().includes("ACCESS_ERROR") || setupLinks().length > 2, "Launcher did not respond after setup");
+  assert.equal(setupLinks().length, 2, "Launcher issued setup after a PIN was already set");
+  const log = readFileSync(join(data, "server.log"), "utf8");
+  assert.equal(log.includes(abandonedCapability) || log.includes(freshCapability), false, "launcher never logs capability URLs");
   const auth={cookie,'x-app-proof':proof,'x-app-csrf':csrf,'x-app-pin':'123456',"content-type":"application/json"};
   const saved = await fetch(address + "/api/accounts", {method:"POST", headers:auth, body:JSON.stringify({name:"Pilot account", institution:"Test bank", kind:"bank"})});
   assert.equal(saved.status, 201, await saved.text());

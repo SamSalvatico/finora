@@ -8,9 +8,11 @@ Financial Life works offline with one owner per financial dataset. One six-digit
 2. Enter a new six-digit PIN twice.
 3. Select **Create PIN**.
 
+If you close the setup page or the link expires, choose **Set up app PIN…** in the Financial Life menu to open a fresh link. The menu item disappears after you create a PIN.
+
 Previous browser PIN records cannot authenticate the API. After upgrading from browser-only protection, complete local setup again. Clearing browser storage does not reset the device PIN.
 
-Without the launcher, start the API and run this command in another terminal. Use the same absolute database path as the running server:
+For development without the launcher, start the API and run this command in another terminal. Use the same absolute database path as the running server.
 
 ```sh
 node apps/api/src/access-cli.ts setup --database /absolute/path/financial-life.sqlite
