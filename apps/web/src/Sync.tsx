@@ -1,4 +1,6 @@
 import { useEffect, useState } from "react";
+import {useFreshPin} from "./FreshPin.tsx";
+import {RequestError} from "./api.ts";
 import { request, write } from "./api.ts";
 import {
   chooseVersion,
@@ -30,6 +32,7 @@ export function Sync({
   onStatus: (s: SyncStatus) => void;
   currentStatus: SyncStatus | null;
 }) {
+  const pinConfirmation=useFreshPin();
   const [status, setStatus] = useState<SyncStatus | null>(null),
     [busy, setBusy] = useState(false),
     [error, setError] = useState(""),
@@ -82,8 +85,15 @@ export function Sync({
       setBusy(false);
     }
   }
-  const action = <T,>(name: string, body: unknown = {}) =>
-    write<T>("/api/sync/" + name, body);
+  const action = async <T,>(name: string, body: unknown = {}):Promise<T> => {
+    if(name==='join/confirm'||name==='replacement/confirm')return write<T>('/api/sync/'+name,body,'POST',await pinConfirmation.confirm());
+    try {return await write<T>('/api/sync/'+name,body);}
+    catch(error) {
+      if(!(error instanceof RequestError) || error.code!=='pin_required')throw error;
+      const pin=await pinConfirmation.confirm();
+      return write<T>('/api/sync/'+name,body,'POST',pin);
+    }
+  };
   function clearSetup() {
     setEnrollment(null);
     setSuffix("");
@@ -99,6 +109,7 @@ export function Sync({
   return (
     <div className="sync-settings">
       <h1>Sync</h1>
+      {pinConfirmation.dialog}
       <p>
         Exchange encrypted financial data with your connected devices when you
         choose Sync now.
@@ -560,6 +571,7 @@ export function Sync({
                   downloadSync(
                     await request(
                       "/api/sync/recoveries/" + encodeURIComponent(r.id),
+                      {headers:{"x-app-pin":await pinConfirmation.confirm()}},
                     ),
                     "sync-recovery",
                   ),

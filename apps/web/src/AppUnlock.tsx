@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { flushSync } from 'react-dom';
-import { appUnlock, pinStorageKey } from './app-unlock.ts';
+import { appUnlock } from './app-unlock.ts';
 import './styles.css';
 
 const useUnlock = () => useSyncExternalStore(appUnlock.subscribe, appUnlock.snapshot);
@@ -21,10 +21,11 @@ function PinForm({ kind, onCancel }: { kind: 'setup' | 'unlock' | 'change'; onCa
   }, [state.visible]);
   async function submit(event: React.FormEvent) {
     event.preventDefault();
-    if (kind === 'setup') await appUnlock.setup(pin, confirmation);
-    else if (kind === 'unlock') await appUnlock.unlock(pin);
-    else await appUnlock.changePin(pin, next, confirmation);
+    const values={pin,next,confirmation};
     setPin(''); setNext(''); setConfirmation('');
+    if (kind === 'setup') await appUnlock.setup(values.pin, values.confirmation);
+    else if (kind === 'unlock') await appUnlock.unlock(values.pin);
+    else await appUnlock.changePin(values.pin, values.next, values.confirmation);
   }
   const field = (label: string, value: string, set: (value: string) => void, current: boolean, focus = false) =>
     <label className="field">{label}<input type="password" inputMode="numeric" pattern="[0-9]{6}" maxLength={6}
@@ -35,7 +36,7 @@ function PinForm({ kind, onCancel }: { kind: 'setup' | 'unlock' | 'change'; onCa
       {field(kind === 'setup' ? 'New PIN' : kind === 'change' ? 'Current PIN' : 'PIN', pin, setPin, kind !== 'setup', true)}
       {kind === 'change' && field('New PIN', next, setNext, false)}
       {kind !== 'unlock' && field('Confirm new PIN', confirmation, setConfirmation, false)}
-      <p className="field-help" id={`${kind}-pin-help`}>{kind === 'unlock' ? 'Enter your six-digit PIN.' : 'Use six digits. This PIN stays in this browser profile.'}</p>
+      <p className="field-help" id={`${kind}-pin-help`}>{kind === 'unlock' ? 'Enter your six-digit PIN.' : 'Use six digits. This PIN stays on this device.'}</p>
       {state.error && <p className="error-list" role="alert">{state.error}</p>}
       {remaining > 0 && <p role="status">Try again in {remaining} seconds.</p>}
       <div className="form-actions">
@@ -53,17 +54,23 @@ export function AppUnlock({ children }: { children: ReactNode }) {
   useLayoutEffect(() => {
     const visibility = () => flushSync(() => appUnlock.setVisible(document.visibilityState === 'visible'));
     const hide = () => flushSync(() => appUnlock.setVisible(false));
-    const storage = (event: StorageEvent) => { if (event.key === null || event.key === pinStorageKey) flushSync(() => appUnlock.refresh()); };
+    const channel=new BroadcastChannel('financial-life-app-access');
+    const announce=(event:Event)=>channel.postMessage((event as CustomEvent).detail);
+    channel.onmessage=event=>{if(event.data==='lock')flushSync(()=>appUnlock.invalidate());else if(event.data==='unlock')void appUnlock.initialize();};
+    const input=()=>{appUnlock.noteActivity();};
+    window.addEventListener('app-access-notification',announce);
+    document.addEventListener('pointerdown',input);document.addEventListener('keydown',input);
+    const timer=window.setInterval(()=>{if(document.visibilityState!=='visible')return;if(['loading','error'].includes(appUnlock.snapshot().mode))void appUnlock.initialize();else void appUnlock.presence();},5000);
     document.addEventListener('visibilitychange', visibility);
     window.addEventListener('pagehide', hide);
     window.addEventListener('pageshow', visibility);
-    window.addEventListener('storage', storage);
+
     appUnlock.initialize();
     return () => {
       document.removeEventListener('visibilitychange', visibility);
       window.removeEventListener('pagehide', hide);
       window.removeEventListener('pageshow', visibility);
-      window.removeEventListener('storage', storage);
+      clearInterval(timer);channel.close();window.removeEventListener('app-access-notification',announce);document.removeEventListener('pointerdown',input);document.removeEventListener('keydown',input);
     };
   }, []);
   useEffect(() => {
@@ -74,12 +81,12 @@ export function AppUnlock({ children }: { children: ReactNode }) {
     {state.covered && <main className="app-unlock-shell">
       <div className="app-unlock-panel">
         <img className="brand-logo" src="/brand/finora-horizontal-graphite.svg" width="160" height="43" alt="Finora" />
-        <h1>{state.mode === 'setup' ? 'Create your PIN' : state.mode === 'error' ? 'App protection unavailable' : state.mode === 'unlocked' ? 'Finora is hidden' : 'Unlock Finora'}</h1>
+        <h1>{state.mode === 'setup' ? state.recoveryRequired ? 'Reset your PIN' : 'Create your PIN' : state.mode === 'error' ? 'App protection unavailable' : state.mode === 'unlocked' ? 'Finora is hidden' : 'Unlock Finora'}</h1>
         {state.mode === 'loading' ? <p role="status">Loading app protection…</p>
           : state.mode === 'error' ? <><p className="error-list" role="alert">{state.error}</p><button onClick={() => appUnlock.initialize()}>Retry app protection</button></>
           : state.mode === 'unlocked' ? <p>Return to this page to continue. Your drafts are retained.</p>
-          : <><p>{state.mode === 'setup' ? 'Set a PIN before opening your local financial records.' : 'Your local records are locked. Enter your PIN to continue.'}</p><PinForm key={state.mode} kind={state.mode === 'setup' ? 'setup' : 'unlock'} /></>}
-        <p className="field-help app-unlock-help">{state.mode === 'setup' ? 'The PIN controls access through this browser. It does not encrypt your financial database.' : 'Forgot your PIN? Follow the desktop PIN recovery steps in the project documentation.'}</p>
+          : <><p>{state.mode === 'setup' ? 'Set a PIN before opening your local financial records.' : 'Your local records are locked. Enter your PIN to continue.'}</p>{state.mode !== 'setup' || state.setupAuthorized ? <PinForm key={state.mode} kind={state.mode === 'setup' ? 'setup' : 'unlock'} /> : <p>Use the local launcher or setup command to authorize PIN setup on this device.</p>}</>}
+        <p className="field-help app-unlock-help">{state.mode === 'setup' ? 'The API verifies the device PIN. Your OS account and disk encryption protect stored files.' : 'Forgot your PIN? Choose Reset app PIN… in the local launcher, or use the local recovery command.'}</p>
       </div>
     </main>}
   </>;
@@ -91,11 +98,11 @@ export function AppUnlockSettings() {
   useEffect(() => { if (state.covered) setChanging(false); }, [state.covered]);
   return <section aria-labelledby="app-unlock-heading" className="app-unlock-settings">
     <h2 id="app-unlock-heading">App unlock</h2>
-    <p>A PIN is required in this browser. Data hides when you leave the page. Unlock is required after 30 seconds away.</p>
+    <p>One PIN protects this device. Tabs share a session. Data hides when you leave a tab. All tabs hidden for 30 seconds locks the session.</p>
     {changing ? <PinForm kind="change" onCancel={() => setChanging(false)} /> : <div className="form-actions">
       <button onClick={() => void appUnlock.lockAll()}>Lock now</button>
       <button onClick={() => setChanging(true)}>Change PIN</button>
     </div>}
-    <p className="field-help">Lock now and PIN changes lock every tab for this site. Each tab unlocks separately.</p>
+    <p className="field-help">Lock now locks all shared tabs. Five minutes without activity or 12 hours total also locks the session. PIN changes lock every browser profile.</p>
   </section>;
 }

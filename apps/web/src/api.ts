@@ -27,14 +27,11 @@ export async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const expectedGeneration=generation;
   let response: Response;
   try {
-    response = await fetch(path, {
-      ...init,
-      headers: {
-        ...(init?.body ? { "Content-Type": "application/json" } : {}),
-        ...(expectedGeneration ? { "x-dataset-generation":expectedGeneration } : {}),
-        ...init?.headers,
-      },
-    });
+    const headers=new Headers(init?.headers);
+    if(init?.body)headers.set('Content-Type','application/json');
+    if(expectedGeneration)headers.set('x-dataset-generation',expectedGeneration);
+    if(!read && appUnlock.csrf())headers.set('x-app-csrf',appUnlock.csrf()!);
+    response = await fetch(path, {...init,credentials:'same-origin',cache:'no-store',headers});
   } catch {
     if (appUnlock.requestEpoch() !== access) throw paused();
     throw new RequestError({
@@ -47,8 +44,11 @@ export async function request<T>(path: string, init?: RequestInit): Promise<T> {
       ],
     });
   }
-  if (read) await appUnlock.waitForAccess(init?.signal ?? undefined);
-  else if (appUnlock.requestEpoch() !== access) throw paused();
+  if(response.status===401){
+    const failure=await response.clone().json().catch(()=>null);
+    if(failure?.code==='app_locked'){appUnlock.invalidate();throw new RequestError(failure);}
+  }
+  if (appUnlock.requestEpoch() !== access) throw paused();
   const observed=response.headers.get('x-dataset-generation');
   if(expectedGeneration!==generation)throw replaced();
   if(observed&&generation&&observed!==generation){
@@ -71,13 +71,12 @@ export async function request<T>(path: string, init?: RequestInit): Promise<T> {
   }
   const acceptedGeneration = generation;
   const result = response.status === 204 ? (undefined as T) : await response.json() as T;
-  if (read) await appUnlock.waitForAccess(init?.signal ?? undefined);
-  else if (appUnlock.requestEpoch() !== access) throw paused();
+  if (appUnlock.requestEpoch() !== access) throw paused();
   if (generation !== acceptedGeneration) throw replaced();
   return result;
 }
-export const write = <T>(path: string, body: unknown, method = "POST") =>
-  request<T>(path, { method, body: JSON.stringify(body) });
+export const write = <T>(path: string, body: unknown, method = "POST", pin?:string) =>
+  request<T>(path, { method, body: JSON.stringify(body), ...(pin?{headers:{"x-app-pin":pin}}:{}) });
 export function formatNumber(value: string | number | null | undefined) {
   return value == null ? "Unavailable" : new Decimal(value).toFixed(2, Decimal.ROUND_HALF_UP);
 }

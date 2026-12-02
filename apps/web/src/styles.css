@@ -84,6 +84,16 @@ body {
 .app-unlock-panel h1 {
   font-size: var(--text-headline);
 }
+.fresh-pin-dialog {
+  width: min(28rem, calc(100% - var(--space-6)));
+  max-height: calc(100dvh - var(--space-6));
+  padding: var(--space-6);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-panel);
+  color: var(--ink);
+  background: var(--surface);
+}
+.fresh-pin-dialog::backdrop { background: #20232b99; }
 .app-pin-form {
   max-width: 24rem;
 }
