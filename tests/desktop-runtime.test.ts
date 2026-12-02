@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { once } from "node:events";
-import { mkdtempSync, rmSync, readFileSync, symlinkSync, linkSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, rmSync, readFileSync, statSync, symlinkSync, linkSync } from "node:fs";
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -12,8 +12,9 @@ import type { TestContext } from "node:test";
 
 const entry = fileURLToPath(new URL("../apps/api/src/index.ts", import.meta.url));
 
-function start(t: TestContext, database: string, port = 0, launcher = true) {
-  const child = spawn(process.execPath, [entry], {
+function start(t: TestContext, database: string, port = 0, launcher = true, umask?: number) {
+  const preload = umask === undefined ? [] : ['--import', `data:text/javascript,process.umask(${umask})`];
+  const child = spawn(process.execPath, [...preload, entry], {
     cwd: tmpdir(),
     env: { ...process.env, PORT: String(port), FINANCIAL_LIFE_DB: database, FINANCIAL_LIFE_LAUNCHER: launcher ? "1" : "0" },
     stdio: ["pipe", "pipe", "pipe"],
@@ -38,6 +39,35 @@ function start(t: TestContext, database: string, port = 0, launcher = true) {
   }
   return { child, exited, ready, output: () => output, errors: () => errors };
 }
+
+test('standalone startup secures new and existing SQLite datasets under umask 022', async t => {
+  const directory = mkdtempSync(join(tmpdir(), 'standalone-permissions-'));
+  t.after(() => rmSync(directory, { recursive: true, force: true }));
+  const privateParent=join(directory,'new-data'),existingParent=join(directory,'existing-data');
+  const fresh=join(privateParent,'ledger.sqlite'),existing=join(existingParent,'ledger.sqlite');
+  mkdirSync(existingParent,{mode:0o755});chmodSync(existingParent,0o755);
+  const previous=openDatabase(existing);
+  previous.pragma('journal_mode = WAL');
+  previous.exec("CREATE TABLE permission_check (value TEXT); INSERT INTO permission_check VALUES ('retained')");
+  const reader=openDatabase(existing);
+  reader.prepare('SELECT value FROM permission_check').get();
+  previous.close();
+  try {
+    const mode=(path:string)=>statSync(path).mode&0o777;
+    const sidecars=['-journal','-wal','-shm'];
+    for (const suffix of ['',...sidecars])if(existsSync(existing+suffix))chmodSync(existing+suffix,0o644);
+    assert.ok(existsSync(existing+'-wal'));
+    for (const [database,parent,parentMode] of [[fresh,privateParent,0o700],[existing,existingParent,0o755]] as const) {
+      const server=start(t,database,0,false,0o022);
+      await server.ready();
+      assert.equal(mode(parent),parentMode);
+      assert.equal(mode(database),0o600);
+      for (const suffix of sidecars)if(existsSync(database+suffix))assert.equal(mode(database+suffix),0o600,suffix);
+      server.child.kill('SIGTERM');assert.deepEqual(await within(server.exited),[0,null]);
+    }
+    assert.deepEqual(reader.prepare('SELECT value FROM permission_check').get(),{value:'retained'});
+  } finally {reader.close();}
+});
 
 async function within<T>(promise: Promise<T>, milliseconds = 3000): Promise<T> {
   let timer: ReturnType<typeof setTimeout>;
