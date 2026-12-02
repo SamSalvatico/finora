@@ -1,6 +1,6 @@
 # Local app access
 
-Status: agreed behavior recorded in ADR 0017; written design awaiting review.
+Status: approved for implementation planning.
 
 ## Purpose and scope
 
