@@ -1,4 +1,4 @@
-import { test, expect } from "@playwright/test";
+import { test, expect } from "./fixtures.ts";
 import { openApp, seed, pick } from "./helpers.ts";
 
 test("record editors keep drafts on collapse and return to the table after saving", async ({ page, request }) => {

@@ -6,7 +6,7 @@ See [Planned features](docs/planned-features.md) for the feature tracker and que
 
 ## macOS pilot app
 
-The browser UI requires a local six-digit PIN before loading records. Read the [desktop app unlock guide](docs/desktop-app-unlock.md) for setup, lock timing, and forgotten-PIN recovery.
+The local API requires a device PIN session before it permits financial requests. The six-digit PIN works offline; Google sign-in remains optional for Drive sync. Read the [desktop app unlock guide](docs/desktop-app-unlock.md) for setup, lock timing, and forgotten-PIN recovery.
 
 Build an unsigned Apple Silicon macOS app with `pnpm desktop:package`. Recipients extract the ZIP, move the app to Applications, and open it. The app includes Node and starts the local server automatically. The interface opens in the normal browser. Data stays in `~/Library/Application Support/Financial Life/`, outside the app bundle.
 
@@ -22,7 +22,13 @@ pnpm build
 pnpm start
 ```
 
-Open **http://127.0.0.1:3000**. Stop with Ctrl+C; closing the browser or restarting the server retains records. For development, `pnpm dev` runs Fastify and Vite together; open **http://127.0.0.1:5173**. Both bind to loopback. `PORT` changes the backend port and the development API proxy; Vite uses port 5173.
+In another terminal, authorize first setup and open the returned private URL:
+
+```sh
+node apps/api/src/access-cli.ts setup --database "$PWD/data/financial-life.sqlite"
+```
+
+After setup, open **http://127.0.0.1:3000**. Stop with Ctrl+C; closing the browser or restarting the server retains records. For development, `pnpm dev` runs Fastify and Vite together; open **http://127.0.0.1:5173**. For Vite setup, add `--ui-origin http://127.0.0.1:5173` to the setup command. Use `recover` instead of `setup` only for explicit local PIN recovery. Both servers bind to loopback. `PORT` changes the backend port and the development API proxy; Vite uses port 5173.
 
 The SQLite database is **`data/financial-life.sqlite`**, resolved from the repository root, including when starting from `apps/api`, outside build output and ignored by Git. `FINANCIAL_LIFE_DB=/absolute/path/history.sqlite pnpm start` selects another file. Rebuilding never replaces the database. Incremental SQL migrations run transactionally at startup.
 

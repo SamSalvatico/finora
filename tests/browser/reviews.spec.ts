@@ -1,4 +1,4 @@
-import { test,expect } from '@playwright/test';
+import { test,expect } from './fixtures.ts';
 import { openApp, reloadApp, seed } from './helpers.ts';
 test('monthly review saves evidence, compares full precision, completes exceptions and retains prior versions',async({page,request},testInfo)=>{
  const {a,i}=await seed(request,'review-'+Date.now());

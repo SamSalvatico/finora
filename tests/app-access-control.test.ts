@@ -54,3 +54,11 @@ test('recovery preserves data and revokes all sessions',async t=>{
  f.access.close();assert.equal(existsSync(f.databasePath+'.access/runtime.json'),false);
  await assert.rejects(issueLocalAccessCapability({databasePath:f.databasePath,purpose:'recover'}));
 });
+
+
+test('status observes recovery before reporting recoveryRequired',async t=>{
+ const f=fixture(t),db=openDatabase(':memory:'),app=buildApp({db,access:f.access});
+ t.after(async()=>{await app.close();db.close();});await f.access.replaceCredential('123456','123456');
+ await issueLocalAccessCapability({databasePath:f.databasePath,purpose:'recover'});
+ const response=await app.inject('/api/access/status');assert.equal(response.statusCode,200);assert.equal(response.json().recoveryRequired,true);
+});

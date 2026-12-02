@@ -1,5 +1,5 @@
 import { openApp } from "./helpers.ts";
-import { test, expect } from "@playwright/test";
+import { test, expect } from "./fixtures.ts";
 
 test("instrument provider disclosure works with the keyboard and preserves configuration and CSV IDs", async ({ page, request }) => {
   const instrument = await (await request.post("/api/instruments", { data: {

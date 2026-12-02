@@ -1,5 +1,5 @@
 import { openApp, reloadApp } from "./helpers.ts";
-import { test, expect } from "@playwright/test";
+import { test, expect } from "./fixtures.ts";
 
 async function seedPlanning(request: any, suffix: string, exposure = "equity") {
   const account = await (await request.post("/api/accounts", { data: { name: `Planning broker ${suffix}`, institution: "Bank", kind: "broker" } })).json();

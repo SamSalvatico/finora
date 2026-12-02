@@ -37,3 +37,23 @@ test('hiding during unlock cannot reveal a late response',async()=>{
  const pending=app.unlock('123456');app.setVisible(false);release(json({configured:true,unlocked:true,csrf:'value'}));await pending;
  assert.equal(app.requestEpoch(),null);assert.equal(app.snapshot().covered,true);
 });
+
+test('an already open tab consumes a new recovery fragment before revealing data',async t=>{
+ const locationDescriptor=Object.getOwnPropertyDescriptor(globalThis,'location'),historyDescriptor=Object.getOwnPropertyDescriptor(globalThis,'history');
+ const f=fixture(),app=f.create();await app.initialize();
+ let removed=false;
+ Object.defineProperty(globalThis,'location',{configurable:true,value:new URL('http://localhost/#capability='+ 'a'.repeat(64)+'&purpose=recover')});
+ Object.defineProperty(globalThis,'history',{configurable:true,value:{replaceState:()=>{removed=true;}}});
+ t.after(()=>{if(locationDescriptor)Object.defineProperty(globalThis,'location',locationDescriptor);else Reflect.deleteProperty(globalThis,'location');if(historyDescriptor)Object.defineProperty(globalThis,'history',historyDescriptor);else Reflect.deleteProperty(globalThis,'history');});
+ await app.initialize();assert.equal(removed,true);assert.equal(app.snapshot().setupAuthorized,true);assert.equal(app.snapshot().mode,'setup');
+});
+
+test('financial calendar clock changes cannot expire an API-confirmed session',async t=>{
+ const serverNow=Date.now();
+ t.mock.method(Date,'now',()=>serverNow+31*86400000);
+ const performanceDescriptor=Object.getOwnPropertyDescriptor(globalThis,'performance')!;
+ Object.defineProperty(globalThis,'performance',{configurable:true,value:{timeOrigin:serverNow+31*86400000,now:()=>1000}});
+ t.after(()=>Object.defineProperty(globalThis,'performance',performanceDescriptor));
+ const app=createDesktopUnlock({fetch:(async()=>json({configured:true,unlocked:true,csrf:'server',expiresAt:serverNow+43200000,idleExpiresAt:serverNow+300000,hiddenExpiresAt:serverNow+30000})) as typeof fetch,visible:()=>true,tabId:'calendar'});
+ await app.initialize();assert.notEqual(app.requestEpoch(),null);
+});

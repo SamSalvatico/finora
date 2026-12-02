@@ -13,6 +13,16 @@ If macOS blocks first launch, follow Apple's instructions for an app
 that you trust: https://support.apple.com/en-us/102445
 You may need System Settings > Privacy & Security > Open Anyway.
 
+APP PIN
+First launch opens local PIN setup. Enter a six-digit PIN twice.
+Upgrading from browser-only protection requires fresh local setup.
+Tabs at the same address share a session. The API checks every financial request.
+Choose Settings > App unlock to lock now or change the device PIN.
+For a forgotten PIN, choose Reset app PIN… in the local app menu and confirm.
+Recovery keeps financial records. Clearing browser storage does not reset the PIN.
+Backups, restores, and sensitive sync actions require another PIN confirmation.
+Your OS account and disk encryption protect stored financial files.
+
 USE AND QUIT
 Your financial records stay on this Mac. Local use does not need internet.
 Closing the browser tab leaves Financial Life running.

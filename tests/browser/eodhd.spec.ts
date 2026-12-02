@@ -1,5 +1,5 @@
 import { openApp, reloadApp } from "./helpers.ts";
-import { test, expect } from "@playwright/test";
+import { test, expect } from "./fixtures.ts";
 
 test("automatic pricing starts unselected and asks before replacing an existing price", async ({page,request}) => {
  const instrument = await (await request.post("/api/instruments",{data:{name:"EOD sample",assetType:"etf",quotation:"per-unit",eodhdTicker:"SAMPLE",eodhdExchange:"MI",eodhdQuotationConfirmed:true}})).json();

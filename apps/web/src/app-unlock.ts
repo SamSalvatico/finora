@@ -13,8 +13,8 @@ function consumeSetupFragment():Setup|undefined {
  if(/^[a-f0-9]{64}$/.test(capability) && (purpose==='setup'||purpose==='recover'))return {capability,purpose};
 }
 export function createDesktopUnlock(ports:{fetch:typeof fetch;visible():boolean;now?:()=>number;tabId:string;setup?:Setup}) {
- const now=ports.now??(()=>Date.now());let setup=ports.setup;
- let visible=ports.visible(),epoch=0,operation=0,csrf:string|undefined,deadlines:Status|undefined,activity=false;
+ let setup=ports.setup;
+ let visible=ports.visible(),epoch=0,operation=0,csrf:string|undefined,activity=false;
  let state:UnlockSnapshot={mode:'loading',covered:true,visible,busy:false,error:'',retryAt:0,setupAuthorized:!!setup,recoveryRequired:false};
  const listeners=new Set<()=>void>();
  function update(change:Partial<UnlockSnapshot>) {
@@ -22,9 +22,9 @@ export function createDesktopUnlock(ports:{fetch:typeof fetch;visible():boolean;
   if(next.covered!==state.covered)epoch++;
   state=next;listeners.forEach(listener=>listener());
  }
- function invalidate(){operation++;epoch++;csrf=undefined;deadlines=undefined;update({mode:'locked',busy:false,error:''});}
+ function invalidate(){operation++;epoch++;csrf=undefined;update({mode:'locked',busy:false,error:''});}
  function apply(status:Status) {
-  csrf=status.unlocked?status.csrf:undefined;deadlines=status;
+  csrf=status.unlocked?status.csrf:undefined;
   update({mode:status.unlocked?'unlocked':setup||status.configured===false?'setup':'locked',retryAt:status.retryAt??0,error:'',recoveryRequired:!!status.recoveryRequired,setupAuthorized:!!setup});
  }
  async function transport(path:string,body?:unknown,keepalive=false):Promise<Status> {
@@ -35,13 +35,15 @@ export function createDesktopUnlock(ports:{fetch:typeof fetch;visible():boolean;
   return value;
  }
  async function initialize() {
+  const incoming=consumeSetupFragment();
+  if(incoming){setup=incoming;invalidate();update({mode:'setup',setupAuthorized:true});}
   if(state.busy)return;
   const stamp=++operation;
   try {const status=await transport('status');if(stamp===operation)apply(status);}
   catch {if(stamp===operation)update({mode:'error',error:'Could not reach app protection. Retry, or use local PIN recovery.'});}
  }
  function requestEpoch():number|null {
-  if(state.mode==='unlocked' && deadlines && [deadlines.expiresAt,deadlines.idleExpiresAt,deadlines.hiddenExpiresAt].some(d=>d!==undefined&&now()>=d))invalidate();
+  // The API owns expiry. Presence and protected-request rejection cover this tab.
   return state.mode==='unlocked'&&visible&&ports.visible()?epoch:null;
  }
  async function presence(keepalive=false) {

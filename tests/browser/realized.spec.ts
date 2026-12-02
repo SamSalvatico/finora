@@ -1,4 +1,4 @@
-import { test, expect } from "@playwright/test";
+import { test, expect } from "./fixtures.ts";
 import { openApp, seed } from "./helpers.ts";
 
 async function scope(page: import("@playwright/test").Page, accountId: string) {

@@ -1,4 +1,4 @@
-import { test, expect } from "@playwright/test";
+import { test, expect } from "./fixtures.ts";
 import { openApp, seed } from "./helpers.ts";
 async function paste(page: import("@playwright/test").Page, text: string) {
   await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);

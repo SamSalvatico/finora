@@ -57,3 +57,19 @@ test('credential replacement invalidates pending old unlock',async t=>{
  await a.replaceCredential('654321','654321'); await rejected;
  await assert.rejects(a.unlock('123456')); await a.unlock('654321');
 });
+
+test('a stale closed tab cannot shorten another tab all-hidden grace',()=>{
+ const c=clock(),s=createSessions(c),{token}=s.issue();
+ s.presence(token,{tabId:'closed',visible:true,activity:false});
+ c.advance(29000);s.presence(token,{tabId:'live',visible:true,activity:false});
+ c.advance(1000);s.presence(token,{tabId:'live',visible:false,activity:false});
+ c.advance(29999);assert.equal(s.status(token).unlocked,true);
+ c.advance(1);assert.equal(s.status(token).unlocked,false);
+});
+
+test('expiry during slow sensitive verification prevents admission',async t=>{
+ const dir=mkdtempSync(join(tmpdir(),'expiry-admission-'));t.after(()=>rmSync(dir,{recursive:true,force:true}));
+ const c=clock(),a=createAppAccess({statePath:join(dir,'state.json'),now:c.now});await a.replaceCredential('123456','123456');
+ const {token}=await a.unlock('123456');const verification=a.verifySensitive(token,'123456'),rejection=assert.rejects(verification,{status:401,code:'app_locked'});
+ await new Promise(resolve=>setImmediate(resolve));c.advance(30000);await rejection;assert.equal(a.status(token).unlocked,false);
+});

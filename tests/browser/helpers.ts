@@ -2,26 +2,29 @@ import { expect, type APIRequestContext, type Page } from "@playwright/test";
 
 /** Use the real PIN flow so financial workflow tests keep exercising the access boundary. */
 export async function unlockApp(page: Page) {
-  const heading = page.getByRole('heading', { name: /^(Create your PIN|Unlock Finora)$/ });
-  await expect(heading).toBeVisible();
-  if (await page.getByLabel('New PIN', { exact: true }).isVisible()) {
-    await page.getByLabel('New PIN', { exact: true }).fill('123456');
-    await page.getByLabel('Confirm new PIN', { exact: true }).fill('123456');
-    await page.getByRole('button', { name: 'Create PIN', exact: true }).click();
-  } else {
-    await page.getByLabel('PIN', { exact: true }).fill('123456');
-    await page.getByRole('button', { name: 'Unlock', exact: true }).click();
-  }
-  await expect(heading).toBeHidden();
+  await expect(page.getByRole('heading', {name:'Unlock Finora',exact:true})).toBeVisible();
+  await page.getByLabel('PIN',{exact:true}).fill('123456');
+  await page.getByRole('button',{name:'Unlock',exact:true}).click();
+  await expect(page.getByRole('heading',{name:'Unlock Finora',exact:true})).toBeHidden();
 }
-export async function openApp(page: Page) {
-  await page.goto('/');
-  await unlockApp(page);
+export async function openApp(page:Page) {
+ await page.goto('/');
+ await expect(page.locator('h1').first()).not.toHaveText('');
+ await expect.poll(async()=>await page.getByRole('heading',{name:'Unlock Finora',exact:true}).isVisible() || await page.locator('.app-interactions').isVisible()).toBe(true);
+ if(await page.getByRole('heading',{name:'Unlock Finora',exact:true}).isVisible())await unlockApp(page);
+ await expect(page.locator('.app-interactions')).toBeVisible();
 }
-export async function reloadApp(page: Page) {
-  await page.reload();
-  await unlockApp(page);
+export async function reloadApp(page:Page) {
+ await page.reload();
+ await expect.poll(async()=>await page.getByRole('heading',{name:'Unlock Finora',exact:true}).isVisible() || await page.locator('.app-interactions').isVisible()).toBe(true);
+ if(await page.getByRole('heading',{name:'Unlock Finora',exact:true}).isVisible())await unlockApp(page);
 }
+export async function confirmPin(page:Page) {
+ const dialog=page.getByRole('dialog',{name:'Confirm with your PIN'});await expect(dialog).toBeVisible();
+ await dialog.getByLabel('App PIN',{exact:true}).fill('123456');await dialog.getByRole('button',{name:'Confirm action',exact:true}).click();
+ await expect(dialog).toBeHidden();
+}
+
 export async function seed(request: APIRequestContext, suffix: string) {
   const a = await (
     await request.post("/api/accounts", {

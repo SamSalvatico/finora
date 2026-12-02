@@ -60,3 +60,12 @@ test('parallel failures cannot evade the attempt budget', async t => {
   assert.equal(a.retryAt(),31000);
   await assert.rejects(a.verifyPin('123456'), {status:429});
 });
+
+test('credential JSON requires string salt and verifier values',async t=>{
+ const f=fixture(t),a=createAppAccess(f);await a.replaceCredential('123456','123456');
+ const saved=JSON.parse(readFileSync(f.statePath,'utf8'));
+ for(const field of ['salt','key']) {
+  writeFileSync(f.statePath,JSON.stringify({...saved,[field]:[saved[field]]}));
+  const invalid=createAppAccess(f);assert.equal(invalid.recoveryRequired(),true);await assert.rejects(invalid.verifyPin('123456'));
+ }
+});

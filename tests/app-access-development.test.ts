@@ -1,0 +1,41 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {spawn} from 'node:child_process';
+import {once} from 'node:events';
+import {mkdtempSync,rmSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import {createRequire} from 'node:module';
+import {fileURLToPath} from 'node:url';
+import {issueLocalAccessCapability} from '../apps/api/src/access-control.ts';
+const root=fileURLToPath(new URL('../',import.meta.url));
+test('Vite proxy preserves real cookies permitted Origin and CSRF',async t=>{
+ const directory=mkdtempSync(join(tmpdir(),'vite access with spaces-')),databasePath=join(directory,'data.sqlite');
+ t.after(()=>rmSync(directory,{recursive:true,force:true}));
+ function child(entry:string,env:NodeJS.ProcessEnv,args:string[]=[]) {
+  const process=spawn(globalThis.process.execPath,[entry,...args],{cwd:root,env:{...globalThis.process.env,...env},stdio:['ignore','pipe','pipe']});
+  let output='';process.stdout.on('data',data=>output+=data);process.stderr.on('data',data=>output+=data);
+  const exited=once(process,'exit');t.after(async()=>{if(process.exitCode===null&&process.signalCode===null)process.kill('SIGTERM');await exited;});
+  return {process,output:()=>output};
+ }
+ const api=child(join(root,'apps/api/src/index.ts'),{PORT:'0',FINANCIAL_LIFE_DB:databasePath,FINANCIAL_LIFE_DEV:'1'});
+ async function wait(predicate:()=>boolean|Promise<boolean>) {
+  for(let i=0;i<250;i++){if(await predicate())return;await new Promise(r=>setTimeout(r,20));}assert.fail('The owned development server did not become ready');
+ }
+ await wait(()=>!!api.output().match(/Financial Life: http:\/\/127.0.0.1:\d+/));
+ const apiOrigin=api.output().match(/Financial Life: (http:\/\/127.0.0.1:\d+)/)![1];
+ const require=createRequire(new URL('../apps/web/package.json',import.meta.url));
+ const vite=child(join(require.resolve('vite/package.json'),'../bin/vite.js'),{PORT:new URL(apiOrigin).port},['--config',join(root,'apps/web/vite.config.ts')]);
+ const origin='http://127.0.0.1:5173';
+ await wait(async()=>{assert.equal(vite.process.exitCode,null,vite.output());try{return (await fetch(origin+'/api/health')).ok;}catch{return false;}});
+ assert.equal((await fetch(origin+'/api/accounts')).status,401);
+ const link=await issueLocalAccessCapability({databasePath,purpose:'setup',uiOrigin:origin});assert.equal(new URL(link).origin,origin);
+ const capability=new URLSearchParams(new URL(link).hash.slice(1)).get('capability');
+ const setup=await fetch(origin+'/api/access/setup',{method:'POST',headers:{origin,'content-type':'application/json'},body:JSON.stringify({capability,purpose:'setup',pin:'123456',confirmation:'123456'})});
+ assert.equal(setup.status,200,await setup.clone().text());const cookie=setup.headers.get('set-cookie')!.split(';')[0],csrf=(await setup.json()).csrf;
+ assert.equal((await fetch(origin+'/api/accounts',{headers:{cookie}})).status,200);
+ const post=(extra:Record<string,string>)=>fetch(origin+'/api/accounts',{method:'POST',headers:{origin,cookie,'content-type':'application/json',...extra},body:JSON.stringify({name:'Proxy account',institution:'Bank',kind:'bank'})});
+ assert.equal((await post({})).status,403);assert.equal((await post({'x-app-csrf':csrf})).status,201);
+ assert.equal((await post({'x-app-csrf':csrf,origin:'http://evil.example'})).status,403);
+ assert.equal(api.output().includes(capability!),false);assert.equal(vite.output().includes(capability!),false);
+});

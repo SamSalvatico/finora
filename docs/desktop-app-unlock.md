@@ -1,52 +1,79 @@
-# Desktop app unlock
+# Desktop app access
 
-The web UI requires a six-digit PIN before it shows financial records or makes API requests. This applies to the macOS launcher and direct browser visits. Mobile app unlock continues to use the phone's operating-system verification.
+Financial Life works offline with one owner per financial dataset. One six-digit PIN protects each local installation across browser profiles. Google sign-in is optional for Drive sync. It does not unlock the app or recover the app PIN. Mobile keeps its existing operating-system unlock.
 
-## Set up and unlock
+## First setup and upgrades
 
-1. Open Financial Life in your browser.
-2. Enter a new six-digit PIN, then enter it again to confirm.
-3. Select **Create PIN** to open your records.
+1. Start the macOS app. The launcher opens an authorized setup page on first use.
+2. Enter a new six-digit PIN twice.
+3. Select **Create PIN**.
 
-Each browser profile and site address has its own PIN setup. For example, `http://127.0.0.1:3000` and `http://localhost:3000` have separate setups. Tabs for the same address share the PIN, but each tab unlocks separately.
+Previous browser PIN records cannot authenticate the API. After upgrading from browser-only protection, complete local setup again. Clearing browser storage does not reset the device PIN.
 
-Reloading or reopening the page requires the PIN. Hiding the page hides financial data and pauses new API requests immediately. Returning in less than 30 seconds resumes access. Returning after 30 seconds requires the PIN. Unsaved drafts remain in memory until the page reloads or closes, or the dataset is replaced.
+Without the launcher, start the API and run this command in another terminal. Use the same absolute database path as the running server:
 
-Five incorrect PIN attempts start a 30-second wait shared by tabs for the same address. Reloading does not remove that wait. Failed attempts never delete financial records.
+```sh
+node apps/api/src/access-cli.ts setup --database /absolute/path/financial-life.sqlite
+```
 
-## Lock or change the PIN
+Open the returned URL privately. It contains a single-use capability in its fragment. The page removes that fragment immediately. The capability expires after five minutes and works only for that running installation and purpose. Ordinary browser requests cannot issue setup or recovery capabilities.
 
-1. Open **Settings**, then find **App unlock**.
-2. Select **Lock now** to lock all tabs for this address.
-3. To change the PIN, select **Change PIN**.
-4. Enter the current PIN and the new PIN twice, then select **Save PIN**.
+For Vite development, start `pnpm dev` and use:
 
-A PIN change locks every tab. Unlock each tab with the new PIN. PIN protection cannot be disabled in settings.
+```sh
+node apps/api/src/access-cli.ts setup --database /absolute/path/financial-life.sqlite --ui-origin http://127.0.0.1:5173
+```
 
-## Recover a forgotten PIN
+The server permits only its configured UI origins. Never share setup or recovery URLs.
 
-Reset only the browser's PIN setup. The SQLite financial database and saved records stay unchanged. Reloading clears unsaved drafts in that tab.
+## Sessions and locking
 
-1. Open the locked page at its usual address.
-2. Open the browser's developer tools.
-3. Find **Local Storage** under **Application** or **Storage**, depending on the browser.
-4. Select the exact address shown in the page's address bar.
-5. Delete only the key `financial-life.app-unlock.pin`. Keep the other storage entries.
-6. Reload the page.
-7. Create and confirm a new PIN.
+Tabs at the same browser origin share a session. Unlocking one tab allows its visible tabs to resume after API confirmation. Other browser profiles have separate sessions. A valid session survives page reload. Restarting the API invalidates every session.
 
-Use the same steps if the saved PIN setup is corrupt. If the browser blocks storage or cryptographic features, allow those features or use a browser profile that supports them, then retry. The financial UI stays blocked when protection cannot load.
+- A hidden tab immediately covers financial data and stops new financial requests.
+- All tabs hidden for 30 seconds expires the shared session.
+- Missing visibility reports also expire the session within 30 seconds of the last report.
+- Five minutes without user activity expires the session. Polling does not count as activity.
+- Every session expires after 12 hours, even with activity.
 
-## Request and storage boundary
+The API enforces these deadlines. Unsaved drafts remain covered in memory until the page closes, reloads, or replaces the dataset.
 
-This feature controls access through the frontend. The API remains unauthenticated. It does not encrypt the financial database. Someone who controls browser storage can reset the PIN setup.
+Five incorrect PIN attempts start a 30-second wait. The API shares this limit across profiles, unlock, and sensitive actions. Restarting the API does not remove the wait. Failed attempts never delete records.
 
-The browser stores a random salt and a PIN verifier derived with PBKDF2-SHA-256, using 600,000 iterations. It does not store the plain PIN or send it to the API. Browser Web Crypto, Web Locks, and local storage are required. No extra package or operating-system credential prompt is used.
+## Lock, change, and confirm the PIN
 
-Reads wait locally while access is paused. Polling does not accumulate requests during the pause. A save already received by the server can finish after the page hides or locks. The frontend does not replay interrupted saves automatically. Unlock, check the saved result, then decide whether to retry.
+Open **Settings → App unlock**. **Lock now** revokes the shared browser session. **Change PIN** requires the current PIN and the new PIN twice. A successful change revokes all browser sessions.
+
+Confirm the PIN for each backup export, backup restore, sync recovery-copy export, sync dataset replacement, and new sync recovery-secret creation. Ordinary edits and normal sync exchanges use the existing session.
+
+Accepted work can finish after locking. The UI hides late responses and never automatically replays an interrupted write. Unlock, check the operation result, then choose whether to retry.
+
+## Recover a forgotten or corrupt PIN
+
+1. In the local macOS app menu, choose **Reset app PIN…**.
+2. Confirm the local recovery action.
+3. Enter and confirm a new PIN on the authorized page.
+
+Without the launcher, run:
+
+```sh
+node apps/api/src/access-cli.ts recover --database /absolute/path/financial-life.sqlite
+```
+
+Add the permitted `--ui-origin` option for Vite. Open the returned link privately. Recovery locks all sessions before further protected work. It preserves financial data and requires a new PIN. Reopening an already configured app does not reset its PIN.
+
+App PIN recovery is separate from the encrypted-sync recovery secret. Google cannot recover either secret for you.
+
+## Storage boundary
+
+The API binds to `127.0.0.1` and rejects protected reads and writes without a valid session. It checks Host, Origin, and CSRF. Cookies are host-only, HttpOnly, SameSite=Strict, and restricted to `/api`. Session identifiers never appear in JSON or browser storage.
+
+The API stores a salted scrypt PIN verifier and attempt limits in `<database-path>.access/state.json`, outside the financial dataset. Private directories use mode `0700`; private files use `0600`. Backups and synchronization exclude this state. Restore and sync preserve the device PIN.
+
+This access boundary does not encrypt stored financial files. OS permissions and disk encryption protect them. Someone who controls the owner's OS account can access unencrypted database copies. Keep the service on loopback.
+
+See [ADR 0017](adr/0017-local-dataset-ownership-and-api-access.md). [ADR 0016](adr/0016-desktop-app-unlock-without-api-authentication.md) records the historical browser-only boundary.
 
 ## Verification
 
-The controller tests cover setup, stored verification, relock timing, cooldown, multiple tabs, storage failure, and interrupted verification. Request tests cover blocked writes, paused reads, interrupted saves, and dataset replacement during a pause. Browser tests cover the complete PIN flow, draft retention, hidden keyboard shortcuts, open pickers, and settings. Existing financial browser tests enter through the real PIN form.
-
-See [controller tests](../tests/desktop-app-unlock.test.ts), [request tests](../tests/desktop-request-gate.test.ts), and [browser tests](../tests/browser/app-unlock.spec.ts).
+Node tests cover credentials, persistent limits, races, session deadlines, API enforcement, local capabilities, and sensitive-action admission. Browser tests cover shared tabs, profiles, reload, recovery, storage clearing, draft retention, and explicit PIN confirmation. Native tests exercise the real Swift server owner and relocated package with temporary data.

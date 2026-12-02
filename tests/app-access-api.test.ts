@@ -29,8 +29,9 @@ test('protects reads writes downloads and sync by default',async t=>{
 });
 test('new child routes inherit protection',async t=>{
  const {app,headers}=await fixture(t);
- app.register(async child=>{child.get('/api/future',async()=>({secret:true}));});
+ app.register(async child=>{child.get('/api/future',async()=>({secret:true}));child.get('/alternate-export',async()=>({secret:true}));});
  assert.equal((await app.inject('/api/future')).statusCode,401);
+ assert.equal((await app.inject('/alternate-export')).statusCode,401);
  assert.deepEqual((await app.inject({url:'/api/future',headers})).json(),{secret:true});
 });
 test('rejects foreign Host and Origin',async t=>{

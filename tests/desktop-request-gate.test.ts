@@ -35,13 +35,15 @@ test('a write response across an access change is uncertain and is never replaye
   assert.equal(fetch.mock.callCount(), 1);
 });
 
-test('a read parsed before locking cannot return an old dataset after replacement', async t => {
-  let release!: () => void, paused!: () => void, waits = 0;
+test('a read being parsed cannot return an old dataset after replacement', async t => {
+  let release!: () => void, paused!: () => void;
   const pause = new Promise<void>(resolve => { release = resolve; });
   const reachedPause = new Promise<void>(resolve => { paused = resolve; });
   t.mock.method(appUnlock, 'requestEpoch', () => 1);
-  t.mock.method(appUnlock, 'waitForAccess', async () => { if (++waits === 3) { paused(); await pause; } });
-  t.mock.method(globalThis, 'fetch', async () => Response.json({ generation: 'old' }, { headers: { 'x-dataset-generation': 'old' } }));
+  t.mock.method(appUnlock, 'waitForAccess', async () => {});
+  const response=Response.json({generation:'old'},{headers:{'x-dataset-generation':'old'}});
+  t.mock.method(response,'json',async()=>{paused();await pause;return {generation:'old'};});
+  t.mock.method(globalThis, 'fetch', async () => response);
   setDatasetGeneration('old');
   const reading = request('/api/backups/status');
   await reachedPause;

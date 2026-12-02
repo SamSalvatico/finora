@@ -1,4 +1,4 @@
-import {test,expect} from '@playwright/test';
+import {test,expect} from './fixtures.ts';
 import { openApp, seed } from './helpers.ts';
 test('income entry, corrections, CSV duplicates and return audit render on desktop and mobile',async({page,request})=>{
  const {a,i}=await seed(request,'f03');

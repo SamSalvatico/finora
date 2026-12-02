@@ -1,4 +1,4 @@
-import { test, expect } from "@playwright/test";
+import { test, expect } from "./fixtures.ts";
 import { openApp, reloadApp, seed } from "./helpers.ts";
 
 test("choice searches remain recoverable after report scope shrinks and reset clears them", async ({ page, request }) => {

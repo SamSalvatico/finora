@@ -227,6 +227,20 @@ test("the delivered ZIP runs after relocation with bundled Node, persistent data
   const third = launch(t, join(replacement, "Financial Life.app/Contents/Resources"), data, bound.port, { PATH: "/usr/bin:/bin" });
   const thirdAddress = await third.ready();
   assert.equal((await (await fetch(thirdAddress + "/api/accounts",{headers:{cookie:await unlock(thirdAddress)}})).json())[0].name, "Pilot account");
+  const thirdCookie=await unlock(thirdAddress);
+  const thirdStatus=await (await fetch(thirdAddress+'/api/access/status',{headers:{cookie:thirdCookie}})).json();
+  const locked=await fetch(thirdAddress+'/api/access/lock',{method:'POST',headers:{origin:thirdAddress,cookie:thirdCookie,'x-app-csrf':thirdStatus.csrf,'content-type':'application/json'},body:'{}'});
+  assert.equal(locked.status,200);assert.equal((await fetch(thirdAddress+'/api/accounts',{headers:{cookie:thirdCookie}})).status,401);
+  const beforeRecovery=await unlock(thirdAddress);third.child.stdin.write('recover\n');
+  await until(()=>third.output().includes('ACCESS_URL:'),'The packaged launcher did not authorize recovery');
+  const recoveryURL=new URL(third.output().match(/ACCESS_URL:(\S+)/)![1]);
+  const recoveryCapability=new URLSearchParams(recoveryURL.hash.slice(1)).get('capability');
+  assert.equal((await fetch(thirdAddress+'/api/accounts',{headers:{cookie:beforeRecovery}})).status,401);
+  const recovered=await fetch(thirdAddress+'/api/access/setup',{method:'POST',headers:{origin:thirdAddress,'content-type':'application/json'},body:JSON.stringify({capability:recoveryCapability,purpose:'recover',pin:'654321',confirmation:'654321'})});
+  assert.equal(recovered.status,200,await recovered.clone().text());
+  const recoveredCookie=recovered.headers.get('set-cookie')!.split(';')[0];
+  assert.equal((await (await fetch(thirdAddress+'/api/accounts',{headers:{cookie:recoveredCookie}})).json())[0].name,'Pilot account');
+  assert.equal(readFileSync(join(data,'server.log'),'utf8').includes(recoveryCapability!),false);
   await third.quit();
 });
 

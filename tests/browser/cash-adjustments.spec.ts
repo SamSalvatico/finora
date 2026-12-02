@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+import { test, expect } from './fixtures.ts';
 import { openApp, reloadApp, seed, fillTransaction, pick } from './helpers.ts';
 
 test('manual cash choice previews an estimate, survives uncertain save, and resets for another entry', async ({ page, request }, testInfo) => {

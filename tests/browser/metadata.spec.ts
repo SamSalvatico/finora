@@ -1,4 +1,4 @@
-import { test, expect } from "@playwright/test";
+import { test, expect } from "./fixtures.ts";
 import { openApp, reloadApp, seed, pick } from "./helpers.ts";
 
 test("ended accounts and fully sold instruments keep their observation dates without stale badges", async ({ page, request }) => {

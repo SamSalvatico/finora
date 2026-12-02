@@ -54,3 +54,12 @@ test('revocation during slow PIN verification prevents admission',async t=>{
  const pending=inject({method:'POST',url:'/api/sync/replacement/confirm',headers:{'x-app-pin':'123456'},payload:{token:'one',confirmed:true}}).then(r=>r);
  await new Promise(r=>setTimeout(r,40));access.revokeAll();assert.equal((await pending).statusCode,401);assert.equal(calls,0);
 });
+
+test('sensitive failures and unlock share one persistent cooldown',async t=>{
+ const {inject,access}=await fixture(t);
+ for(let i=0;i<4;i++)assert.equal((await inject({method:'POST',url:'/api/backups/download',payload:{configuration},headers:{'x-app-pin':'000000'}})).statusCode,401);
+ await assert.rejects(access.unlock('000000'),{code:'invalid_pin'});
+ assert.ok(access.retryAt()>Date.now());
+ assert.equal((await inject({method:'POST',url:'/api/backups/download',payload:{configuration},headers:{'x-app-pin':'123456'}})).statusCode,429);
+ await assert.rejects(access.unlock('123456'),{status:429});
+});

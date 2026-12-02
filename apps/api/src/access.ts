@@ -13,7 +13,7 @@ function derive(pin:string,salt:string):Promise<Buffer> {
   return new Promise((resolve,reject) => scrypt(pin,Buffer.from(salt,'hex'),32,{N,r,p,maxmem:256*1024*1024},(error,key)=>error?reject(error):resolve(key)));
 }
 function validState(s:Credential) {
-  return s?.version===1 && /^[a-f0-9]{32}$/.test(s.salt) && /^[a-f0-9]{64}$/.test(s.key) &&
+  return s?.version===1 && typeof s.salt==='string' && typeof s.key==='string' && /^[a-f0-9]{32}$/.test(s.salt) && /^[a-f0-9]{64}$/.test(s.key) &&
     s.N===N && s.r===r && s.p===p && Number.isInteger(s.failures) && s.failures>=0 && s.failures<=5 &&
     Number.isSafeInteger(s.retryAt) && s.retryAt>=0;
 }

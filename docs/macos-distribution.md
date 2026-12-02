@@ -51,6 +51,16 @@ Before sharing a sync-enabled build:
 
 Google project configuration and physical-account consent are owner release checks. Building the app does not prove either one works.
 
+## Local PIN setup and recovery
+
+First launch opens an authorized PIN setup page. The owner enters a six-digit PIN twice. Upgrading from browser-only unlock requires fresh local setup. All browser profiles use the installation PIN; tabs at the same origin share sessions. Valid sessions survive reload, and API restart invalidates them.
+
+Choose **Reset app PIN…** from the app menu for forgotten-PIN recovery. Confirm this local action before setting a new PIN. Recovery revokes every session and preserves financial records. Reopening the app or clearing browser storage cannot reset its PIN.
+
+The API verifies sessions and expires them after all tabs are hidden for 30 seconds, five minutes without activity, or 12 hours total. Sensitive exports and replacements require another PIN. Google sign-in remains optional and separate. See the [app access guide](desktop-app-unlock.md).
+
+The verifier, attempt limits, runtime record, and capability mailbox stay in `financial-life.sqlite.access` beside the database. They are private local files and never enter financial backups or synchronization. The launcher captures capability URLs through a separate pipe and keeps them out of `server.log`.
+
 ## Data, shutdown, and updates
 
 The launcher uses `~/Library/Application Support/Financial Life/financial-life.sqlite`. The app bundle is read-only at runtime. Local tracking works offline. Price entry and imports remain available; simplified EODHD key setup is deferred.
@@ -78,10 +88,17 @@ The desktop tests compile the real server owner and build an archive. They extra
 
 These tests do not automate the default browser's launch through Finder or Google consent. Before delivering the pilot, verify the actual downloaded ZIP on a separate Mac without Node or pnpm. Check first-launch approval, Open and Quit, manual replacement, backup export/restore, Keychain retention, and Google synchronization. Test macOS 13.5 separately if that minimum is advertised.
 
-## Verification record: 2026-12-02
+## Earlier distribution verification: 2026-12-02
 
 The implementation passed 383 tests, including all 13 desktop checks. Type checking and the retained ZIP build passed. ZIP integrity checking reported no errors. A fresh code review found no Critical or Important issues.
 
 The retained ZIP is a local-only build without Google application configuration. Build again with `--oauth-config` after checking the pilot project and test users.
 
 One minor recovery issue is deferred. After a launcher crash, its child can retain the data lock while finishing shutdown. An immediate new launch can return silently because the original launcher cannot receive the Open notification. Wait for shutdown to finish and reopen the app. Keep the data lock; do not delete the data directory as a workaround.
+
+
+## App access verification: 2026-12-02
+
+App access passed the full Node and browser suites, type checking, and the macOS package build. All 15 desktop checks ran on Apple Silicon without platform skips. The relocated package completed trusted setup, session locking, local PIN recovery, backup restore, and financial data retention with temporary records. The real Vite proxy passed cookie, Origin, and CSRF checks. Mobile type checking passed.
+
+Finder's default-browser launch, Google consent, and macOS 13.5 hardware remain manual release checks. The ZIP remains an unsigned, local-only pilot build unless the distributor supplies Google application configuration.

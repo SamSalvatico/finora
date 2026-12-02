@@ -1,4 +1,4 @@
-import { test, expect } from "@playwright/test";
+import { test, expect } from "./fixtures.ts";
 import { openApp, seed } from "./helpers.ts";
 
 test("instrument CSV previews and saves a default broker from its optional column", async ({ page, request }) => {

@@ -29,6 +29,7 @@ export function createSessions({now=Date.now}:{now?:()=>number}={}) {
    require:requireSession,status,
    presence(token:string,input:Presence) {
      requireSession(token);const record=records.get(token)!;
+     for(const [id,tab] of record.tabs)if(now()-tab.at>=30000)record.tabs.delete(id);
      const wasVisible=[...record.tabs.values()].some(t=>t.visible);
      record.tabs.set(input.tabId,{visible:input.visible,at:now()});
      if(input.visible)record.hiddenSince=undefined;

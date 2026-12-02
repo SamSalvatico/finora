@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+import { test, expect } from './fixtures.ts';
 import { openApp, seed } from './helpers.ts';
 
 // Review captures and interaction checks use only the test server's temporary ledger.

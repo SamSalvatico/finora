@@ -1,5 +1,5 @@
-import { openApp, reloadApp } from "./helpers.ts";
-import { test, expect, type Page } from "@playwright/test";
+import { openApp, reloadApp, confirmPin } from "./helpers.ts";
+import { test, expect, type Page } from "./fixtures.ts";
 const base = {
   enrolled: false,
   blocked: false,
@@ -59,7 +59,12 @@ async function setup(
         records: { local: {}, observed: [] },
         message: "Concurrent financial record changes",
       };
-    else result = await handler?.(action, route.request().postDataJSON());
+    else {
+      result = await handler?.(action, route.request().postDataJSON());
+      if(action==='now' && (result as any)?.action==='create' && !route.request().headers()['x-app-pin']) {
+        await route.fulfill({status:409,json:{code:'pin_required',errors:[{message:'Confirm this action with your PIN'}]}});return;
+      }
+    }
     if (result instanceof Error)
       await route.fulfill({
         status: 409,
@@ -93,6 +98,7 @@ test("Google sign-in stays separate from manual creation and secret retention", 
   expect(calls).toEqual(["sign-in"]);
   await expect(page.locator("[data-private]")).toHaveCount(0);
   await page.getByRole("button", { name: "Sync now", exact: true }).click();
+  await confirmPin(page);
   await expect(page.locator("[data-private]")).toContainText("fictional-recovery-secret-12345678");
   await expect(page.getByRole("button", { name: "Sync now", exact: true })).toBeDisabled();
   const publish = page.getByRole("button", { name: "Confirm retention and publish" });
@@ -105,7 +111,7 @@ test("Google sign-in stays separate from manual creation and secret retention", 
   await expect(page.locator("[data-private]")).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Export connection file" })).toHaveCount(0);
   await expect(page.getByLabel("Connection JSON", { exact: true })).toHaveCount(0);
-  expect(calls).toEqual(["sign-in", "now", "enroll/confirm"]);
+  expect(calls).toEqual(["sign-in", "now", "now", "enroll/confirm"]);
   expect(await page.evaluate(() => JSON.stringify({ ...localStorage, ...sessionStorage }))).not.toContain("fictional-recovery-secret");
 });
 test("failed creation keeps corrections and cancellation clears the secret prompt", async ({ page }) => {
@@ -114,6 +120,7 @@ test("failed creation keeps corrections and cancellation clears the secret promp
     if (action === "enroll/confirm") return new Error("The saved secret suffix does not match");
   });
   await page.getByRole("button", { name: "Sync now", exact: true }).click();
+  await confirmPin(page);
   await page.getByLabel("I saved the complete recovery secret separately.").check();
   await page.getByLabel("Last eight characters").fill("wrongkey");
   await page.getByRole("button", { name: "Confirm retention and publish" }).click();
@@ -159,6 +166,7 @@ test("an interrupted first publication retries through Sync now after local enro
   });
   const sync = page.getByRole("button", { name: "Sync now", exact: true });
   await sync.click();
+  await confirmPin(page);
   await page.getByLabel("I saved the complete recovery secret separately.").check();
   await page.getByLabel("Last eight characters").fill("12345678");
   await page.getByRole("button", { name: "Confirm retention and publish" }).click();
@@ -169,7 +177,7 @@ test("an interrupted first publication retries through Sync now after local enro
   await expect(sync).toBeEnabled();
   await sync.click();
   await expect(page.getByRole("heading", { name: "Observed changes exchanged" })).toBeVisible();
-  expect(calls).toEqual(["now", "enroll/confirm", "now"]);
+  expect(calls).toEqual(["now", "now", "enroll/confirm", "now"]);
 });
 test("conflicts retain failed corrections and permit financial browsing and export", async ({
   page,
@@ -252,13 +260,14 @@ test("discovered joining requires a preview and explicit recovery-copy confirmat
   await page.getByRole("button", { name: "Sync now", exact: true }).click();
   await page.getByLabel("Recovery secret", { exact: true }).fill("fictional-secret");
   await page.getByRole("button", { name: "Connect shared dataset", exact: true }).click();
+  if(await page.getByRole("dialog",{name:"Confirm with your PIN"}).isVisible())await confirmPin(page);
   await expect(page.getByRole("heading", { name: "Confirm dataset replacement" })).toBeVisible();
   await expect(page.getByText("review dependencies", { exact: true })).toBeVisible();
   const apply = page.getByRole("button", { name: "Confirm replacement", exact: true });
   await expect(apply).toBeDisabled();
   expect(applies).toBe(0);
   await page.getByLabel("Retain a recovery copy and replace this device’s dataset.").check();
-  await apply.click();
+  await apply.click();await confirmPin(page);
   await expect(page.getByRole("heading", { name: "Observed changes exchanged" })).toBeVisible();
   await expect(page.getByLabel("Recovery secret", { exact: true })).toHaveCount(0);
   expect(applies).toBe(1);
@@ -277,6 +286,7 @@ test("an empty device connects after key validation without a replacement prompt
   await page.getByRole("button", { name: "Sync now", exact: true }).click();
   await page.getByLabel("Recovery secret", { exact: true }).fill("fictional-secret");
   await page.getByRole("button", { name: "Connect shared dataset", exact: true }).click();
+  await confirmPin(page);
   await expect(page.getByRole("heading", { name: "Observed changes exchanged" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Confirm dataset replacement" })).toHaveCount(0);
   await expect(page.getByLabel("Recovery secret", { exact: true })).toHaveCount(0);
@@ -289,6 +299,7 @@ test("failed key validation keeps the draft and sign-out clears setup prompts", 
   await page.getByRole("button", { name: "Sync now", exact: true }).click();
   await page.getByLabel("Recovery secret", { exact: true }).fill("wrong-secret");
   await page.getByRole("button", { name: "Connect shared dataset", exact: true }).click();
+  if(await page.getByRole("dialog",{name:"Confirm with your PIN"}).isVisible())await confirmPin(page);
   await expect(page.getByRole("alert")).toContainText("cannot decrypt");
   await expect(page.getByLabel("Recovery secret", { exact: true })).toHaveValue("wrong-secret");
   await page.getByRole("button", { name: "Sign out of Google", exact: true }).click();

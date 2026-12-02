@@ -1,4 +1,4 @@
-import { test, expect } from "@playwright/test";
+import { test, expect } from "./fixtures.ts";
 import { openApp, seed, pick, fillTransaction } from "./helpers.ts";
 
 test("settlement displays quote times quantity without fees and retains explicit totals", async ({ page, request }) => {

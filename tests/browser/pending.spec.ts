@@ -1,4 +1,4 @@
-import { test, expect } from "@playwright/test";
+import { test, expect } from "./fixtures.ts";
 import { openApp, seed, fillTransaction } from "./helpers.ts";
 async function delay(page: import("@playwright/test").Page, path: string) {
   let release!: () => void;

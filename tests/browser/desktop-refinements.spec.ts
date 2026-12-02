@@ -1,4 +1,4 @@
-import { test, expect } from "@playwright/test";
+import { test, expect } from "./fixtures.ts";
 import { openApp, seed, pick } from "./helpers.ts";
 
 // These tests use Playwright's temporary SQLite database, never the user's ledger.

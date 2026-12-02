@@ -4,6 +4,8 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 const repositoryRoot = fileURLToPath(new URL('../', import.meta.url));
 const webRequire = createRequire(new URL('../apps/web/package.json', import.meta.url));
 const vite = fileURLToPath(new URL('./bin/vite.js', pathToFileURL(webRequire.resolve('vite/package.json'))));
+console.log('For first PIN setup, run the local access-cli.ts setup command with --database <absolute-path> --ui-origin http://127.0.0.1:5173 in another terminal.');
+console.log('For forgotten-PIN recovery, use access-cli.ts recover. See docs/desktop-app-unlock.md.');
 const children = [
   spawn(process.execPath, ["--watch", "apps/api/src/index.ts"], {
     cwd: repositoryRoot,

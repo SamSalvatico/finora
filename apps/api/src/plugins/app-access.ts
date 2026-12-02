@@ -7,7 +7,7 @@ export default async function appAccess(app:FastifyInstance,{access,allowedHosts
  await app.register(cookie);
  const publicRoutes=new Set(['GET /api/health','GET /api/access/status','POST /api/access/setup','POST /api/access/unlock']);
  app.addHook('onRequest',async(request,reply)=>{
-   if(!request.url.startsWith('/api/'))return;
+   if(!request.url.startsWith('/api/') && request.routeOptions.url==='/*' && ['GET','HEAD'].includes(request.method))return;
    reply.header('Cache-Control','no-store');
    const host=request.headers.host||'',origin=request.headers.origin;
    const path=request.url.split('?')[0];

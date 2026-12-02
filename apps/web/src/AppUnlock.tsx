@@ -58,6 +58,8 @@ export function AppUnlock({ children }: { children: ReactNode }) {
     const announce=(event:Event)=>channel.postMessage((event as CustomEvent).detail);
     channel.onmessage=event=>{if(event.data==='lock')flushSync(()=>appUnlock.invalidate());else if(event.data==='unlock')void appUnlock.initialize();};
     const input=()=>{appUnlock.noteActivity();};
+    const fragment=()=>void appUnlock.initialize();
+    window.addEventListener('hashchange',fragment);
     window.addEventListener('app-access-notification',announce);
     document.addEventListener('pointerdown',input);document.addEventListener('keydown',input);
     const timer=window.setInterval(()=>{if(document.visibilityState!=='visible')return;if(['loading','error'].includes(appUnlock.snapshot().mode))void appUnlock.initialize();else void appUnlock.presence();},5000);
@@ -70,7 +72,7 @@ export function AppUnlock({ children }: { children: ReactNode }) {
       document.removeEventListener('visibilitychange', visibility);
       window.removeEventListener('pagehide', hide);
       window.removeEventListener('pageshow', visibility);
-      clearInterval(timer);channel.close();window.removeEventListener('app-access-notification',announce);document.removeEventListener('pointerdown',input);document.removeEventListener('keydown',input);
+      window.removeEventListener('hashchange',fragment);clearInterval(timer);channel.close();window.removeEventListener('app-access-notification',announce);document.removeEventListener('pointerdown',input);document.removeEventListener('keydown',input);
     };
   }, []);
   useEffect(() => {

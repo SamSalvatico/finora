@@ -2,8 +2,9 @@ import { defineConfig } from "@playwright/test";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-const directory = mkdtempSync(join(tmpdir(), "financial-life-browser-"));
+const database=process.env.FINANCIAL_LIFE_TEST_DB??=join(mkdtempSync(join(tmpdir(), "financial-life-browser-")),"test.sqlite");
 export default defineConfig({
+  globalSetup: "./tests/browser/access-global-setup.ts",
   testDir: "tests/browser",
   fullyParallel: false,
   workers: 1,
@@ -17,7 +18,7 @@ export default defineConfig({
     command: "pnpm build && pnpm start",
     url: "http://127.0.0.1:3100/api/health",
     reuseExistingServer: false,
-    env: { PORT: "3100", FINANCIAL_LIFE_DB: join(directory, "test.sqlite"), VITE_STALE_AFTER_DAYS: "3" },
+    env: { PORT: "3100", FINANCIAL_LIFE_DB: database, VITE_STALE_AFTER_DAYS: "3" },
     timeout: 30000,
   },
 });
