@@ -1,13 +1,15 @@
 import { randomBytes, scrypt, timingSafeEqual } from 'node:crypto';
 import { mkdirSync, chmodSync, readFileSync, writeFileSync, renameSync, unlinkSync } from 'node:fs';
-import { dirname } from 'node:path';
-import {createLocalControl} from './access-control.ts';
+import { dirname, join } from 'node:path';
+import {createLocalControl,writePrivateJson} from './access-control.ts';
 import type {Purpose} from './access-control.ts';
 import { createSessions } from './access-sessions.ts';
 import { DomainError } from '@financial-life/domain/contracts';
 
 const N = 131072, r = 8, p = 1;
 type Credential = {version:1; salt:string; key:string; N:number; r:number; p:number; failures:number; retryAt:number};
+const eventTypes=['pin_cooldown','pin_recovered','pin_changed'] as const;
+type PinEvent={type:typeof eventTypes[number];at:string};
 export const accessError = (message:string, status=401, code='app_locked') => new DomainError(message,status,undefined,code);
 function derive(pin:string,salt:string):Promise<Buffer> {
   return new Promise((resolve,reject) => scrypt(pin,Buffer.from(salt,'hex'),32,{N,r,p,maxmem:256*1024*1024},(error,key)=>error?reject(error):resolve(key)));
@@ -19,6 +21,7 @@ function validState(s:Credential) {
 }
 export function createAppAccess({statePath, now=Date.now}:{statePath:string;now?:()=>number}) {
   const sessions=createSessions({now});
+  const eventPath=join(dirname(statePath),'events.json');
   let control:ReturnType<typeof createLocalControl>|undefined,observedRecovery:string|undefined,recoveryPending=false;
   let state:Credential|undefined, corrupt=false, revision=0;
   try { state=JSON.parse(readFileSync(statePath,'utf8')); if(!validState(state!)) throw Error(); }
@@ -36,6 +39,18 @@ export function createAppAccess({statePath, now=Date.now}:{statePath:string;now?
       renameSync(temporary,statePath);
       state=next; corrupt=false;
     } catch { corrupt=true; try {unlinkSync(temporary);} catch {} throw accessError('Local access state is unavailable',503,'access_unavailable'); }
+  }
+  function recordEvent(type:PinEvent['type']) {
+    try {
+      let history:PinEvent[]=[];
+      try {history=JSON.parse(readFileSync(eventPath,'utf8'));}
+      catch(error) {if((error as NodeJS.ErrnoException).code!=='ENOENT')throw error;}
+      if(!Array.isArray(history)||history.some(event=>!event||!eventTypes.includes(event.type)||
+        typeof event.at!=='string'||new Date(event.at).toISOString()!==event.at))throw Error('Invalid PIN history');
+      const events=history.slice(-99).map(event=>({type:event.type,at:event.at}));
+      events.push({type,at:new Date(now()).toISOString()});
+      writePrivateJson(eventPath,events);
+    } catch {console.warn('Could not record local PIN security history. Check access directory permissions.');}
   }
   function observeRecovery() {
     const c=control?.read();
@@ -59,7 +74,9 @@ export function createAppAccess({statePath, now=Date.now}:{statePath:string;now?
     current(stamp);
     const ok=key && timingSafeEqual(key,Buffer.from(saved.key,'hex'));
     const failures=ok?0:(saved.retryAt && saved.retryAt<=now()?0:saved.failures)+1;
-    persist({...saved,failures,retryAt:failures>=5?now()+30000:0});
+    const retryAt=failures>=5?now()+30000:0;
+    persist({...saved,failures,retryAt});
+    if(retryAt)recordEvent('pin_cooldown');
     if(!ok) throw accessError('PIN is incorrect',401,'invalid_pin');
   }
   async function replace(pin:string,confirmation:string,stamp:number,beforeCommit?:()=>void) {
@@ -85,7 +102,9 @@ export function createAppAccess({statePath, now=Date.now}:{statePath:string;now?
         if(purpose==='setup' && (state || corrupt))throw accessError('Use explicit local recovery',403,'local_capability_required');
         const stamp=++revision;
         await replace(pin,confirmation,stamp,()=>control!.check(capability,purpose));
-        control.consume(capability,purpose);recoveryPending=false;sessions.revokeAll();return sessions.issue(origin);
+        control.consume(capability,purpose);recoveryPending=false;sessions.revokeAll();
+        if(purpose==='recover')recordEvent('pin_recovered');
+        return sessions.issue(origin);
       });
     },
     async unlock(pin:string,origin?:string) { observeRecovery();if(recoveryPending)throw accessError('Complete local PIN recovery');const stamp=revision; return serialized(async()=>{await verify(pin,stamp);current(stamp);return sessions.issue(origin);}); },
@@ -97,7 +116,11 @@ export function createAppAccess({statePath, now=Date.now}:{statePath:string;now?
     },
     async changePin(token:string,currentPin:string,next:string,confirmation:string) {
       requireSession(token); const stamp=++revision;
-      return serialized(async()=>{requireSession(token);await verify(currentPin,stamp);requireSession(token);await replace(next,confirmation,stamp,()=>requireSession(token));sessions.revokeAll();});
+      return serialized(async()=>{
+        requireSession(token);await verify(currentPin,stamp);requireSession(token);
+        await replace(next,confirmation,stamp,()=>requireSession(token));
+        sessions.revokeAll();recordEvent('pin_changed');
+      });
     },
     configured:()=>!!state && !corrupt,
     recoveryRequired:()=>corrupt || recoveryPending,

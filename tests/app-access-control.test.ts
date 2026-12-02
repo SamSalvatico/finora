@@ -1,11 +1,14 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {mkdtempSync,rmSync,readFileSync,statSync,writeFileSync,existsSync} from 'node:fs';
+import {mkdtempSync,rmSync,readFileSync,statSync,existsSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {createAppAccess} from '../apps/api/src/access.ts';
 import {issueLocalAccessCapability} from '../apps/api/src/access-control.ts';
 import {openDatabase} from '@financial-life/data/node/db';
+import {createBackup} from '@financial-life/data/node/backups';
+import {archiveReplica,recoveryCopies} from '../packages/sync/src/replica-store.ts';
+import {createDesktopSync} from '../apps/api/src/sync/desktop.ts';
 import {buildApp} from '../apps/api/src/app.ts';
 function fixture(t:{after:(fn:()=>void)=>void}) {
  const dir=mkdtempSync(join(tmpdir(),'owner with spaces-')),databasePath=join(dir,'financial life.sqlite');
@@ -44,13 +47,25 @@ test('only one concurrent setup consumes a capability',async t=>{
  await assert.rejects(issueLocalAccessCapability({databasePath:f.databasePath,purpose:'setup'}));
 });
 test('recovery preserves data and revokes all sessions',async t=>{
- const f=fixture(t);writeFileSync(f.databasePath,'retained financial records');
+ const f=fixture(t),db=openDatabase(f.databasePath);
+ t.after(()=>db.close());
+ db.exec("INSERT INTO accounts(id,name,institution,kind) VALUES('retained','Synthetic account','Bank','bank')");
  await f.access.completeSetup(token(await issueLocalAccessCapability({databasePath:f.databasePath,purpose:'setup'})),'setup','123456','123456');
  const a=await f.access.unlock('123456'),b=await f.access.unlock('123456');
  const cap=token(await issueLocalAccessCapability({databasePath:f.databasePath,purpose:'recover'}));
+ const historyPath=f.databasePath+'.access/events.json';assert.equal(existsSync(historyPath),false);
  assert.equal(f.access.status(a.token).unlocked,false);await assert.rejects(f.access.unlock('123456'));assert.equal(f.access.status(b.token).unlocked,false);
  const next=await f.access.completeSetup(cap,'recover','654321','654321');
- assert.equal(f.access.status(next.token).unlocked,true);assert.equal(readFileSync(f.databasePath,'utf8'),'retained financial records');
+ assert.equal(f.access.status(next.token).unlocked,true);
+ const events=JSON.parse(readFileSync(historyPath,'utf8'));
+ assert.deepEqual(events,[{type:'pin_recovered',at:new Date(events[0].at).toISOString()}]);
+ assert.equal(statSync(historyPath).mode&0o777,0o600);
+ const backup=createBackup(db,{staleDays:7,priceDateGapDays:7});
+ assert.equal(backup.data.accounts[0].name,'Synthetic account');
+ const sync=createDesktopSync(db);
+ archiveReplica(db,backup);
+ const syncBackup=sync.exportRecovery(recoveryCopies(db)[0]!.id);
+ for(const exported of [backup,syncBackup])assert.doesNotMatch(JSON.stringify(exported),/pin_recovered|events\.json/);
  f.access.close();assert.equal(existsSync(f.databasePath+'.access/runtime.json'),false);
  await assert.rejects(issueLocalAccessCapability({databasePath:f.databasePath,purpose:'recover'}));
 });

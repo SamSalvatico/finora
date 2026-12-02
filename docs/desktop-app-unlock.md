@@ -72,7 +72,9 @@ App PIN recovery is separate from the encrypted-sync recovery secret. Google can
 
 The API binds to `127.0.0.1`. Protected requests require the session cookie and a matching proof in `X-App-Proof`. Writes also require CSRF verification. Cookies are host-only, HttpOnly, SameSite=Strict, and restricted to `/api`. The cookie value stays in the cookie. A separate lock reference lets the app confirm revocation or expiry after an interrupted request.
 
-The API stores a salted scrypt PIN verifier and attempt limits in `<database-path>.access/state.json`, outside the financial dataset. The database and its SQLite sidecars use mode `0600`. A new data directory uses `0700`. An existing parent directory keeps its current permissions. Restore and sync preserve the device PIN. Backups and synchronization exclude this state.
+The API stores a salted scrypt PIN verifier and attempt limits in `<database-path>.access/state.json`, outside the financial dataset. The database and its SQLite sidecars use mode `0600`. A new data directory uses `0700`. An existing parent directory keeps its current permissions. Restore and sync preserve the device PIN.
+
+Open `<database-path>.access/events.json` to inspect the latest 100 PIN cooldowns, recoveries, and changes. Each entry contains an event type and a UTC timestamp. The file uses mode `0600`. Backups and sync exclude both access files. If the API cannot record an event, it writes a warning to the terminal or the macOS launcher's `server.log`.
 
 This access boundary does not encrypt stored financial files. OS permissions and disk encryption protect them. Someone who controls the owner's OS account can access unencrypted database copies. Keep the service on loopback.
 
