@@ -24,20 +24,25 @@ export function loadSyncConfiguration(): Configuration {
     );
   } catch {
     throw new Error(
-      "Run bash scripts/setup-google-drive.sh before connecting Google Drive.",
+      process.env.FINANCIAL_LIFE_LAUNCHER === "1"
+        ? "Google Drive is not configured in this app. Ask the distributor for a copy with Google Drive enabled. You can keep using local records."
+        : "Run bash scripts/setup-google-drive.sh before connecting Google Drive.",
     );
   }
   const client = (v: unknown) =>
     typeof v === "string" &&
     /^\d+-[a-zA-Z0-9_-]+\.apps\.googleusercontent\.com$/.test(v);
   if (
+    !raw ||
     !client(raw.clientId) ||
     !client(raw.webClientId) ||
     typeof raw.clientSecret !== "string" ||
     !raw.clientSecret
   )
     throw new Error(
-      "Correct the private Google OAuth configuration with bash scripts/setup-google-drive.sh.",
+      process.env.FINANCIAL_LIFE_LAUNCHER === "1"
+        ? "Google Drive configuration is invalid. Ask the distributor for a corrected copy of the app."
+        : "Correct the private Google OAuth configuration with bash scripts/setup-google-drive.sh.",
     );
   return raw;
 }

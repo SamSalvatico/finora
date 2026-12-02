@@ -53,8 +53,11 @@
 
 **Files:**
 - Create: `scripts/lib/macos-package.mjs`
+- Create: `scripts/lib/macos-package.d.mts`
 - Modify: `apps/api/src/sync/desktop.ts`
+- Modify: `scripts/lib/drive-oauth.mjs`
 - Test: `tests/macos-package.test.ts`
+- Test: `tests/drive-oauth.test.ts`
 
 **Interfaces:**
 - Consumes: existing workspace manifests and installed API production dependencies.

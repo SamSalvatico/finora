@@ -6,6 +6,7 @@ import {
 } from "../scripts/lib/drive-oauth.mjs";
 test("loopback OAuth enforces random state and PKCE, then exchanges code without logging tokens", async () => {
   let seen = false;
+  let callbackResponse: Promise<Response> | undefined;
   const tokens = await authorizeDesktop(
     { clientId: "desktop-client", clientSecret: "test-secret" },
     {
@@ -20,7 +21,8 @@ test("loopback OAuth enforces random state and PKCE, then exchanges code without
         const callback = new URL(redirect);
         callback.searchParams.set("code", "test-code");
         callback.searchParams.set("state", url.searchParams.get("state")!);
-        assert.equal((await fetch(callback)).status, 200);
+        callbackResponse = fetch(callback);
+        assert.equal((await callbackResponse).status, 200);
       },
       fetcher: async (_url, init) => {
         const body = new URLSearchParams(String(init?.body));
@@ -41,6 +43,22 @@ test("loopback OAuth enforces random state and PKCE, then exchanges code without
   assert.equal(tokens.accessToken, "access");
   assert.equal(tokens.refreshToken, "refresh");
   assert.equal(seen, true);
+  assert.doesNotMatch(await (await callbackResponse!).text(), /terminal/i);
+});
+
+test("packaged Google client errors direct the recipient to the distributor", async t => {
+  const original = process.env.FINANCIAL_LIFE_LAUNCHER;
+  process.env.FINANCIAL_LIFE_LAUNCHER = "1";
+  t.after(() => {
+    if (original === undefined) delete process.env.FINANCIAL_LIFE_LAUNCHER;
+    else process.env.FINANCIAL_LIFE_LAUNCHER = original;
+  });
+  await assert.rejects(() => refreshAccessToken({clientId:"client", clientSecret:"secret"}, "refresh", async () =>
+    new Response(JSON.stringify({error:"invalid_client"}), {status:401})), error => {
+    assert.match(String(error), /distributor/i);
+    assert.doesNotMatch(String(error), /bash|scripts\//);
+    return true;
+  });
 });
 test("loopback authorization times out without a browser callback", async () => {
   await assert.rejects(

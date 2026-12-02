@@ -68,7 +68,9 @@ async function exchange(config, parameters, fetcher) {
           : "authorization-code";
       const action =
         code === "invalid_client"
-          ? "Check the Desktop OAuth client ID and its matching secret. Re-run bash scripts/setup-google-drive.sh to correct them."
+          ? process.env.FINANCIAL_LIFE_LAUNCHER === "1"
+            ? "Ask the app distributor to correct the Google sign-in configuration."
+            : "Check the Desktop OAuth client ID and its matching secret. Re-run bash scripts/setup-google-drive.sh to correct them."
           : "Retry authorization and check the OAuth client configuration.";
       throw new Error(
         `Google ${stage} exchange failed (HTTP ${response.status}; ${code}). ${action}`,
@@ -142,7 +144,7 @@ export async function authorizeDesktop(
           return;
         }
         if (url.searchParams.has("error")) {
-          response.end("Authorization cancelled. Return to the terminal.");
+          response.end("Authorization cancelled. Return to Financial Life. You can close this tab.");
           done(new Error("Google authorization was cancelled"));
           return;
         }
@@ -153,7 +155,7 @@ export async function authorizeDesktop(
           return;
         }
         response.end(
-          "Authorization code received. Check the terminal for the token exchange result. You can close this tab.",
+          "Authorization code received. Return to Financial Life for the sign-in result. You can close this tab.",
         );
         done(null, code);
       });
