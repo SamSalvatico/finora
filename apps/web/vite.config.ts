@@ -10,6 +10,22 @@ export default defineConfig({
     host: "127.0.0.1",
     port: 5173,
     strictPort: true,
+    fs: {
+      allow: [
+        './',
+        '../../packages/data/src',
+        '../../packages/domain/src',
+        '../../packages/sync/src',
+        '../../node_modules/.pnpm',
+      ],
+      deny: [
+        // Vite replaces its default deny list when this option is set.
+        '.env', '.env.*', '*.{crt,pem,key,p12,pfx,cer,der}',
+        '.npmrc', '.yarnrc.yml', '**/.git/**',
+        '*.{db,sqlite,sqlite3}{,-journal,-wal,-shm}', '**/*.access/**',
+        '*.{jks,keystore}',
+      ],
+    },
     proxy: {
       "/api": {
         target: `http://127.0.0.1:${process.env.PORT || 3000}`,
