@@ -14,11 +14,13 @@ export default async function (app: FastifyInstance, { db }: RouteOptions) {
   const generations = new WeakMap<FastifyRequest, string>(),
     active = new Set<FastifyRequest>(),
     exchanges = new Set<FastifyRequest>();
+  const excluded = (request:FastifyRequest) => request.routeOptions.url === "/api/health" || request.routeOptions.url?.startsWith("/api/access/");
   app.addHook("onRequest", async (request) => {
+    if(excluded(request))return;
     generations.set(request, datasetGeneration(db));
   });
   app.addHook("preHandler", async (request) => {
-    if (!request.url.startsWith("/api/")) return;
+    if (!request.url.startsWith("/api/") || excluded(request)) return;
     const current = datasetGeneration(db),
       provided = request.headers["x-dataset-generation"];
     if (!["GET", "HEAD", "OPTIONS"].includes(request.method)) {
@@ -59,7 +61,7 @@ export default async function (app: FastifyInstance, { db }: RouteOptions) {
     }
   });
   app.addHook("onSend", async (request, reply, payload) => {
-    if (request.url.startsWith("/api/"))
+    if (request.url.startsWith("/api/") && !excluded(request) && reply.statusCode < 400)
       reply.header(
         "x-dataset-generation",
         request.routeOptions.url === "/api/backups/restore" ||

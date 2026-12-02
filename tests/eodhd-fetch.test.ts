@@ -60,13 +60,13 @@ test("duplicate listings share one request and concurrent nearby dates obey spac
 });
 
 test("EODHD lookup and review work through the local API without exposing the key", async t => {
- const { buildApp } = await import("../apps/api/src/app.ts");
- const db=openDatabase(":memory:"), app=buildApp({db});
+ const { createAuthenticatedApi } = await import("./helpers/authenticated-api.ts");
+ const db=openDatabase(":memory:"), {app, inject} = await createAuthenticatedApi({db});
  const oldKey=process.env.EODHD_API_KEY, oldFetch=globalThis.fetch; process.env.EODHD_API_KEY="private-key";
  t.after(async()=>{if(oldKey===undefined) delete process.env.EODHD_API_KEY; else process.env.EODHD_API_KEY=oldKey; globalThis.fetch=oldFetch; await app.close(); db.close();});
  globalThis.fetch=async input=>new Response(JSON.stringify(String(input).includes("exchange-symbol-list")?[{Code:"AAA",Exchange:"MI",Currency:"EUR"}]:[{date:"2026-11-20",close:4,adjusted_close:2}]),{status:200});
  const instrument=createMetadata(db,"instruments",{name:"A",assetType:"etf",quotation:"per-unit",eodhdTicker:"AAA",eodhdExchange:"MI",eodhdQuotationConfirmed:true});
- const post=(url:string,payload:object)=>app.inject({method:"POST",url,headers:{host:"localhost"},payload});
+ const post=(url:string,payload:object)=>inject({method:"POST",url,headers:{host:"localhost"},payload});
  const fetched=await post("/api/eodhd/fetch",{date:"2026-11-20",ids:[instrument.id]}); assert.equal(fetched.statusCode,200); assert.equal(fetched.json()[0].quote,"4"); assert.doesNotMatch(fetched.body,/private-key/);
  const preview=await post("/api/eodhd/review",{date:"2026-11-20",ids:[instrument.id]}); assert.equal(preview.json().rows[0].action,"create");
  const saved=await post("/api/eodhd/commit",{date:"2026-11-20",ids:[instrument.id],token:preview.json().token,saveId:"save-1"}); assert.equal(saved.json().saved,1);

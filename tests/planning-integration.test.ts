@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { tmpdir } from "node:os";
 import Database from "better-sqlite3";
 import { openDatabase } from "@financial-life/data/node/db";
-import { buildApp } from "../apps/api/src/app.ts";
+import { createAuthenticatedApi } from "./helpers/authenticated-api.ts";
 
 const versionSevenMigrations = [
   "001-initial.sql", "002-transaction-references.sql", "003-import-receipts.sql",
@@ -26,13 +26,13 @@ async function verifyIntegratedModels(db: Database.Database) {
   }
   db.exec(`INSERT INTO cash_adjustments(transaction_id,account_id,date,amount) VALUES('t','a','2024-01-01','-12.3500');
     INSERT INTO income(id,date,account_id,instrument_id,payment_type,amount,note) VALUES('income','2024-01-02','a','i','dividend','1.2300','Retained income');`);
-  const app = buildApp({ db });
+  const {app, inject} = await createAuthenticatedApi({ db });
   try {
     await app.ready();
-    const saved = await app.inject({ method: "PUT", url: "/api/planning", headers: { host: "localhost" }, payload: { accountIds: ["a"], targets: { mixed: "100" } } });
+    const saved = await inject({ method: "PUT", url: "/api/planning", headers: { host: "localhost" }, payload: { accountIds: ["a"], targets: { mixed: "100" } } });
     assert.equal(saved.statusCode, 200);
-    assert.equal((await app.inject("/api/planning")).json().targets.mixed, "100");
-    const simulation = await app.inject({ method: "POST", url: "/api/planning/simulate", headers: { host: "localhost" }, payload: { date: "2024-01-02", contribution: "0.01" } });
+    assert.equal((await inject("/api/planning")).json().targets.mixed, "100");
+    const simulation = await inject({ method: "POST", url: "/api/planning/simulate", headers: { host: "localhost" }, payload: { date: "2024-01-02", contribution: "0.01" } });
     assert.equal(simulation.statusCode, 200);
     assert.equal(simulation.json().complete, true);
     assert.equal(simulation.json().rows.find((row: any) => row.exposure === "mixed").contribution, "0.01");

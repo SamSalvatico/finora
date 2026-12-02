@@ -4,24 +4,24 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { openDatabase } from "@financial-life/data/node/db";
-import { buildApp } from "../apps/api/src/app.ts";
+import { createAuthenticatedApi } from "./helpers/authenticated-api.ts";
 import { createMetadata, saveBatch, mutateRecord } from "@financial-life/data/node/records";
 
-function fixture(path = ":memory:") {
+async function fixture(path = ":memory:") {
   const db = openDatabase(path);
   const account = createMetadata(db, "accounts", { name: "Selected broker", institution: "Bank", kind: "broker" });
   const other = createMetadata(db, "accounts", { name: "Excluded broker", institution: "Bank", kind: "broker" });
   const instrument = createMetadata(db, "instruments", { name: "Equity ETF", assetType: "etf", quotation: "per-unit", exposure: "equity" });
   saveBatch(db, { kind: "transactions", rows: [{ date: "2024-01-01", accountId: account.id, instrumentId: instrument.id, action: "buy", quantity: "10", quote: "100", fee: "0", actualTotal: null }] });
   saveBatch(db, { kind: "transactions", rows: [{ date: "2024-01-01", accountId: other.id, instrumentId: instrument.id, action: "buy", quantity: "100", quote: "100", fee: "0", actualTotal: null }] });
-  const app = buildApp({ db });
-  const call = (method: "GET" | "PUT" | "POST", url: string, payload?: unknown) => app.inject({ method, url, payload: payload as any, headers: { host: "localhost" } });
+  const {app, inject} = await createAuthenticatedApi({ db });
+  const call = (method: "GET" | "PUT" | "POST", url: string, payload?: unknown) => inject({ method, url, payload: payload as any, headers: { host: "localhost" } });
   const configuration = { accountIds: [account.id], targets: { equity: "50", "government-bonds": "50" } };
   return { db, app, account, other, instrument, call, configuration, close: async () => { await app.close(); db.close(); } };
 }
 
 test("planner requires explicit saved scope and excludes all cash and unrelated report filters", async () => {
-  const s = fixture();
+  const s = await fixture();
   try {
     const empty = await s.call("GET", "/api/planning");
     assert.equal(empty.statusCode, 200);
@@ -43,7 +43,7 @@ test("planner requires explicit saved scope and excludes all cash and unrelated 
 });
 
 test("invalid target drafts never replace the saved configuration", async () => {
-  const s = fixture();
+  const s = await fixture();
   try {
     assert.equal((await s.call("PUT", "/api/planning", s.configuration)).statusCode, 200);
     const original = (await s.call("GET", "/api/planning")).json();
@@ -64,7 +64,7 @@ test("invalid target drafts never replace the saved configuration", async () => 
 });
 
 test("missing prices block budgets while retaining partial subtotals and editable targets", async () => {
-  const s = fixture();
+  const s = await fixture();
   try {
     s.db.exec("DELETE FROM prices");
     assert.equal((await s.call("PUT", "/api/planning", s.configuration)).statusCode, 200);
@@ -81,7 +81,7 @@ test("missing prices block budgets while retaining partial subtotals and editabl
 });
 
 test("historical simulation excludes later prices and transactions and respects tracking dates", async () => {
-  const s = fixture();
+  const s = await fixture();
   try {
     await s.call("PUT", "/api/planning", s.configuration);
     saveBatch(s.db, { kind: "prices", rows: [{ date: "2024-02-01", instrumentId: s.instrument.id, quote: "200" }] });
@@ -97,7 +97,7 @@ test("historical simulation excludes later prices and transactions and respects 
 });
 
 test("new accounts remain excluded and unavailable saved account references require review", async () => {
-  const s = fixture();
+  const s = await fixture();
   try {
     await s.call("PUT", "/api/planning", s.configuration);
     const added = createMetadata(s.db, "accounts", { name: "New account", institution: "Bank", kind: "bank" });
@@ -114,7 +114,7 @@ test("new accounts remain excluded and unavailable saved account references requ
 });
 
 test("record corrections recalculate using current classifications and unchanged targets", async () => {
-  const s = fixture();
+  const s = await fixture();
   try {
     await s.call("PUT", "/api/planning", s.configuration);
     mutateRecord(s.db, "instruments", [s.instrument.id], { exposure: "unspecified" });
@@ -128,7 +128,7 @@ test("record corrections recalculate using current classifications and unchanged
 });
 
 test("simulations do not write financial records or temporary inputs", async () => {
-  const s = fixture();
+  const s = await fixture();
   try {
     await s.call("PUT", "/api/planning", s.configuration);
     const before = s.db.serialize();
@@ -141,15 +141,15 @@ test("simulations do not write financial records or temporary inputs", async () 
 test("saved targets and explicit scope survive database restart", async () => {
   const directory = mkdtempSync(join(tmpdir(), "financial-life-planning-"));
   const path = join(directory, "test.sqlite");
-  const s = fixture(path);
+  const s = await fixture(path);
   const configuration = s.configuration;
   try {
     assert.equal((await s.call("PUT", "/api/planning", configuration)).statusCode, 200);
     await s.close();
     const db = openDatabase(path);
-    const app = buildApp({ db });
+    const {app, inject} = await createAuthenticatedApi({ db });
     try {
-      const saved = (await app.inject({ method: "GET", url: "/api/planning" })).json();
+      const saved = (await inject({ method: "GET", url: "/api/planning" })).json();
       assert.deepEqual(saved.accountIds, configuration.accountIds);
       assert.equal(saved.targets.equity, "50");
       assert.equal(saved.targets.mixed, "0");
@@ -159,7 +159,7 @@ test("saved targets and explicit scope survive database restart", async () => {
 });
 
 test("a negative holding cannot be hidden by positive holdings in the same exposure", async () => {
-  const s = fixture();
+  const s = await fixture();
   try {
     await s.call("PUT", "/api/planning", s.configuration);
     const instrument = createMetadata(s.db, "instruments", { name: "Legacy invalid price", assetType: "etf", quotation: "per-unit", exposure: "equity" });

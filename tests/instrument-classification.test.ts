@@ -3,15 +3,15 @@ import assert from "node:assert/strict";
 import Database from "better-sqlite3";
 import { readFileSync } from "node:fs";
 import { openDatabase, migrate } from "@financial-life/data/node/db";
-import { buildApp } from "../apps/api/src/app.ts";
+import { createAuthenticatedApi } from "./helpers/authenticated-api.ts";
 import { createMetadata, listRecords } from "@financial-life/data/node/records";
 import { previewImport, commitImport } from "@financial-life/data/node/imports";
 import { randomUUID } from "node:crypto";
 
 test("stock and exposure combinations are validated on create and edit", async t => {
-  const db = openDatabase(":memory:"), app = buildApp({ db });
+  const db = openDatabase(":memory:"), {app, inject} = await createAuthenticatedApi({ db });
   t.after(async () => { await app.close(); db.close(); });
-  const post = (data: object) => app.inject({ method: "POST", url: "/api/instruments", headers: { host: "localhost" }, payload: data });
+  const post = (data: object) => inject({ method: "POST", url: "/api/instruments", headers: { host: "localhost" }, payload: data });
   const stock = await post({ name: "Example stock", assetType: "stock", quotation: "per-unit" });
   assert.equal(stock.statusCode, 201);
   assert.equal(stock.json().exposure, "equity");
@@ -24,13 +24,13 @@ test("stock and exposure combinations are validated on create and edit", async t
     assert.equal(response.statusCode, 201); assert.equal(response.json().exposure, exposure);
   }
   const id = stock.json().id;
-  const patch = (payload: object) => app.inject({ method: "PATCH", url: `/api/instruments/${id}`, headers: { host: "localhost" }, payload });
+  const patch = (payload: object) => inject({ method: "PATCH", url: `/api/instruments/${id}`, headers: { host: "localhost" }, payload });
   assert.equal((await patch({ exposure: "money-market" })).statusCode, 422);
   assert.equal((await patch({ assetType: "etf", exposure: "money-market" })).statusCode, 200);
   assert.equal((await patch({ name: "Renamed" })).json().exposure, "money-market");
   assert.equal((await patch({ assetType: "stock" })).statusCode, 422);
   assert.equal((await patch({ assetType: "stock", exposure: "equity" })).statusCode, 200);
-  assert.equal((await app.inject("/api/reports/holdings?date=2026-11-27&assetTypes=stock&includeCash=false")).statusCode, 200);
+  assert.equal((await inject("/api/reports/holdings?date=2026-11-27&assetTypes=stock&includeCash=false")).statusCode, 200);
   assert.equal(listRecords(db, "instruments").find(i => i.id === id)!.exposure, "equity");
 });
 

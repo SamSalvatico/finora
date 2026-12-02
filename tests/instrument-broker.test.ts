@@ -4,7 +4,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { openDatabase } from "@financial-life/data/node/db";
-import { buildApp } from "../apps/api/src/app.ts";
+import { createAuthenticatedApi } from "./helpers/authenticated-api.ts";
 import { createMetadata, listRecords } from "@financial-life/data/node/records";
 import { randomUUID } from "node:crypto";
 import { previewImport, commitImport } from "@financial-life/data/node/imports";
@@ -75,9 +75,9 @@ test("instrument default brokers persist across reopening", t => {
 });
 
 test("API saves, changes and clears default brokers without restricting transactions", async t => {
-  const db = openDatabase(":memory:"), app = buildApp({ db });
+  const db = openDatabase(":memory:"), {app, inject} = await createAuthenticatedApi({ db });
   t.after(async () => { await app.close(); db.close(); });
-  const call = (method: "POST" | "PATCH" | "DELETE", url: string, payload?: object) => app.inject({ method, url, headers: { host: "localhost" }, payload });
+  const call = (method: "POST" | "PATCH" | "DELETE", url: string, payload?: object) => inject({ method, url, headers: { host: "localhost" }, payload });
   const broker = createMetadata(db, "accounts", { name: "Broker", institution: "Bank", kind: "broker" });
   const other = createMetadata(db, "accounts", { name: "Other", institution: "Bank", kind: "broker" });
   const created = await call("POST", "/api/instruments", { name: "ETF", assetType: "etf", quotation: "per-unit", defaultBrokerId: broker.id });
@@ -98,20 +98,20 @@ test("API saves, changes and clears default brokers without restricting transact
 });
 
 test("default brokers must exist and remain broker accounts", async t => {
-  const db = openDatabase(":memory:"), app = buildApp({ db });
+  const db = openDatabase(":memory:"), {app, inject} = await createAuthenticatedApi({ db });
   t.after(async () => { await app.close(); db.close(); });
   const bank = createMetadata(db, "accounts", { name: "Bank", institution: "Bank", kind: "bank" });
   const broker = createMetadata(db, "accounts", { name: "Broker", institution: "Bank", kind: "broker" });
   const instrument = createMetadata(db, "instruments", { name: "ETF", assetType: "etf", quotation: "per-unit" });
   for (const defaultBrokerId of ["missing", bank.id, "", 7]) {
     for (const method of ["POST", "PATCH"] as const) {
-      const response = await app.inject({ method, url: "/api/instruments" + (method === "PATCH" ? `/${instrument.id}` : ""), headers: { host: "localhost" }, payload: { name: "Invalid", assetType: "etf", quotation: "per-unit", defaultBrokerId } });
+      const response = await inject({ method, url: "/api/instruments" + (method === "PATCH" ? `/${instrument.id}` : ""), headers: { host: "localhost" }, payload: { name: "Invalid", assetType: "etf", quotation: "per-unit", defaultBrokerId } });
       assert.ok(response.statusCode >= 400 && response.statusCode < 500);
       assert.ok(response.json().errors.some((e: any) => e.field === "defaultBrokerId"));
     }
   }
-  await app.inject({ method: "PATCH", url: `/api/instruments/${instrument.id}`, headers: { host: "localhost" }, payload: { defaultBrokerId: broker.id } });
-  const changedKind = await app.inject({ method: "PATCH", url: `/api/accounts/${broker.id}`, headers: { host: "localhost" }, payload: { kind: "bank" } });
+  await inject({ method: "PATCH", url: `/api/instruments/${instrument.id}`, headers: { host: "localhost" }, payload: { defaultBrokerId: broker.id } });
+  const changedKind = await inject({ method: "PATCH", url: `/api/accounts/${broker.id}`, headers: { host: "localhost" }, payload: { kind: "bank" } });
   assert.equal(changedKind.statusCode, 409);
   assert.equal(listRecords(db, "accounts").find(a => a.id === broker.id)!.kind, "broker");
 });

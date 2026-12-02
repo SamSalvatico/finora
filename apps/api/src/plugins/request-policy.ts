@@ -2,7 +2,7 @@ import type { FastifyInstance } from "fastify";
 import { DomainError } from "@financial-life/domain/contracts";
 export default async function requestPolicy(app: FastifyInstance, { allowedHosts, developmentOrigins }: { allowedHosts: string[]; developmentOrigins: string[] }) {
   app.addHook("onRequest", async (request, reply) => {
-    if (["GET", "HEAD", "OPTIONS"].includes(request.method)) return;
+    if (!request.url.startsWith("/api/")) return;
     const host = request.headers.host || "";
     const origin = request.headers.origin;
     if (
@@ -32,6 +32,7 @@ export default async function requestPolicy(app: FastifyInstance, { allowedHosts
         });
   });
   app.setErrorHandler((error, request, reply) => {
+    if(error instanceof DomainError && error.status===429)reply.header("Retry-After",30);
     if (error instanceof DomainError)
       return reply
         .code(error.status)

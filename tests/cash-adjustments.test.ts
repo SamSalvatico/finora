@@ -5,19 +5,19 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { openDatabase } from '@financial-life/data/node/db';
-import { buildApp } from '../apps/api/src/app.ts';
+import { createAuthenticatedApi } from './helpers/authenticated-api.ts';
 import { listRecords, saveBatch, mutateRecord } from '@financial-life/data/node/records';
 import { holdingsAt, wealthSeries, historyRange } from '@financial-life/data/node/reports';
 import { seedImportDatabase } from './fixtures/imports.ts';
 
 async function setup(t: any) {
-  const db = openDatabase(':memory:'), app = buildApp({ db });
+  const db = openDatabase(':memory:'), {app, inject} = await createAuthenticatedApi({ db });
   t.after(async () => { await app.close(); db.close(); });
   const { account, instrument } = seedImportDatabase(db);
   const row = { accountId: account.id, instrumentId: instrument.id, date: '2026-11-05', action: 'buy', quantity: '10', quote: '100', fee: '5', actualTotal: null, cashAdjustment: true };
-  const post = (body: object, id = randomUUID()) => app.inject({ method: 'POST', url: '/api/transactions', headers: { host: 'localhost' }, payload: { ...body, saveId: id } });
+  const post = (body: object, id = randomUUID()) => inject({ method: 'POST', url: '/api/transactions', headers: { host: 'localhost' }, payload: { ...body, saveId: id } });
   const cash = (date: string) => holdingsAt(db, date, { includeCash: true, accountIds: [account.id] }).cash[0];
-  return { db, app, account, instrument, row, post, cash };
+  return { db, app, account, instrument, row, post, cash , inject};
 }
 
 test('selected adjustments preserve snapshots, use settlement totals, and reset strictly after each snapshot', async t => {
@@ -103,9 +103,9 @@ test('bulk entry has no cash effect but individual edits can enable or remove a 
 });
 
 test('cash preview is dated, replaces an edited effect, and explains snapshot coverage', async t => {
-  const { db, app, post, row, account } = await setup(t);
+  const { db, app, post, row, account , inject} = await setup(t);
   saveBatch(db, { kind: 'cash', rows: [{ accountId: account.id, date: '2026-11-01', balance: '100' }] });
-  const preview = async (body: object) => (await app.inject({ method: 'POST', url: '/api/transactions/cash-preview', headers: { host: 'localhost' }, payload: body })).json();
+  const preview = async (body: object) => (await inject({ method: 'POST', url: '/api/transactions/cash-preview', headers: { host: 'localhost' }, payload: body })).json();
   assert.deepEqual(await preview(row), { effectiveDate: '2026-11-05', change: '-1005', sourceDate: '2026-11-01', value: '-905', covered: false });
   const id = (await post(row)).json().id;
   assert.equal((await preview({ ...row, actualTotal: '150', transactionId: id })).value, '-50');
@@ -155,13 +155,13 @@ test('manual save receipts survive a database restart and keep the original resp
   const directory = mkdtempSync(join(tmpdir(), 'financial-life-cash-retry-'));
   t.after(() => rmSync(directory, { recursive: true, force: true }));
   const path = join(directory, 'data.sqlite');
-  let db = openDatabase(path), app = buildApp({ db });
+  let db = openDatabase(path), {app, inject} = await createAuthenticatedApi({ db });
   const { account, instrument } = seedImportDatabase(db);
   const input = { accountId: account.id, instrumentId: instrument.id, date: '2026-11-05', action: 'buy', quantity: '1', quote: '100', fee: '0', cashAdjustment: true, saveId: randomUUID() };
-  const send = () => app.inject({ method: 'POST', url: '/api/transactions', headers: { host: 'localhost' }, payload: input });
+  const send = () => inject({ method: 'POST', url: '/api/transactions', headers: { host: 'localhost' }, payload: input });
   const first = await send(); assert.equal(first.statusCode, 201);
   await app.close(); db.close();
-  db = openDatabase(path); app = buildApp({ db });
+  db = openDatabase(path); ({app, inject} = await createAuthenticatedApi({ db }));
   t.after(async () => { await app.close(); db.close(); });
   const retried = await send(); assert.equal(retried.statusCode, 201); assert.deepEqual(retried.json(), first.json());
   assert.equal(listRecords(db, 'transactions').length, 1);

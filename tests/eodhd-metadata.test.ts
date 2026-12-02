@@ -1,11 +1,11 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { openDatabase } from "@financial-life/data/node/db";
-import { buildApp } from "../apps/api/src/app.ts";
+import { createAuthenticatedApi } from "./helpers/authenticated-api.ts";
 
 test("instrument pricing listing and descriptive market can be saved, edited and cleared together", async t => {
- const db = openDatabase(":memory:"), app = buildApp({db}); t.after(async () => { await app.close(); db.close(); });
- const call = (method: "POST" | "PATCH", url: string, payload: object) => app.inject({method,url,headers:{host:"localhost"},payload});
+ const db = openDatabase(":memory:"), {app, inject} = await createAuthenticatedApi({db}); t.after(async () => { await app.close(); db.close(); });
+ const call = (method: "POST" | "PATCH", url: string, payload: object) => inject({method,url,headers:{host:"localhost"},payload});
  const base = { name:"ETF",assetType:"etf",quotation:"per-unit" };
  assert.equal((await call("POST", "/api/instruments", {...base,eodhdTicker:"VWCE"})).statusCode, 422);
  const created = await call("POST", "/api/instruments", {...base,market:"Italian market",eodhdTicker:"VWCE",eodhdExchange:"MI"});
@@ -33,8 +33,8 @@ test("instrument CSV imports listing fields and preserves them when omitted", as
 
 test("quotation confirmation is required for retrieval and resets when the listing changes", async t => {
  const { fetchPrices } = await import("../apps/api/src/services/eodhd.ts");
- const db = openDatabase(":memory:"), app=buildApp({db}); t.after(async()=>{await app.close();db.close();});
- const call=(method:"POST"|"PATCH",url:string,payload:object)=>app.inject({method,url,headers:{host:"localhost"},payload});
+ const db = openDatabase(":memory:"), {app, inject} = await createAuthenticatedApi({db}); t.after(async()=>{await app.close();db.close();});
+ const call=(method:"POST"|"PATCH",url:string,payload:object)=>inject({method,url,headers:{host:"localhost"},payload});
  const created=await call("POST","/api/instruments",{name:"ETF",assetType:"etf",quotation:"per-unit",eodhdTicker:"A",eodhdExchange:"MI"});
  const id=created.json().id; let count=0;
  const provider=async (_t:string,_e:string,date:string)=>{count++;return {date,quote:"10"};};

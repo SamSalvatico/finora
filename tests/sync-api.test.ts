@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { openDatabase } from "@financial-life/data/node/db";
 import { createBackup } from "@financial-life/data/node/backups";
-import { buildApp } from "../apps/api/src/app.ts";
+import { createAuthenticatedApi } from "./helpers/authenticated-api.ts";
 import {
   initializeReplica,
   enrollReplica,
@@ -11,11 +11,11 @@ import {
 const config = { staleDays: 7, priceDateGapDays: 7 };
 test("offline API startup initializes only the active replica without requesting Google configuration", async () => {
   const db = openDatabase(":memory:"),
-    app = buildApp({ db });
+    {app, inject} = await createAuthenticatedApi({ db });
   try {
     await app.ready();
     assert.ok(db.prepare("SELECT version FROM sync_meta").get());
-    const r = await app.inject("/api/accounts");
+    const r = await inject("/api/accounts");
     assert.equal(r.statusCode, 200, r.body);
   } finally {
     await app.close();
@@ -24,7 +24,7 @@ test("offline API startup initializes only the active replica without requesting
 });
 test("API conflicts block financial entry points while reviews and backups remain readable without derived writes", async () => {
   const db = openDatabase(":memory:"),
-    app = buildApp({ db });
+    {app, inject} = await createAuthenticatedApi({ db });
   try {
     db.exec(
       "INSERT INTO accounts(id,name,institution,kind,holds_cash) VALUES('a','Account','Bank','bank',1)",
@@ -51,7 +51,7 @@ test("API conflicts block financial entry points while reviews and backups remai
       ],
       ["POST", "/api/eodhd/fetch", { date: "2026-10-30", ids: ["a"] }],
     ] as const) {
-      const r = await app.inject({
+      const r = await inject({
         method,
         url,
         headers: { host: "localhost" },
@@ -60,17 +60,17 @@ test("API conflicts block financial entry points while reviews and backups remai
       assert.equal(r.statusCode, 409, r.body);
       assert.equal(r.json().code, "sync_read_only");
     }
-    const quotes = await app.inject({
+    const quotes = await inject({
       method: "POST",
       url: "/api/eodhd/review",
       headers: { host: "localhost" },
       payload: { date: "2026-10-30", ids: ["a"] },
     });
     assert.equal(quotes.statusCode, 200, quotes.body);
-    const review = await app.inject("/api/reviews/2026-09");
+    const review = await inject("/api/reviews/2026-09");
     assert.equal(review.statusCode, 200, review.body);
     assert.equal(review.json().accounts[0].account.id, "a");
-    const download = await app.inject({
+    const download = await inject({
       method: "POST",
       url: "/api/backups/download",
       headers: { host: "localhost" },
@@ -87,7 +87,7 @@ test("API conflicts block financial entry points while reviews and backups remai
 for (const holdSync of [false, true])
   test(`sync and financial handlers cannot overlap (sync first: ${holdSync})`, async () => {
     const db = openDatabase(":memory:"),
-      app = buildApp({ db });
+      {app, inject} = await createAuthenticatedApi({ db });
     let start!: () => void, release!: () => void;
     const started = new Promise<void>((r) => (start = r)),
       waiting = new Promise<void>((r) => (release = r));
@@ -103,8 +103,7 @@ for (const holdSync of [false, true])
       holdSync ? hold : async () => ({}),
     );
     try {
-      const pending = app
-        .inject({
+      const pending = inject({
           method: "POST",
           url: holdSync ? "/api/sync/test" : "/api/pending",
           headers: { host: "localhost" },
@@ -112,7 +111,7 @@ for (const holdSync of [false, true])
         })
         .then((r) => r);
       await started;
-      const r = await app.inject({
+      const r = await inject({
         method: "POST",
         url: holdSync ? "/api/pending" : "/api/sync/test",
         headers: { host: "localhost" },
@@ -131,29 +130,29 @@ for (const holdSync of [false, true])
 
 test("sync status works offline and control routes enforce local origin, schema and secret-free exports", async () => {
   const db = openDatabase(":memory:"),
-    app = buildApp({ db });
+    {app, inject} = await createAuthenticatedApi({ db });
   try {
-    const status = await app.inject("/api/sync/status");
+    const status = await inject("/api/sync/status");
     assert.equal(status.statusCode, 200, status.body);
     assert.equal(status.json().phase, "not-connected");
     assert.equal(status.headers["cache-control"], "no-store");
-    const denied = await app.inject({
+    const denied = await inject({
       method: "POST",
       url: "/api/sync/now",
       headers: { host: "localhost", origin: "https://example.invalid" },
       payload: {},
     });
     assert.equal(denied.statusCode, 403);
-    const invalid = await app.inject({
+    const invalid = await inject({
       method: "POST",
       url: "/api/sync/join/preview",
       headers: { host: "localhost" },
       payload: { secret: "fictional", extra: true },
     });
     assert.equal(invalid.statusCode, 400, invalid.body);
-    const connection = await app.inject("/api/sync/connection");
+    const connection = await inject("/api/sync/connection");
     assert.equal(connection.statusCode, 404, connection.body);
-    const obsoleteEnrollment = await app.inject({
+    const obsoleteEnrollment = await inject({
       method: "POST",
       url: "/api/sync/enroll/preview",
       headers: { host: "localhost" },
@@ -177,7 +176,7 @@ test("cached quote review remains readable on a blocked populated replica", asyn
     config = { staleDays: 7, priceDateGapDays: 7 };
   const preview = previewRestore(db, fixture, config);
   restoreBackup(db, fixture, config, preview.token, "cached-fixture");
-  const app = buildApp({ db });
+  const {app, inject} = await createAuthenticatedApi({ db });
   try {
     await app.ready();
     enrollReplica(
@@ -188,7 +187,7 @@ test("cached quote review remains readable on a blocked populated replica", asyn
     blockReplica(db, "Persistent conflict", { kind: "records" }, []);
     const before = createBackup(db, config).data,
       quote = fixture.data.eodhd_results[0];
-    const result = await app.inject({
+    const result = await inject({
       method: "POST",
       url: "/api/eodhd/review",
       headers: { host: "localhost" },

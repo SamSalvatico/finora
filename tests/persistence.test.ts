@@ -112,14 +112,14 @@ test("migrations repeat safely and a failed incremental migration rolls back", (
 });
 
 test("local app serves health and rejects unknown API routes", async () => {
-  const { buildApp } = await import("../apps/api/src/app.ts");
+  const { createAuthenticatedApi } = await import("./helpers/authenticated-api.ts");
   const db = openDatabase(":memory:");
-  const app = buildApp({ db });
+  const {app, inject} = await createAuthenticatedApi({ db });
   try {
-    assert.deepEqual((await app.inject("/api/health")).json(), {
+    assert.deepEqual((await inject("/api/health")).json(), {
       status: "ok",
     });
-    assert.equal((await app.inject("/api/unknown")).statusCode, 404);
+    assert.equal((await inject("/api/unknown")).statusCode, 404);
   } finally {
     await app.close();
     db.close();

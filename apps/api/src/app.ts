@@ -8,6 +8,7 @@ import autoload from "@fastify/autoload";
 import { fileURLToPath } from "node:url";
 
 type AppOptions = {
+  access: import("./access.ts").AppAccess;
   db: Database.Database;
   sync?: DesktopSync;
   app?: FastifyInstance;
@@ -17,6 +18,7 @@ type AppOptions = {
 };
 export function createServer() {
   return Fastify({
+    logger: {level: "silent", redact: ['req.headers.cookie', 'res.headers["set-cookie"]', 'req.headers["x-app-pin"]', '*.pin', '*.currentPin', '*.nextPin', '*.confirmation', '*.capability']},
     ajv: {
       customOptions: {
         coerceTypes: false,
@@ -28,9 +30,10 @@ export function createServer() {
 }
 export function buildApp({
   db,
+  access,
   sync = createDesktopSync(db),
   uiDirectory,
-  allowedHosts = ["localhost", "127.0.0.1", "[::1]"],
+  allowedHosts = ["localhost", "localhost:80", "127.0.0.1", "[::1]"],
   developmentOrigins = [],
   app = createServer(),
 }: AppOptions) {
@@ -39,13 +42,13 @@ export function buildApp({
     dir: fileURLToPath(new URL("plugins", base)),
     encapsulate: false,
     forceESM: true,
-    options: { db, allowedHosts, developmentOrigins },
+    options: { db, access, allowedHosts, developmentOrigins },
   });
   app.register(autoload, {
     dir: fileURLToPath(new URL("routes", base)),
     dirNameRoutePrefix: false,
     forceESM: true,
-    options: { db, sync },
+    options: { db, sync, access },
   });
   if (uiDirectory) app.register(fastifyStatic, { root: uiDirectory });
   return app;

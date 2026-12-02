@@ -2,24 +2,24 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { openDatabase } from "@financial-life/data/node/db";
-import { buildApp } from "../apps/api/src/app.ts";
+import { createAuthenticatedApi } from "./helpers/authenticated-api.ts";
 import { listRecords, saveBatch } from "@financial-life/data/node/records";
 import { previewImport, commitImport } from "@financial-life/data/node/imports";
 import { seedImportDatabase } from "./fixtures/imports.ts";
 
 test("manual and batch transaction inserts save their quoted price without fees or settlement adjustments", async t => {
-  const db = openDatabase(":memory:"), app = buildApp({ db });
+  const db = openDatabase(":memory:"), {app, inject} = await createAuthenticatedApi({ db });
   t.after(async () => { await app.close(); db.close(); });
   const { account, instrument } = seedImportDatabase(db);
   db.prepare("UPDATE instruments SET quotation='percentage' WHERE id=?").run(instrument.id);
   for (const [index, url] of ["/api/transactions", "/api/batches"].entries()) {
     const row = { accountId: account.id, instrumentId: instrument.id, date: `2024-01-0${index + 1}`, action: "buy", quantity: "1000", quote: "98.5000", fee: "7", actualTotal: "999" };
     if (index) {
-      const preview = await app.inject({ method: "POST", url: "/api/batches/preview", headers: { host: "localhost" }, payload: { kind: "transactions", rows: [row] } });
+      const preview = await inject({ method: "POST", url: "/api/batches/preview", headers: { host: "localhost" }, payload: { kind: "transactions", rows: [row] } });
       assert.equal(preview.statusCode, 200);
       assert.equal(listRecords(db, "prices").length, 1);
     }
-    const saved = await app.inject({ method: "POST", url, headers: { host: "localhost" }, payload: index ? { kind: "transactions", rows: [row] } : row });
+    const saved = await inject({ method: "POST", url, headers: { host: "localhost" }, payload: index ? { kind: "transactions", rows: [row] } : row });
     assert.equal(saved.statusCode, 201);
     assert.deepEqual(listRecords(db, "prices")[index], { instrumentId: instrument.id, date: row.date, quote: "98.5000" });
   }

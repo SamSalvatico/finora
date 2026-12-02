@@ -37,17 +37,23 @@ test("staged production resources run the real API without checkout links or mob
   const result = spawnSync(process.execPath, ["--input-type=module", "-e", `
     import assert from 'node:assert/strict';
     import {buildApp} from './src/app.ts';
+    import {createAppAccess} from './src/access.ts';
+    import {mkdtempSync,rmSync} from 'node:fs';
+    import {tmpdir} from 'node:os';
+    import {join} from 'node:path';
     import {openDatabase} from '@financial-life/data/node/db';
     import {createBackup} from '@financial-life/data/node/backups';
     const db = openDatabase(':memory:');
-    const app = buildApp({db});
+    const directory=mkdtempSync(join(tmpdir(),"packaged-access-"));
+    const access=createAppAccess({statePath:join(directory,"state.json")});
+    const app = buildApp({db,access});
     try {
       const response = await app.inject('/api/health');
       assert.equal(response.statusCode, 200);
       assert.deepEqual(response.json(), {status:'ok'});
       assert.equal(db.pragma('user_version', {simple:true}), 13);
       assert.equal(createBackup(db, {staleDays:7, priceDateGapDays:7}).formatVersion, 1);
-    } finally {await app.close(); db.close();}
+    } finally {await app.close(); db.close();rmSync(directory,{recursive:true,force:true});}
   `], { cwd: join(destination, "apps/api"), env: { PATH: "/usr/bin:/bin", NODE_ENV: "production" }, encoding: "utf8" });
   assert.equal(result.status, 0, result.stderr);
   assert.equal(existsSync(join(destination, "apps/mobile")), false);

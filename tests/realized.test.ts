@@ -1,26 +1,26 @@
 import { test, type TestContext } from "node:test";
 import assert from "node:assert/strict";
 import { openDatabase } from "@financial-life/data/node/db";
-import { buildApp } from "../apps/api/src/app.ts";
+import { createAuthenticatedApi } from "./helpers/authenticated-api.ts";
 import { saveBatch, listRecords, mutateRecord, reorder } from "@financial-life/data/node/records";
 import type { TransactionInput } from "@financial-life/domain/contracts";
 
-function setup(t: TestContext) {
-  const db = openDatabase(":memory:"), app = buildApp({ db });
+async function setup(t: TestContext) {
+  const db = openDatabase(":memory:"), {app, inject} = await createAuthenticatedApi({ db });
   t.after(async () => { await app.close(); db.close(); });
   db.exec(`INSERT INTO accounts(id,name,institution,kind) VALUES('a','Broker A','Bank','broker'),('b','Broker B','Bank','broker');
     INSERT INTO instruments(id,name,asset_type,quotation) VALUES('i','ETF','etf','per-unit'),('bond','Bond','bond','percentage');`);
   const trade = (values: Partial<TransactionInput> = {}) => saveBatch(db, { kind: "transactions", rows: [{ accountId: "a", instrumentId: "i", date: "2024-01-01", action: "buy", quantity: "100", quote: "10", fee: "0", actualTotal: null, ...values }] }, false).records[0];
   const report = async (query = "from=2026-01-01&to=2026-12-31") => {
-    const response = await app.inject("/api/reports/realized?" + query);
+    const response = await inject("/api/reports/realized?" + query);
     assert.equal(response.statusCode, 200, response.body);
     return response.json();
   };
-  return { db, app, trade, report };
+  return { db, app, trade, report , inject};
 }
 
 test("realized disposals allocate purchase fees, retain full precision and include both period boundaries", async t => {
-  const { db, trade, report } = setup(t);
+  const { db, trade, report } = await setup(t);
   trade({ fee: "10" });
   trade({ date: "2026-01-01", action: "sell", quantity: "40", quote: "12", fee: "5" });
   trade({ date: "2026-12-31", action: "sell", quantity: "60", quote: "11", fee: "6" });
@@ -39,9 +39,9 @@ test("realized disposals allocate purchase fees, retain full precision and inclu
 });
 
 test("actual totals including zero override quote and fee while calculated proceeds can be negative", async t => {
-  const { app, trade, report } = setup(t);
+  const { app, trade, report , inject} = await setup(t);
   trade({ quantity: "12", quote: "100" });
-  const invalid = await app.inject({ method: "POST", url: "/api/transactions", headers: { host: "localhost" }, payload: { accountId: "a", instrumentId: "i", date: "2026-01-04", action: "sell", quantity: "1", quote: "1", fee: "0", actualTotal: "-1" } });
+  const invalid = await inject({ method: "POST", url: "/api/transactions", headers: { host: "localhost" }, payload: { accountId: "a", instrumentId: "i", date: "2026-01-04", action: "sell", quantity: "1", quote: "1", fee: "0", actualTotal: "-1" } });
   assert.equal(invalid.statusCode, 422);
   assert.equal(invalid.json().errors[0].field, "actualTotal");
   trade({ date: "2026-01-01", action: "sell", quantity: "10", quote: "120", fee: "5", actualTotal: "1190" });
@@ -54,14 +54,14 @@ test("actual totals including zero override quote and fee while calculated proce
 });
 
 test("percentage quotations and embedded settlement components remain authoritative", async t => {
-  const { trade, report } = setup(t);
+  const { trade, report } = await setup(t);
   trade({ instrumentId: "bond", quantity: "1000", quote: "98", fee: "2" });
   trade({ instrumentId: "bond", date: "2026-01-01", action: "redemption", quantity: "1000", quote: "100" });
   assert.equal((await report()).total.profitLoss, "18");
 });
 
 test("zero cost retains EUR result and makes percentage unavailable, including empty selections", async t => {
-  const { trade, report } = setup(t);
+  const { trade, report } = await setup(t);
   trade({ quantity: "1", quote: "999", fee: "7", actualTotal: "0" });
   trade({ date: "2026-01-01", action: "sell", quantity: "1", quote: "10" });
   const r = await report();
@@ -73,7 +73,7 @@ test("zero cost retains EUR result and makes percentage unavailable, including e
 });
 
 test("account cost histories stay separate and closed accounts do not require observations", async t => {
-  const { db, trade, report } = setup(t);
+  const { db, trade, report } = await setup(t);
   trade({ quantity: "10", quote: "100" });
   trade({ accountId: "b", quantity: "10", quote: "150" });
   trade({ date: "2026-01-01", action: "sell", quantity: "10", quote: "120" });
@@ -89,7 +89,7 @@ test("account cost histories stay separate and closed accounts do not require ob
 });
 
 test("corrections, deletion and valid same-day reordering recalculate disposal costs", async t => {
-  const { db, trade, report } = setup(t);
+  const { db, trade, report } = await setup(t);
   trade({ quantity: "10", quote: "10" });
   trade({ date: "2026-01-01", action: "sell", quantity: "5", quote: "30" });
   trade({ date: "2026-01-01", quantity: "10", quote: "20" });
@@ -107,7 +107,7 @@ test("corrections, deletion and valid same-day reordering recalculate disposal c
 });
 
 test("fractional quantities preserve unrounded cost allocations and clear final remaining cost", async t => {
-  const { trade, report } = setup(t);
+  const { trade, report } = await setup(t);
   trade({ quantity: "0.3", quote: "0.2", fee: "0.01" });
   trade({ date: "2026-01-01", action: "sell", quantity: "0.1", quote: "0.5" });
   trade({ date: "2026-01-02", action: "sell", quantity: "0.2", quote: "0.5" });
@@ -116,8 +116,8 @@ test("fractional quantities preserve unrounded cost allocations and clear final 
 });
 
 test("realized API rejects invalid dates, ranges, asset types and cash settings", async t => {
-  const { app } = setup(t);
+  const { app , inject} = await setup(t);
   for (const query of ["from=2026-02-30&to=2026-03-01", "from=2026-02-01&to=2026-01-01", "from=x&to=y", "from=2026-01-01&to=2026-02-01&assetTypes=wrong", "from=2026-01-01&to=2026-02-01&includeCash=no"]) {
-    assert.equal((await app.inject("/api/reports/realized?" + query)).statusCode, 422);
+    assert.equal((await inject("/api/reports/realized?" + query)).statusCode, 422);
   }
 });

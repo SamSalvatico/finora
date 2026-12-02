@@ -1,17 +1,17 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { openDatabase } from "@financial-life/data/node/db";
-import { buildApp } from "../apps/api/src/app.ts";
+import { createAuthenticatedApi } from "./helpers/authenticated-api.ts";
 async function setup() {
   const db = openDatabase(":memory:");
-  const app = buildApp({ db });
+  const {app, inject} = await createAuthenticatedApi({ db });
   const call = async (
     method: string,
     url: string,
     payload?: unknown,
     headers: Record<string, string | undefined> = {},
   ) =>
-    app.inject({
+    inject({
       method: method as any,
       url,
       payload: payload as any,

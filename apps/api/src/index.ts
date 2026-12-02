@@ -3,17 +3,20 @@ import { buildApp, createServer } from "./app.ts";
 import { openDatabase } from "@financial-life/data/node/db";
 import { loadServerEnvironment } from "./env.ts";
 import { repositoryRoot, defaultDatabasePath, uiDirectory } from './paths.ts';
+import {createAppAccess} from "./access.ts";
 const server = createServer();
 await loadServerEnvironment(server);
-const db = openDatabase(
-  resolve(repositoryRoot, process.env.FINANCIAL_LIFE_DB || defaultDatabasePath),
-);
+const databasePath=resolve(repositoryRoot, process.env.FINANCIAL_LIFE_DB || defaultDatabasePath);
+const db = openDatabase(databasePath);
+const access=createAppAccess({statePath:databasePath+".access/state.json"});
 const port = Number(process.env.PORT || 3000);
+const allowedHosts = [`127.0.0.1:${port}`, `localhost:${port}`];
 const app = buildApp({
+  access,
   app: server,
   db,
   uiDirectory,
-  allowedHosts: [`127.0.0.1:${port}`, `localhost:${port}`],
+  allowedHosts,
   developmentOrigins: process.env.FINANCIAL_LIFE_DEV
     ? ["http://127.0.0.1:5173", "http://localhost:5173"]
     : [],
@@ -37,6 +40,8 @@ if (process.env.FINANCIAL_LIFE_LAUNCHER === "1") {
 }
 try {
   const address = await app.listen({ port, host: "127.0.0.1" });
+  const actualPort=new URL(address).port;
+  allowedHosts.splice(0,allowedHosts.length,`127.0.0.1:${actualPort}`,`localhost:${actualPort}`);
   if (!closing) console.log(`Financial Life: ${address}`);
 } catch (error) {
   await close();

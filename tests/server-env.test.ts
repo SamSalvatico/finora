@@ -20,12 +20,13 @@ test("server environment loads dotenv values while inherited variables take prec
 });
 
 test("server routes remain available after loading a missing optional dotenv file", async t => {
- const { createServer, buildApp } = await import("../apps/api/src/app.ts");
+ const { createServer } = await import("../apps/api/src/app.ts");
  const { openDatabase } = await import("@financial-life/data/node/db");
  const app = createServer(), db = openDatabase(":memory:"); t.after(async()=>{await app.close();db.close();});
  await loadServerEnvironment(app, join(tmpdir(), "missing-financial-life-env"));
- buildApp({app,db});
- const response=await app.inject({method:"GET",url:"/api/health"});
+ const {createAuthenticatedApi}=await import("./helpers/authenticated-api.ts");
+ const {inject}=await createAuthenticatedApi({app,db});
+ const response=await inject({method:"GET",url:"/api/health"});
  assert.equal(response.statusCode,200);
  assert.deepEqual(response.json(),{status:"ok"});
 });

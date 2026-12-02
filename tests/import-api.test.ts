@@ -5,7 +5,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { openDatabase } from "@financial-life/data/node/db";
-import { buildApp } from "../apps/api/src/app.ts";
+import { createAuthenticatedApi } from "./helpers/authenticated-api.ts";
 import { listRecords, saveBatch } from "@financial-life/data/node/records";
 import { previewImport, commitImport } from "@financial-life/data/node/imports";
 import { seedImportDatabase } from "./fixtures/imports.ts";
@@ -40,9 +40,9 @@ test("stale preview and failed insertion cause no writes or receipts", t => {
 });
 
 test("import routes enforce request schemas and local write protections", async t => {
- const db = openDatabase(":memory:"); const app = buildApp({ db }); t.after(async () => { await app.close(); db.close(); }); seedImportDatabase(db);
+ const db = openDatabase(":memory:"); const {app, inject} = await createAuthenticatedApi({ db }); t.after(async () => { await app.close(); db.close(); }); seedImportDatabase(db);
  const source = { kind: "cash", csv: "date,account,balance\n2024-01-01,Broker,1" };
- const call = (url: string, payload: any, headers: any = {}) => app.inject({ method: "POST", url, payload, headers: { host: "localhost", ...headers } });
+ const call = (url: string, payload: any, headers: any = {}) => inject({ method: "POST", url, payload, headers: { host: "localhost", ...headers } });
  const preview = await call("/api/imports/preview", source); assert.equal(preview.statusCode, 200);
  const request = { ...source, reviewToken: preview.json().reviewToken, importId: randomUUID() };
  assert.equal((await call("/api/imports", request)).statusCode, 201);
@@ -53,7 +53,7 @@ test("import routes enforce request schemas and local write protections", async 
 });
 
 test("all five import kinds commit and repeated identified records skip", async t => {
- const db = openDatabase(":memory:"); const app = buildApp({ db }); t.after(async () => { await app.close(); db.close(); });
+ const db = openDatabase(":memory:"); const {app, inject} = await createAuthenticatedApi({ db }); t.after(async () => { await app.close(); db.close(); });
  const sources = [
   { kind: "accounts", csv: "name,institution,kind\nBroker,Bank,broker" },
   { kind: "instruments", csv: "name,asset_type,quotation,isin\nETF,etf,per-unit,IE001" },
@@ -62,9 +62,9 @@ test("all five import kinds commit and repeated identified records skip", async 
   { kind: "prices", csv: "date,instrument,quote\n2024-01-02,ETF,4" },
  ];
  for (const source of sources) {
-  const p = await app.inject({ method: "POST", url: "/api/imports/preview", payload: source, headers: { host: "localhost" } });
+  const p = await inject({ method: "POST", url: "/api/imports/preview", payload: source, headers: { host: "localhost" } });
   assert.equal(p.statusCode, 200); assert.equal(p.json().canSave, true, source.kind);
-  const result = await app.inject({ method: "POST", url: "/api/imports", payload: { ...source, reviewToken: p.json().reviewToken, importId: randomUUID() }, headers: { host: "localhost" } });
+  const result = await inject({ method: "POST", url: "/api/imports", payload: { ...source, reviewToken: p.json().reviewToken, importId: randomUUID() }, headers: { host: "localhost" } });
   assert.equal(result.statusCode, 201, source.kind); assert.equal(result.json().created, 1);
   const repeated = previewImport(db, source as any); assert.equal(repeated.canSave, true); assert.equal(repeated.skipped, 1);
   const skipped = commitImport(db, { ...source as any, reviewToken: repeated.reviewToken, importId: randomUUID() }); assert.equal(skipped.created, 0); assert.equal(skipped.skipped, 1);
@@ -72,8 +72,8 @@ test("all five import kinds commit and repeated identified records skip", async 
 });
 
 test("invalid request shapes and oversized input are rejected", async t => {
- const db = openDatabase(":memory:"); const app = buildApp({ db }); t.after(async () => { await app.close(); db.close(); });
- const call = (payload: any, headers: any = {}) => app.inject({ method: "POST", url: "/api/imports/preview", payload, headers: { host: "localhost", ...headers } });
+ const db = openDatabase(":memory:"); const {app, inject} = await createAuthenticatedApi({ db }); t.after(async () => { await app.close(); db.close(); });
+ const call = (payload: any, headers: any = {}) => inject({ method: "POST", url: "/api/imports/preview", payload, headers: { host: "localhost", ...headers } });
  for (const body of [{ kind: "bad", csv: "x" }, { kind: "cash", csv: 5 }, { kind: "cash", csv: "x", extra: 1 }, { kind: "cash", csv: "x", choices: Object.fromEntries(Array.from({ length: 301 }, (_, i) => [String(i), "skip"])) }]) assert.equal((await call(body)).statusCode, 400);
  assert.equal((await call({ kind: "cash", csv: "x" }, { origin: "https://evil.example" })).statusCode, 403);
  assert.equal((await call({ kind: "cash", csv: "x".repeat(2_000_000) })).statusCode, 413);
