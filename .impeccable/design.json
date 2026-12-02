@@ -1,6 +1,6 @@
 {
   "schemaVersion": 2,
-  "generatedAt": "2026-11-30T18:47:44.849560Z",
+  "generatedAt": "2026-12-02T16:48:34.385017Z",
   "title": "Design System: Financial Life",
   "extensions": {
     "colorMeta": {
@@ -715,7 +715,7 @@
       "name": "Provider disclosure",
       "kind": "custom",
       "description": "Optional EODHD configuration with a visible summary.",
-      "html": "<details class=\"ds-provider\"><summary>EODHD provider \u00b7 Optional automatic pricing</summary><p>Set the ticker and exchange, then confirm the quotation convention.</p></details>",
+      "html": "<details class=\"ds-provider\"><summary>EODHD provider · Optional automatic pricing</summary><p>Set the ticker and exchange, then confirm the quotation convention.</p></details>",
       "css": ".ds-provider {font-family:var(--font-body);color:var(--muted);border-block:1px solid var(--border);font-size:var(--text-small);} .ds-provider summary {padding:0.6rem 0;color:var(--accent);font-weight:var(--weight-label);cursor:pointer;} .ds-provider summary:hover {color:var(--accent-hover);} .ds-provider summary:focus-visible {outline:var(--focus-ring);outline-offset:var(--focus-offset);}"
     },
     {
@@ -730,7 +730,7 @@
       "name": "Working panel",
       "kind": "card",
       "description": "White records surface with the Signal task band.",
-      "html": "<section class=\"ds-panel\"><header>Saved transactions</header><p>Instrument \u00b7 Date \u00b7 Account</p></section>",
+      "html": "<section class=\"ds-panel\"><header>Saved transactions</header><p>Instrument · Date · Account</p></section>",
       "css": ".ds-panel {font-family:var(--font-body,-apple-system,BlinkMacSystemFont,\"Segoe UI\",sans-serif);border-radius:16px;background:var(--surface,#fff);color:var(--ink,#20232b);overflow:hidden;} .ds-panel header {background:var(--brand,#f4d53f);padding:16px 22px;font-weight:650;} .ds-panel p {padding:20px;margin:0;}",
       "refersTo": "working-panel"
     },
@@ -745,7 +745,7 @@
       "name": "Valuation surface",
       "kind": "custom",
       "description": "Native Overview uses a yellow surface in light and dark modes.",
-      "html": "<section class=\"ds-valuation\"><p>Tracked financial assets</p><strong>125,640.00 EUR</strong><p>Investments \u00b7 Cash</p></section>",
+      "html": "<section class=\"ds-valuation\"><p>Tracked financial assets</p><strong>125,640.00 EUR</strong><p>Investments · Cash</p></section>",
       "css": ".ds-valuation {font-family:var(--font-body,-apple-system,BlinkMacSystemFont,\"Segoe UI\",sans-serif);padding:22px;border-radius:16px;background:#f4d53f;color:#20232b;} .ds-valuation p {margin:0 0 12px;} .ds-valuation strong {font-size:2rem;font-weight:700;font-variant-numeric:tabular-nums;display:block;margin-bottom:12px;}"
     }
   ],

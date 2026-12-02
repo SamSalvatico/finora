@@ -2,7 +2,8 @@
 
 Mode: Operate. Code-led implementation of the direction and studies approved by the user on 2026-11-30.
 
-Reference: [selected brief](mocks/decision/SIGNAL-BRIEF.md), [desktop study](mocks/decision/signal.html), [native overview study](mocks/decision/signal-mobile.html), and [native editor study](mocks/decision/signal-editor.html).
+Preserved visual references: [Signal board](reference/signal-board.webp) and [Signal reference image](reference/signal-hero.webp).
+The temporary decision-page studies are no longer retained. [DESIGN.md](../DESIGN.md) and its [full reference](design-full.md) describe the current implementation.
 
 ## THESIS
 

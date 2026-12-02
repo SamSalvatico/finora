@@ -4,7 +4,7 @@
 
 ## Platform
 
-Responsive web and native Android (React Native). iOS is not configured.
+web
 
 ## Users
 
@@ -13,6 +13,11 @@ A person who manages their own finances. The user finds records, compares values
 ## Product Purpose
 
 Track investment history and cash balances across bank and broker accounts. Help the user inspect historical holdings and understand changes in tracked financial assets.
+
+## Workspace Scope
+
+This record holds shared product facts. UI platform context belongs to [web](apps/web/PRODUCT.md) and [Android](apps/mobile/PRODUCT.md).
+The API, macOS launcher, and shared packages support these apps. They are not separate UI projects for Impeccable.
 
 ## Operating Context
 
@@ -24,6 +29,8 @@ The native companion keeps records available offline. Sync connects configured r
 - Investment transactions reconstruct holdings. Cash balance snapshots remain independent of those transactions.
 - Optional transaction-linked cash adjustments calculate cash from snapshots without changing the snapshots.
 - Web retains its existing financial and data destinations. Native provides Overview, Records, Prices, Transfer, and Sync.
+- Local data has one owner. Google sign-in is optional for Drive sync and does not unlock the app.
+- Desktop app access uses an API-verified device PIN. Android retains its operating-system unlock.
 - The reporting currency is EUR.
 - Wealth change and investment return have different meanings. Use the definitions in [GLOSSARY.md](GLOSSARY.md).
 - Repeated record entry and accurate financial comparisons are core tasks.
