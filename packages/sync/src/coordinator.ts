@@ -215,7 +215,7 @@ export function createCoordinator(options: Options) {
     putProperty(db, "googleAccount", account);
     return found;
   }
-  async function startSync() {
+  async function startSync(beforeCreate?:()=>Promise<void>) {
     return run(async () => {
       const current = connection();
       const found = await inspectDiscovery(current, !!property<boolean>(db, "initialPublicationPending"));
@@ -223,6 +223,7 @@ export function createCoordinator(options: Options) {
         return { action: "synced" as const, status: await performSync() };
       requireNoRecordConflict();
       if (found) return { action: "unlock" as const };
+      await beforeCreate?.();
       return { action: "create" as const, ...await prepareEnrollmentOperation() };
     });
   }

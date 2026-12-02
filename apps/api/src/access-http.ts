@@ -9,3 +9,8 @@ export function setSession(reply:FastifyReply,request:FastifyRequest,access:AppA
  reply.setCookie(sessionCookie,token,{path:'/api',httpOnly:true,sameSite:'strict',secure:request.protocol==='https'});
  return access.status(token);
 }
+
+export function verifyAction(access:AppAccess,request:FastifyRequest) {
+ const pin=request.headers['x-app-pin'];
+ return access.verifySensitive(request.cookies[sessionCookie]!,typeof pin==='string'?pin:undefined);
+}

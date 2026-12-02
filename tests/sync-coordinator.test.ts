@@ -1326,3 +1326,17 @@ test("a fresh join rejects a publication whose generation descriptor is missing"
     fresh.db.close();
   }
 });
+
+test('enrollment admission runs inside sync serialization before any key creation or reveal',async()=>{
+ const cloud=new Cloud(),first=device(cloud,true);
+ try {
+  const before=createBackup(first.db,config).data;
+  let checks=0;
+  await assert.rejects(first.sync.startSync(async()=>{checks++;throw new Error('PIN admission rejected');}),/PIN admission rejected/);
+  assert.equal(checks,1);assert.equal(cloud.files.size,0);assert.equal(first.keys.keys.size,0);
+  assert.deepEqual(createBackup(first.db,config).data,before);
+  const created=await first.sync.startSync(async()=>{checks++;});assert.equal(created.action,'create');
+  await assert.rejects(first.sync.startSync(async()=>{throw new Error('Confirm retained secret');}),/Confirm retained secret/);
+  assert.equal(cloud.files.size,0);
+ } finally {first.db.close();}
+});

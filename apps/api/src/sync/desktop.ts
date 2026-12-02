@@ -75,7 +75,7 @@ export function createDesktopSync(db: Database) {
       if (!core.status().enrolled) await core.cancelSetup();
       return result;
     },
-    startSync: () => auth.withAccess(core.startSync),
+    startSync: (beforeCreate?:()=>Promise<void>) => auth.withAccess(()=>core.startSync(beforeCreate)),
     previewDiscoveredJoin: (secret: string) =>
       auth.withAccess(() => core.previewDiscoveredJoin(secret)),
     prepareEnrollment: () => auth.withAccess(core.prepareEnrollment),

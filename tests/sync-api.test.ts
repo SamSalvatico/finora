@@ -73,7 +73,7 @@ test("API conflicts block financial entry points while reviews and backups remai
     const download = await inject({
       method: "POST",
       url: "/api/backups/download",
-      headers: { host: "localhost" },
+      headers: { host: "localhost", "x-app-pin":"123456" },
       payload: { configuration: config },
     });
     assert.equal(download.statusCode, 200, download.body);

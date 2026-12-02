@@ -1,6 +1,7 @@
 import type { FastifyInstance } from "fastify";
 import { DomainError } from "@financial-life/domain/contracts";
 import type { RouteOptions } from "../routes.ts";
+import {verifyAction} from "../access-http.ts";
 const text = { type: "string", minLength: 1, maxLength: 200 },
   confirmation = { type: "boolean" },
   secret = { type: "string", minLength: 1, maxLength: 100 };
@@ -54,7 +55,7 @@ const localOnly = new Set<Action>([
 ]);
 export function syncAction(
   app: FastifyInstance,
-  { sync }: RouteOptions,
+  { sync, access }: RouteOptions,
   action: Action,
 ) {
   const spec = actions[action];
@@ -76,8 +77,11 @@ export function syncAction(
       reply.header("Cache-Control", "no-store");
       if (!sync) throw new DomainError("Sync is unavailable", 503);
       try {
+        if(action==='now')return await sync.startSync(()=>verifyAction(access,request));
+        if(action==='join/confirm' || action==='replacement/confirm')await verifyAction(access,request);
         return await spec.run(sync, request.body);
       } catch (error) {
+        if(error instanceof DomainError)throw error;
         throw new DomainError(
           error instanceof Error
             ? error.message
@@ -92,7 +96,7 @@ export function syncAction(
 }
 export function syncRead(
   app: FastifyInstance,
-  { sync }: RouteOptions,
+  { sync, access }: RouteOptions,
   action:
     | "status"
     | "resolution"
@@ -105,6 +109,7 @@ export function syncRead(
     if (action === "status") return sync.status();
     if (action === "resolution") return sync.resolution();
     if (action === "recoveries") return sync.recoveryCopies();
+    await verifyAction(access,request);
     try {
       return sync.exportRecovery((request.params as { id: string }).id);
     } catch {
