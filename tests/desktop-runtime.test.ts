@@ -96,3 +96,22 @@ test("an occupied port exits without reporting readiness or stopping the other l
   assert.doesNotMatch(server.output(), /Financial Life: http/);
   assert.equal(listener.listening, true);
 });
+
+test('local setup and recovery use the actual port without logging capabilities',async t=>{
+ const {issueLocalAccessCapability}=await import('../apps/api/src/access-control.ts');
+ const directory=mkdtempSync(join(tmpdir(),'runtime access with spaces-'));t.after(()=>rmSync(directory,{recursive:true,force:true}));
+ const databasePath=join(directory,'financial life.sqlite'),server=start(t,databasePath),origin=await server.ready();
+ const setupURL=new URL(await issueLocalAccessCapability({databasePath,purpose:'setup'}));assert.equal(setupURL.origin,origin);
+ const capability=new URLSearchParams(setupURL.hash.slice(1)).get('capability');
+ const complete=async(purpose:string,capability:string|null,pin:string)=>fetch(origin+'/api/access/setup',{method:'POST',headers:{origin,'content-type':'application/json'},body:JSON.stringify({capability,purpose,pin,confirmation:pin})});
+ const setup=await complete('setup',capability,'123456');assert.equal(setup.status,200,await setup.clone().text());
+ const cookie=setup.headers.get('set-cookie')!.split(';')[0],csrf=(await setup.json()).csrf;
+ assert.equal((await fetch(origin+'/api/accounts',{method:'POST',headers:{origin,cookie,'x-app-csrf':csrf,'content-type':'application/json'},body:JSON.stringify({name:'Retained',institution:'Bank',kind:'bank'})})).status,201);
+ assert.equal((await complete('setup',capability,'123456')).status,403);
+ const recoveryURL=new URL(await issueLocalAccessCapability({databasePath,purpose:'recover'}));
+ assert.equal((await fetch(origin+'/api/accounts',{headers:{cookie}})).status,401);
+ const recovery=await complete('recover',new URLSearchParams(recoveryURL.hash.slice(1)).get('capability'),'654321');assert.equal(recovery.status,200);
+ const records=await fetch(origin+'/api/accounts',{headers:{cookie:recovery.headers.get('set-cookie')!.split(';')[0]}});assert.equal((await records.json())[0].name,'Retained');
+ assert.equal(server.output().includes(capability!),false);assert.equal(server.errors().includes(capability!),false);
+ server.child.kill('SIGTERM');await within(server.exited);
+});

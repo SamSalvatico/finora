@@ -1,0 +1,56 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {mkdtempSync,rmSync,readFileSync,statSync,writeFileSync,existsSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import {createAppAccess} from '../apps/api/src/access.ts';
+import {issueLocalAccessCapability} from '../apps/api/src/access-control.ts';
+import {openDatabase} from '@financial-life/data/node/db';
+import {buildApp} from '../apps/api/src/app.ts';
+function fixture(t:{after:(fn:()=>void)=>void}) {
+ const dir=mkdtempSync(join(tmpdir(),'owner with spaces-')),databasePath=join(dir,'financial life.sqlite');
+ const statePath=databasePath+'.access/state.json';let time=Date.now();
+ const access=createAppAccess({statePath,now:()=>time});access.startLocalControl('http://127.0.0.1:3000',['http://localhost:5173']);
+ t.after(()=>{access.close();rmSync(dir,{recursive:true,force:true});});
+ return {dir,databasePath,statePath,access,setTime:(value:number)=>{time=value;}};
+}
+const token=(url:string)=>new URLSearchParams(new URL(url).hash.slice(1)).get('capability')!;
+test('browser cannot issue a setup capability',async t=>{
+ const f=fixture(t),db=openDatabase(':memory:'),app=buildApp({db,access:f.access});
+ t.after(async()=>{await app.close();db.close();});
+ for(const path of ['/api/access/issue','/api/access/recover'])assert.equal((await app.inject({method:'POST',url:path,payload:{}})).statusCode,401);
+ const r=await app.inject({method:'POST',url:'/api/access/setup',headers:{origin:'http://localhost:80'},payload:{capability:'a'.repeat(64),purpose:'setup',pin:'123456',confirmation:'123456'}});
+ assert.equal(r.statusCode,403);assert.equal(f.access.configured(),false);
+});
+test('capability is purpose process and expiry bound',async t=>{
+ const f=fixture(t);
+ const url=await issueLocalAccessCapability({databasePath:f.databasePath,purpose:'setup',uiOrigin:'http://localhost:5173'}),cap=token(url);
+ assert.equal(new URL(url).origin,'http://localhost:5173');
+ assert.equal(readFileSync(f.databasePath+'.access/capability.json','utf8').includes(cap),false);
+ assert.equal(statSync(f.databasePath+'.access/runtime.json').mode&0o777,0o600);
+ assert.equal(statSync(f.databasePath+'.access').mode&0o777,0o700);
+ await assert.rejects(issueLocalAccessCapability({databasePath:f.databasePath,purpose:'setup',uiOrigin:'http://evil.example'}));
+ await assert.rejects(f.access.completeSetup(cap,'recover','123456','123456'),{status:403});
+ f.setTime(JSON.parse(readFileSync(f.databasePath+'.access/capability.json','utf8')).expiresAt);
+ await assert.rejects(f.access.completeSetup(cap,'setup','123456','123456'),{status:403});
+ f.access.close();f.access.startLocalControl('http://127.0.0.1:3000',[]);
+ await assert.rejects(f.access.completeSetup(cap,'setup','123456','123456'),{status:403});
+});
+test('only one concurrent setup consumes a capability',async t=>{
+ const f=fixture(t),cap=token(await issueLocalAccessCapability({databasePath:f.databasePath,purpose:'setup'}));
+ const results=await Promise.allSettled([f.access.completeSetup(cap,'setup','123456','123456'),f.access.completeSetup(cap,'setup','123456','123456')]);
+ assert.equal(results.filter(r=>r.status==='fulfilled').length,1);
+ await assert.rejects(f.access.completeSetup(cap,'setup','123456','123456'),{status:403});
+ await assert.rejects(issueLocalAccessCapability({databasePath:f.databasePath,purpose:'setup'}));
+});
+test('recovery preserves data and revokes all sessions',async t=>{
+ const f=fixture(t);writeFileSync(f.databasePath,'retained financial records');
+ await f.access.completeSetup(token(await issueLocalAccessCapability({databasePath:f.databasePath,purpose:'setup'})),'setup','123456','123456');
+ const a=await f.access.unlock('123456'),b=await f.access.unlock('123456');
+ const cap=token(await issueLocalAccessCapability({databasePath:f.databasePath,purpose:'recover'}));
+ assert.equal(f.access.status(a.token).unlocked,false);await assert.rejects(f.access.unlock('123456'));assert.equal(f.access.status(b.token).unlocked,false);
+ const next=await f.access.completeSetup(cap,'recover','654321','654321');
+ assert.equal(f.access.status(next.token).unlocked,true);assert.equal(readFileSync(f.databasePath,'utf8'),'retained financial records');
+ f.access.close();assert.equal(existsSync(f.databasePath+'.access/runtime.json'),false);
+ await assert.rejects(issueLocalAccessCapability({databasePath:f.databasePath,purpose:'recover'}));
+});

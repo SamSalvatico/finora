@@ -6,6 +6,7 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate {
     private var quitting = false
     private let openNotification = NSNotification.Name("app.financiallife.desktop.open")
     private var openItem: NSMenuItem?
+    private var resetItem: NSMenuItem?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         let menu = NSMenu(), appItem = NSMenuItem(), appMenu = NSMenu()
@@ -14,6 +15,11 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate {
         open.isEnabled = false
         appMenu.autoenablesItems = false
         appMenu.addItem(open)
+        let reset = NSMenuItem(title: "Reset app PIN…", action: #selector(resetPIN), keyEquivalent: "")
+        reset.target = self
+        reset.isEnabled = false
+        resetItem = reset
+        appMenu.addItem(reset)
         appMenu.addItem(.separator())
         appMenu.addItem(NSMenuItem(title: "Quit Financial Life", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q"))
         appItem.submenu = appMenu
@@ -28,7 +34,9 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate {
             server = owner
             owner.onReady = { [weak self] _ in
                 self?.openItem?.isEnabled = true
-                self?.openBrowser()
+                self?.resetItem?.isEnabled = true
+                if owner.needsSetup { self?.openAccess(purpose: "setup") }
+                else { self?.openBrowser() }
             }
             owner.onExit = { [weak self] _ in
                 guard let self else { return }
@@ -44,6 +52,28 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate {
         } catch {
             fail("Financial Life could not start. Check that the app is fully extracted and that your user folder is writable.\n\n" + error.localizedDescription)
         }
+    }
+
+    private func openAccess(purpose: String) {
+        do {
+            guard let server else { return }
+            NSWorkspace.shared.open(try server.accessURL(purpose: purpose))
+        } catch {
+            let alert = NSAlert()
+            alert.messageText = "Could not authorize PIN setup"
+            alert.informativeText = "Reopen Financial Life and try again. Your financial data is unchanged."
+            alert.runModal()
+        }
+    }
+
+    @objc private func resetPIN() {
+        guard !quitting, server?.serverURL != nil else { return }
+        let alert = NSAlert()
+        alert.messageText = "Reset the app PIN on this device?"
+        alert.informativeText = "This locks every browser session and opens local PIN recovery. Your financial data is preserved."
+        alert.addButton(withTitle: "Reset app PIN")
+        alert.addButton(withTitle: "Cancel")
+        if alert.runModal() == .alertFirstButtonReturn { openAccess(purpose: "recover") }
     }
 
     @objc private func openBrowser() {
@@ -65,6 +95,7 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate {
         guard let server, server.isRunning else { return .terminateNow }
         quitting = true
         openItem?.isEnabled = false
+        resetItem?.isEnabled = false
         openItem?.title = "Stopping Financial Life…"
         server.stop()
         return .terminateLater

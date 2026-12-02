@@ -10,6 +10,7 @@ const databasePath=resolve(repositoryRoot, process.env.FINANCIAL_LIFE_DB || defa
 const db = openDatabase(databasePath);
 const access=createAppAccess({statePath:databasePath+".access/state.json"});
 const port = Number(process.env.PORT || 3000);
+const developmentOrigins=process.env.FINANCIAL_LIFE_DEV ? ["http://127.0.0.1:5173", "http://localhost:5173"] : [];
 const allowedHosts = [`127.0.0.1:${port}`, `localhost:${port}`];
 const app = buildApp({
   access,
@@ -17,15 +18,13 @@ const app = buildApp({
   db,
   uiDirectory,
   allowedHosts,
-  developmentOrigins: process.env.FINANCIAL_LIFE_DEV
-    ? ["http://127.0.0.1:5173", "http://localhost:5173"]
-    : [],
+  developmentOrigins,
 });
 let closing: Promise<void> | undefined;
 function close() {
   return closing ??= (async () => {
     try { await app.close(); }
-    finally { db.close(); }
+    finally { access.close();db.close(); }
   })();
 }
 function shutdown() {
@@ -42,6 +41,7 @@ try {
   const address = await app.listen({ port, host: "127.0.0.1" });
   const actualPort=new URL(address).port;
   allowedHosts.splice(0,allowedHosts.length,`127.0.0.1:${actualPort}`,`localhost:${actualPort}`);
+  if(!closing)access.startLocalControl(address,developmentOrigins);
   if (!closing) console.log(`Financial Life: ${address}`);
 } catch (error) {
   await close();

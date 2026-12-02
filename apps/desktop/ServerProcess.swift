@@ -28,6 +28,32 @@ final class ServerProcess {
         self.port = port
     }
 
+    var needsSetup: Bool {
+        !FileManager.default.fileExists(atPath: dataDirectory.appendingPathComponent("financial-life.sqlite.access/state.json").path)
+    }
+
+    /// The capability travels through a separate pipe, never the server log.
+    func accessURL(purpose: String) throws -> URL {
+        guard serverURL != nil, ["setup", "recover"].contains(purpose) else { throw CocoaError(.fileReadUnknown) }
+        let command = Process(), result = Pipe()
+        let app = resourcesDirectory.appendingPathComponent("app", isDirectory: true)
+        command.executableURL = resourcesDirectory.appendingPathComponent("bin/node")
+        command.arguments = [app.appendingPathComponent("apps/api/src/access-cli.ts").path, purpose, "--database", dataDirectory.appendingPathComponent("financial-life.sqlite").path]
+        command.currentDirectoryURL = app
+        command.environment = ProcessInfo.processInfo.environment.filter { ["HOME", "USER", "LOGNAME", "TMPDIR", "LANG", "LC_ALL"].contains($0.key) }
+        command.environment?["PATH"] = "/usr/bin:/bin:/usr/sbin:/sbin"
+        command.standardOutput = result
+        command.standardError = FileHandle.nullDevice
+        try command.run()
+        let bytes = result.fileHandleForReading.readDataToEndOfFile()
+        command.waitUntilExit()
+        guard command.terminationStatus == 0,
+              let value = String(data: bytes, encoding: .utf8),
+              let url = URL(string: value.trimmingCharacters(in: .whitespacesAndNewlines)),
+              url.scheme == "http", url.host == "127.0.0.1", url.fragment != nil else { throw CocoaError(.fileReadUnknown) }
+        return url
+    }
+
     /// False means another launcher or its draining child still owns this dataset.
     func start() throws -> Bool {
         let files = FileManager.default

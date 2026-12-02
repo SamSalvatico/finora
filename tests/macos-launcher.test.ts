@@ -181,9 +181,19 @@ test("the delivered ZIP runs after relocation with bundled Node, persistent data
   const script = html.match(/src="([^"]+\.js)"/);
   assert.ok(script, "The packaged page must reference built JavaScript");
   assert.equal((await fetch(new URL(script[1], address))).status, 200);
-  const saved = await fetch(address + "/api/accounts", {method:"POST", headers:{"content-type":"application/json"}, body:JSON.stringify({name:"Pilot account", institution:"Test bank", kind:"bank"})});
+  assert.equal((await fetch(address+"/api/accounts")).status,401);
+  first.child.stdin.write("setup\n");
+  await until(()=>first.output().includes("ACCESS_URL:"),"Launcher did not issue a private setup link");
+  const setupURL=new URL(first.output().match(/ACCESS_URL:(\S+)/)![1]);
+  const fragment=new URLSearchParams(setupURL.hash.slice(1));
+  const setup=await fetch(address+"/api/access/setup",{method:"POST",headers:{origin:address,"content-type":"application/json"},body:JSON.stringify({capability:fragment.get('capability'),purpose:'setup',pin:'123456',confirmation:'123456'})});
+  assert.equal(setup.status,200,await setup.clone().text());
+  const cookie=setup.headers.get('set-cookie')!.split(';')[0],csrf=(await setup.json()).csrf;
+  assert.equal(readFileSync(join(data,'server.log'),'utf8').includes(fragment.get('capability')!),false,'launcher never logs capability URLs');
+  const auth={cookie,'x-app-csrf':csrf,'x-app-pin':'123456',"content-type":"application/json"};
+  const saved = await fetch(address + "/api/accounts", {method:"POST", headers:auth, body:JSON.stringify({name:"Pilot account", institution:"Test bank", kind:"bank"})});
   assert.equal(saved.status, 201, await saved.text());
-  const post = (path: string, value: unknown) => fetch(address + path, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(value) });
+  const post = (path: string, value: unknown) => fetch(address + path, { method: "POST", headers: auth, body: JSON.stringify(value) });
   const configuration = { staleDays: 7, priceDateGapDays: 7 };
   const downloaded = await post("/api/backups/download", { configuration });
   assert.equal(downloaded.status, 200);
@@ -201,7 +211,13 @@ test("the delivered ZIP runs after relocation with bundled Node, persistent data
   resource = join(relocated, "Contents/Resources");
   const second = launch(t, resource, data, bound.port, { PATH: "/usr/bin:/bin" });
   const secondAddress = await second.ready();
-  const accounts = await (await fetch(secondAddress + "/api/accounts")).json();
+  assert.equal((await fetch(secondAddress+"/api/accounts",{headers:{cookie}})).status,401);
+  async function unlock(origin:string) {
+    const response=await fetch(origin+'/api/access/unlock',{method:'POST',headers:{origin,'content-type':'application/json'},body:JSON.stringify({pin:'123456'})});
+    assert.equal(response.status,200);return response.headers.get('set-cookie')!.split(';')[0];
+  }
+  const secondCookie=await unlock(secondAddress);
+  const accounts = await (await fetch(secondAddress + "/api/accounts",{headers:{cookie:secondCookie}})).json();
   assert.equal(accounts.length, 1);
   assert.equal(accounts[0].name, "Pilot account");
   assert.equal(existsSync(join(resource, "app/data")), false);
@@ -210,6 +226,16 @@ test("the delivered ZIP runs after relocation with bundled Node, persistent data
   assert.equal(spawnSync("/usr/bin/ditto", ["-x", "-k", join(output, archives[0]), replacement]).status, 0);
   const third = launch(t, join(replacement, "Financial Life.app/Contents/Resources"), data, bound.port, { PATH: "/usr/bin:/bin" });
   const thirdAddress = await third.ready();
-  assert.equal((await (await fetch(thirdAddress + "/api/accounts")).json())[0].name, "Pilot account");
+  assert.equal((await (await fetch(thirdAddress + "/api/accounts",{headers:{cookie:await unlock(thirdAddress)}})).json())[0].name, "Pilot account");
   await third.quit();
+});
+
+test('launcher never logs capability URLs',{skip:!supported},async t=>{
+ const {resource,data}=resources(t);
+ const capability='f'.repeat(64);
+ writeFileSync(join(resource,'app/apps/api/src/access-cli.ts'),`process.stdout.write('http://127.0.0.1:3000/#capability=${capability}&purpose=setup\\n');`);
+ const server=launch(t,resource,data);await server.ready();server.child.stdin.write('setup\n');
+ await until(()=>server.output().includes('ACCESS_URL:'),'The private command pipe did not return a URL');
+ assert.equal(readFileSync(join(data,'server.log'),'utf8').includes(capability),false);
+ await server.quit();
 });

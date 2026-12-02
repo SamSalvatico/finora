@@ -34,6 +34,12 @@ struct ServerProcessTests {
         input.setEventHandler {
             var bytes = [UInt8](repeating: 0, count: 100)
             let count = read(STDIN_FILENO, &bytes, bytes.count)
+            let command = String(decoding: bytes.prefix(max(0, count)), as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)
+            if ["setup", "recover"].contains(command) {
+                do { print("ACCESS_URL:\(try server.accessURL(purpose: command).absoluteString)"); fflush(stdout) }
+                catch { print("ACCESS_ERROR"); fflush(stdout) }
+                return
+            }
             if count <= 0 || String(decoding: bytes.prefix(max(0, count)), as: UTF8.self).contains("quit") {
                 input.cancel()
                 server.stop()
