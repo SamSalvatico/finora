@@ -1,0 +1,98 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { spawn } from "node:child_process";
+import { once } from "node:events";
+import { mkdtempSync, rmSync } from "node:fs";
+import { createServer } from "node:net";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { openDatabase } from "@financial-life/data/node/db";
+import type { TestContext } from "node:test";
+
+const entry = fileURLToPath(new URL("../apps/api/src/index.ts", import.meta.url));
+
+function start(t: TestContext, database: string, port = 0) {
+  const child = spawn(process.execPath, [entry], {
+    cwd: tmpdir(),
+    env: { ...process.env, PORT: String(port), FINANCIAL_LIFE_DB: database, FINANCIAL_LIFE_LAUNCHER: "1" },
+    stdio: ["pipe", "pipe", "pipe"],
+  });
+  let output = "", errors = "";
+  const exited = once(child, "exit");
+  child.stdout.on("data", chunk => { output += chunk; });
+  child.stderr.on("data", chunk => { errors += chunk; });
+  t.after(async () => {
+    if (child.exitCode === null && child.signalCode === null) child.kill("SIGKILL");
+    await exited;
+  });
+  async function ready() {
+    const deadline = Date.now() + 5000;
+    while (Date.now() < deadline) {
+      const match = output.match(/Financial Life: (http:\/\/127\.0\.0\.1:\d+)/);
+      if (match) return match[1];
+      assert.equal(child.exitCode, null, errors);
+      await new Promise(resolve => setTimeout(resolve, 20));
+    }
+    assert.fail(`Server did not become ready: ${errors}`);
+  }
+  return { child, exited, ready, output: () => output, errors: () => errors };
+}
+
+async function within<T>(promise: Promise<T>, milliseconds = 3000): Promise<T> {
+  let timer: ReturnType<typeof setTimeout>;
+  try {
+    return await Promise.race([promise, new Promise<never>((_, reject) => {
+      timer = setTimeout(() => reject(new Error("The owned server did not stop")), milliseconds);
+    })]);
+  } finally { clearTimeout(timer!); }
+}
+
+test("launcher readiness reports the owned server's actual listening address", async t => {
+  const directory = mkdtempSync(join(tmpdir(), "desktop-runtime-"));
+  t.after(() => rmSync(directory, { recursive: true, force: true }));
+  const server = start(t, join(directory, "financial-life.sqlite"));
+  const address = await server.ready();
+  assert.notEqual(new URL(address).port, "0");
+  assert.deepEqual(await (await fetch(address + "/api/health")).json(), { status: "ok" });
+  server.child.kill("SIGTERM");
+  assert.deepEqual(await within(server.exited), [0, null]);
+});
+
+test("losing the launcher pipe closes SQLite and preserves financial state across restart", async t => {
+  const directory = mkdtempSync(join(tmpdir(), "desktop-disconnect-"));
+  t.after(() => rmSync(directory, { recursive: true, force: true }));
+  const path = join(directory, "financial-life.sqlite");
+  const first = start(t, path);
+  await first.ready();
+  first.child.stdin.end();
+  assert.deepEqual(await within(first.exited), [0, null]);
+  const db = openDatabase(path);
+  db.exec("CREATE TABLE desktop_persistence_check (value TEXT); INSERT INTO desktop_persistence_check VALUES ('retained')");
+  db.close();
+  const second = start(t, path);
+  await second.ready();
+  second.child.kill("SIGTERM");
+  assert.deepEqual(await within(second.exited), [0, null]);
+  const reopened = openDatabase(path);
+  try {
+    assert.deepEqual(reopened.prepare("SELECT value FROM desktop_persistence_check").get(), { value: "retained" });
+    assert.equal(reopened.pragma("integrity_check", { simple: true }), "ok");
+  } finally { reopened.close(); }
+});
+
+test("an occupied port exits without reporting readiness or stopping the other listener", async t => {
+  const directory = mkdtempSync(join(tmpdir(), "desktop-port-"));
+  t.after(() => rmSync(directory, { recursive: true, force: true }));
+  const listener = createServer();
+  await new Promise<void>(resolve => listener.listen(0, "127.0.0.1", resolve));
+  t.after(() => new Promise<void>(resolve => listener.close(() => resolve())));
+  const address = listener.address();
+  assert.ok(address && typeof address !== "string");
+  const server = start(t, join(directory, "financial-life.sqlite"), address.port);
+  const [code] = await within(server.exited);
+  assert.notEqual(code, 0);
+  assert.match(server.errors(), /EADDRINUSE/);
+  assert.doesNotMatch(server.output(), /Financial Life: http/);
+  assert.equal(listener.listening, true);
+});

@@ -18,11 +18,27 @@ const app = buildApp({
     ? ["http://127.0.0.1:5173", "http://localhost:5173"]
     : [],
 });
-await app.listen({ port, host: "127.0.0.1" });
-console.log(`Financial Life: http://127.0.0.1:${port}`);
-for (const signal of ["SIGINT", "SIGTERM"] as const)
-  process.once(signal, async () => {
-    await app.close();
-    db.close();
-    process.exit(0);
-  });
+let closing: Promise<void> | undefined;
+function close() {
+  return closing ??= (async () => {
+    try { await app.close(); }
+    finally { db.close(); }
+  })();
+}
+function shutdown() {
+  void close().then(() => process.exit(0), () => process.exit(1));
+}
+for (const signal of ["SIGINT", "SIGTERM"] as const) process.on(signal, shutdown);
+if (process.env.FINANCIAL_LIFE_LAUNCHER === "1") {
+  // The launcher owns this pipe. Its unexpected exit must not leave a server behind.
+  process.stdin.once("end", shutdown);
+  process.stdin.once("error", shutdown);
+  process.stdin.resume();
+}
+try {
+  const address = await app.listen({ port, host: "127.0.0.1" });
+  if (!closing) console.log(`Financial Life: ${address}`);
+} catch (error) {
+  await close();
+  throw error;
+}
