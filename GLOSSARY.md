@@ -173,6 +173,9 @@ _Avoid_: Realized profit/loss, gross proceeds
 The portion of a holding's remaining purchase cost attributable to the sold or redeemed quantity, using weighted-average cost.
 _Avoid_: Sale value, net disposal proceeds
 
+**Estimated sale tax**:
+A projection of the tax on a recorded sale. It uses net disposal proceeds, the allocated purchase cost, and the current sale tax rate.
+
 **Realized profit/loss percentage**:
 Realized profit/loss expressed as a percentage of the purchase cost allocated to the included disposals.
 It is not annualized and is unavailable when allocated purchase cost is zero.
