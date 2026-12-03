@@ -153,7 +153,7 @@ The same visual language serves the responsive web application and native Androi
 This reference replaces The Calm Ledger visual rules. The frontmatter records implemented tokens. Web typography sizes use rem; native uses React Native Paper platform type roles.
 
 Sources: `apps/web/src/styles.css`, `apps/web/src/App.tsx`, `apps/web/src/Entry.tsx`, `apps/mobile/src/theme.ts`, and native components and screens.
-The [Signal direction contract](signal-contract.md) records the approved direction. The [initial specification](../docs/design.md) remains historical.
+The [Signal direction contract](signal-contract.md) records the approved direction.
 
 ## Colors
 

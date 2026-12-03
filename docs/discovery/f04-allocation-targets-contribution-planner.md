@@ -210,14 +210,14 @@ Also verify these agreed behaviors:
 - Changes in unrelated report filters do not alter the planner's saved scope or calculation.
 - Category budgets leave instrument selection, quantities, actual execution prices, and fees to the user's separate trade-entry workflow.
 
-## Current behavior relevant to discovery
+## Behavior before implementation
 
-- [Allocation grouping](../../client/report-data.ts) supports exposure, asset type, account, and instrument. Zero-quantity holdings are excluded.
-- [Exposure categories](../../shared/contracts.ts) are Unspecified, Equity, Government bonds, Corporate bonds, Money market, Mixed, and Other.
+- Allocation grouping supports exposure, asset type, account, and instrument. Zero-quantity holdings are excluded.
+- Exposure categories are Unspecified, Equity, Government bonds, Corporate bonds, Money market, Mixed, and Other.
 - Each instrument has one current exposure classification. There is no breakdown of an instrument's underlying exposures.
-- [Reports](../../client/Reports.tsx) value allocations at To and can filter accounts and asset types. Cash inclusion is a separate setting.
+- Reports value allocations at To and can filter accounts and asset types. Cash inclusion is a separate setting.
 - Missing values, a nonpositive total, or negative selected component values make current allocation percentages unavailable.
-- [Instrument metadata](../../shared/contracts.ts) has no lot size, minimum investment, quantity increment, fee schedule, or tradability fields.
+- Instrument metadata has no lot size, minimum investment, quantity increment, fee schedule, or tradability fields.
 - Existing transaction entry supports positive decimal quantities and per-unit or percentage-of-nominal quotations; this does not establish broker execution constraints.
 - No saved target configuration or contribution planner is implemented.
 

@@ -71,6 +71,4 @@ The normal package's Google registration and physical-device flow require owner 
 
 These checks exercise the financial interface. The completed probe cancellation and revocation checks do not need to be repeated. Do not enroll personal records until the owner chooses to do so.
 
-## Implemented simplification
-
-The [agreed design](drive-sync-simplification-request.md) removes connection-file transfer and separate enrollment controls. The app retains the encrypted batch protocol, conflict handling, generation decisions, and local recovery exports. Development authorization probes remain available for troubleshooting.
+For development troubleshooting, see the [Drive authorization probe guide](drive-sync-setup.md).

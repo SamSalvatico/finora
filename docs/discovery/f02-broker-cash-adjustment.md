@@ -186,14 +186,14 @@ Also verify these agreed behaviors:
 - Report table filters remain display-only and do not change cash calculations.
 - Existing accounts without linked adjustments retain their previous cash valuation behavior.
 
-## Current behavior relevant to discovery
+## Behavior before implementation
 
-- [Cash records](../../shared/contracts.ts) are absolute balance observations with an account, date, and balance. They have no transaction link.
-- [The database](../../server/migrations/001-initial.sql) permits one cash snapshot per account and date.
-- [Reports](../../server/reports.ts) carry forward the latest eligible snapshot without applying transaction amounts. Missing snapshots make cash unknown.
-- Reports describe end-of-day values and have no intraday ordering between transactions and snapshots. See [the current design](../design.md).
+- Cash records are absolute balance observations with an account, date, and balance. They have no transaction link.
+- The database permits one cash snapshot per account and date.
+- Reports carry forward the latest eligible snapshot without applying transaction amounts. Missing snapshots make cash unknown.
+- Reports describe end-of-day values and have no intraday ordering between transactions and snapshots.
 - Accounts can disable cash tracking while retaining investment holdings and stored cash observations.
-- [Manual saves](../../server/records.ts) save transaction rows and missing daily prices atomically. They currently write no cash and have no durable request receipt for retrying an uncertain save.
+- The app saves transaction rows and missing daily prices in one operation. It writes no cash and keeps no request receipt for retries.
 - Existing cash validation permits negative balances. Transaction validation requires an existing account but does not restrict the account to a broker.
 
 ## Final review

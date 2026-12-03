@@ -234,13 +234,13 @@ Also verify these agreed behaviors:
 - Forecast events must not imply that income, principal, or broker cash was actually received.
 - F01–F04 have completed discovery and await implementation planning; their requirements do not imply implemented functionality.
 
-## Current behavior relevant to discovery
+## Behavior before implementation
 
-- [Instrument metadata](../../shared/contracts.ts) has no maturity, coupon, payment-date, entitlement-date, redemption-price, or face-value-per-unit fields.
+- Instrument metadata has no maturity, coupon, payment-date, entitlement-date, redemption-price, or face-value-per-unit fields.
 - Percentage quotations treat holding quantity as nominal amount; per-unit quotations treat quantity as units. Bonds can use either convention.
-- [Holding replay](../../server/finance.ts) reconstructs dated quantities per instrument and account from recorded purchases, sales, and redemptions.
+- Holding replay reconstructs dated quantities per instrument and account from recorded purchases, sales, and redemptions.
 - Transactions have one date, with no separate settlement date. A same-day redemption can reduce the end-of-day quantity to zero.
-- [CSV imports](../../shared/imports.ts) support existing records and metadata, but no bond schedule records.
+- CSV imports support existing records and metadata, but no bond schedule records.
 - There are no implemented payment forecasts, confirmation links, entitlement rules, or reminder services.
 - F03's approved income model records actual net EUR receipts. Actual settlement totals can include embedded coupons without a separate breakdown.
 

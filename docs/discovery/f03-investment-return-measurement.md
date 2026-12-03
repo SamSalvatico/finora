@@ -213,12 +213,12 @@ Also verify these agreed behaviors:
 - [F02](f02-broker-cash-adjustment.md) defines optional broker cash estimates. Those adjustments do not identify external contributions or withdrawals.
 - F01 and F02 have completed discovery and await implementation planning. Their approved requirements do not imply implemented functionality.
 
-## Current behavior relevant to discovery
+## Behavior before implementation
 
-- [Transactions](../../shared/contracts.ts) record one date, purchase/sale/redemption, quantity, quote, fee, and optional actual settlement total.
+- Transactions record one date, purchase/sale/redemption, quantity, quote, fee, and optional actual settlement total.
 - There are no separate income, transfer, external contribution/withdrawal, or opening-position records in the implemented contracts.
-- [Holdings](../../server/finance.ts) start at zero and replay recorded trades; overselling is rejected.
-- [Reports](../../server/reports.ts) use the latest recorded price on or before each report date. Price observations carry forward with their source dates.
+- Holdings start at zero and replay recorded trades; overselling is rejected.
+- Reports use the latest recorded price on or before each report date. Price observations carry forward with their source dates.
 - Current wealth comparisons use inclusive end-of-day endpoint values. F03 period boundaries must be specified separately to avoid counting a boundary-day trade twice.
 - [Imported EODHD prices](../adr/0005-use-unadjusted-close-for-imported-price-observations.md) use unadjusted close.
 - No XIRR or other investment-return solver is implemented.

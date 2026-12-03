@@ -11,13 +11,11 @@
 | Drive sync | Existing OAuth client IDs and redirects, folder name and discovery rules, `financialLifeSync`, `financialLifeDataset`, and protocol identifiers. Existing Drive folders can still appear as **Financial Life**. |
 | Development | The `@financial-life/*` workspace namespace, environment variables, existing dataset paths and API endpoints, and idempotent native privacy patch markers and symbols. |
 
-The old identity kit, naming research, past decisions, and earlier verification screenshots retain their original labels.
-
 ## Owner actions
 
 - In the existing Google Cloud project, update the OAuth consent display name and logo. Review the support and privacy links. Follow Google's verification and publication process for a production branding update. Preserve the client IDs, redirect settings, and grants. [Google branding verification](https://developers.google.com/identity/verification/authentication-verification)
 - Review the release listings and replace old titles, screenshots, and download labels for the next release. Release pages were unavailable in the public check. The repository remote and support links still point to `SamSalvatico/finora`.
-- Confirm the repository and domain decisions before changing the remote, publishing, or purchasing a domain. The [naming research](../naming-research.md) records the registry check. Registrar purchase availability and trademark registers are still unchecked.
+- Confirm the repository and domain decisions before changing the remote, publishing, or purchasing a domain. The [brand guide](README.md#name-selection) records the original registry check.
 
 ## Verification
 

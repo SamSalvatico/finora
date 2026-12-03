@@ -131,13 +131,13 @@ Also verify these agreed behaviors:
 - Separately recorded income is excluded, while components embedded in recorded settlement totals remain reflected in the result.
 - The report calculates from recorded transactions without changing cash snapshots, price observations, or source transactions.
 
-## Current behavior relevant to discovery
+## Behavior before implementation
 
 - [The existing cost decision](../adr/0002-weighted-average-purchase-cost.md) defines weighted-average cost per instrument and broker account, including purchase fees.
-- [Holding calculations](../../server/finance.ts) remove attributable cost on a disposal but do not calculate its proceeds or realized profit/loss.
+- Holding calculations remove attributable cost on a disposal but do not calculate its proceeds or realized profit/loss.
 - A recorded actual settlement total already includes the transaction fee. See [the glossary](../../GLOSSARY.md).
-- [Reports](../../server/reports.ts) calculate from current source records. End-date valuations currently exclude accounts outside their tracking dates.
-- Edits, deletions, and changes to transaction order are validated against the resulting transaction history in [record handling](../../server/records.ts).
+- Reports calculate from current source records. End-date valuations currently exclude accounts outside their tracking dates.
+- Edits, deletions, and changes to transaction order are validated against the resulting transaction history in record handling.
 - [Table filters](../adr/0006-keep-table-filters-separate-from-report-calculations.md) change visible rows without changing report calculations.
 
 ## Final review

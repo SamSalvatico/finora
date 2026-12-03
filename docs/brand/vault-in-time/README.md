@@ -4,9 +4,15 @@
 
 **Your financial history, kept close.** See how cash and investments change over time across banks and brokers. The app keeps records on the device. Google Drive sync is optional.
 
-Use **Vault In Time** in full labels and **VIT** in compact headers. Use `vault-in-time` in new technical paths and filenames. The [naming decision](../naming-research.md) records the selection.
+Use **Vault In Time** in full labels and **VIT** in compact headers. Use `vault-in-time` in new technical paths and filenames.
 
 The Minted Moment coin retains its engraved clock hands and five rim grooves. The new wordmark matches the original identity's geometric forms, flat terminals, single-storey a, and square i dot. The SVGs use outlined letters. Interface text uses the web system stack and Android's platform type roles.
+
+## Name selection
+
+Vault In Time keeps the original phrasing and suggests a private view of how cash and investments change over time. Other personal finance products already used the Finora name.
+
+On 3 December 2026, the search found no exact match for `vault-in-time` in personal finance. Google Registry returned no registration record for `vault-in-time.app` on that date. Registrar purchase availability and trademark registers were outside the check.
 
 ## Artwork
 
@@ -34,4 +40,4 @@ The `-black.svg` and `-white.svg` variants work in one colour. Leave at least on
 - [Android](icons/android/) contains the launcher icon, adaptive foreground, and monochrome foreground. Signal Yellow is the adaptive background. The foreground stays within Android's icon safe area.
 - [macOS](icons/macos/) contains the rounded tile master and the ICNS packaged in the app bundle.
 
-The [Finora kit](../finora/minted-moment/README.md) records the earlier identity. The [rollout notes](rollout.md) list compatibility identifiers and owner actions.
+The [Finora identity record](../finora/minted-moment/README.md) preserves the Minted Moment artwork. The [rollout notes](rollout.md) list compatibility identifiers and owner actions.

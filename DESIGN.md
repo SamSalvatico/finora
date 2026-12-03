@@ -167,5 +167,4 @@ Map: apps/web/src/App.tsx
 Map: apps/web/src/Entry.tsx
 Map: apps/mobile/src/theme.ts
 Map: .impeccable/signal-contract.md
-Map: docs/design.md
 Full: .impeccable/design-full.md (read a section when you need its detail)

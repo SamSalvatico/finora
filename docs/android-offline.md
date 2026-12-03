@@ -76,8 +76,6 @@ adb shell am start -W -a android.intent.action.VIEW \
 
 The normal APK excludes the verification entry point and fixture from its JavaScript bundle. The check APK emits fictional backup data to logs for desktop round-trip validation. Do not adapt that logging to the personal database.
 
-Verification results and APK identity are recorded below after the local build and emulator checks finish.
-
 ## Physical Pixel checks
 
 These checks require the phone and its owner. Emulator evidence cannot replace them.
@@ -89,34 +87,7 @@ These checks require the phone and its owner. Emulator evidence cannot replace t
 - Export through Android sharing, then import that file on desktop. Compare retained desktop-only records and review evidence.
 - Save the local EODHD credential. Restart, fetch a valid EUR listing/date, inspect the quote, and save it separately. Verify a failed or disconnected request changes no saved price.
 - Check the keyboard, Back gesture, display cutout, navigation bar, dark theme and large font settings.
+- Check chart gestures, motion and performance on the phone. Use TalkBack to check the chart controls and date pickers.
 - Install a rebuilt APK with the same signing key using an upgrade. Confirm records and the local provider credential remain.
 
 For optional encrypted Google Drive sync, see the [setup guide and remaining device checks](google-drive-product-setup.md).
-
-## Verification results — 2026-11-30
-
-- Node/API tests: **247 passed**, including financial parity, complete backup round trips, invalid histories, nested rollback, stale requests, document root validation, provider deadlines and Hermes-compatible arrays.
-- Browser tests: **98 passed** after shared allocation extraction. Production desktop build passed.
-- Root and mobile type checks, Expo version checks, Android Metro export and frozen installation passed.
-- Real native driver: Android 16 / API 36 emulator, ARM64, 1080×2400 at 420 dpi. Every populated portable table and the holdings report matched the fictional desktop fixture.
-- The actual Android export validated and restored on desktop. All 20 tables and historical review completion evidence survived.
-- Native SecureStore, negative cash snapshots, weighted-average cost, duplicate save retry, nested rollback and restore retry passed.
-- Force-stop during an unfinished replacement preserved the previous complete dataset, recovery copy and durable not-applied receipt after restart.
-- Standalone UI: Android document picker import, explicit confirmation, correct overview, dirty-form Back/discard, preserved record collection and offline force-stop/restart passed.
-- Native screenshots cover light theme, dark theme, 1.3 font scale, keyboard insets, quote review and replacement confirmation. Physical Pixel and live EODHD checks remain unperformed.
-
-The verification entry point and Node-only data modules are absent from the normal APK's Metro source map. The normal APK opens the financial Overview, rather than the native verification screen.
-
-See [native test output](android-verification/native-results.txt), [overview](android-verification/overview-light.png), [large-text holdings](android-verification/holdings-dark-large.png), [keyboard](android-verification/editor-keyboard-light.png), and [replacement confirmation](android-verification/import-confirmation-light.png).
-
-The first native test exposed missing ES2023 array methods in Hermes. Shared code now uses equivalent copying sorts. Review also led to shared allocation calculations, renewed listing acknowledgement after edits, stale request guards, full provider deadlines, and rejection of document roots that could select internal actions. Focused regression tests cover these corrections.
-
-## Delivery APK identity
-
-- File used for this check: `apps/mobile/artifacts/financial-life.apk` (approximately 24 MiB, ARM64).
-- Application ID: `app.financiallife.companion`; version `0.1.0`, version code `1`.
-- SHA-256: `2dd05a123a6925c461b50dd362d8f9d64ee0ad9de0c0f05e002d03b711546ea1`.
-- Signing certificate SHA-256: `f14e80d43781105891cebe7019c51b57ae3746d31eda334ba270e0ea6fcb40ee`.
-- Android APK signature verification passed. An upgrade installation on the emulator retained the imported dataset.
-
-The build script declares its verification-entry environment flag as a Gradle bundle-task input. Switching between check and personal builds invalidates the embedded bundle. The delivery source map was checked against all current mobile source files and contains no verification fixture, verification entry point or Node data module.
