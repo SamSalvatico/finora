@@ -1,6 +1,6 @@
 {
   "schemaVersion": 2,
-  "generatedAt": "2026-12-02T16:48:34.385017Z",
+  "generatedAt": "2026-12-03T17:34:03.279Z",
   "title": "Design System: Vault In Time",
   "extensions": {
     "colorMeta": {
@@ -684,7 +684,7 @@
       "kind": "button",
       "description": "The main action for the current step.",
       "html": "<button class=\"ds-primary\">Save transaction</button>",
-      "css": ".ds-primary {font-family:var(--font-body,-apple-system,BlinkMacSystemFont,\"Segoe UI\",sans-serif);border-radius:var(--radius-control,10px);padding:8px 13px;border:1px solid var(--brand,#f4d53f);background:var(--brand,#f4d53f);color:var(--graphite,#20232b);font-weight:600;cursor:pointer;} .ds-primary:hover,.ds-primary:active {background:#e5c62c;border-color:#e5c62c;} .ds-primary:focus-visible {outline:var(--focus-ring,3px solid #7655c8);outline-offset:var(--focus-offset,3px);}",
+      "css": ".ds-primary {font:600 1rem/1.3 var(--font-body,-apple-system,BlinkMacSystemFont,\"Segoe UI\",sans-serif);border-radius:var(--radius-control,10px);padding:var(--space-2,0.5rem) 0.8rem;border:1px solid var(--brand,#f4d53f);background:var(--brand,#f4d53f);color:var(--graphite,#20232b);cursor:pointer;} .ds-primary:hover,.ds-primary:active {background:var(--brand-hover,#e5c62c);border-color:var(--brand-hover,#e5c62c);} .ds-primary:focus-visible {outline:var(--focus-ring,3px solid #7655c8);outline-offset:var(--focus-offset,3px);}",
       "refersTo": "button-primary"
     },
     {
@@ -692,7 +692,7 @@
       "kind": "button",
       "description": "Contrasting Add action inside a yellow task band.",
       "html": "<button class=\"ds-on-band\">Add transaction</button>",
-      "css": ".ds-on-band {font-family:var(--font-body,-apple-system,BlinkMacSystemFont,\"Segoe UI\",sans-serif);background:var(--graphite,#20232b);color:#fff;border:1px solid var(--graphite,#20232b);border-radius:10px;padding:8px 13px;cursor:pointer;} .ds-on-band:hover,.ds-on-band:active {background:#353944;} .ds-on-band:focus-visible {outline:var(--focus-ring,3px solid #7655c8);outline-offset:var(--focus-offset,3px);}",
+      "css": ".ds-on-band {font:600 1rem/1.3 var(--font-body,-apple-system,BlinkMacSystemFont,\"Segoe UI\",sans-serif);background:var(--graphite,#20232b);color:#fff;border:1px solid var(--graphite,#20232b);border-radius:var(--radius-control,10px);padding:var(--space-2,0.5rem) 0.8rem;cursor:pointer;} .ds-on-band:hover,.ds-on-band:active {background:#353944;border-color:#353944;} .ds-on-band:focus-visible {outline:var(--focus-ring,3px solid #7655c8);outline-offset:var(--focus-offset,3px);}",
       "refersTo": "button-on-band"
     },
     {
@@ -701,7 +701,7 @@
       "refersTo": "button-secondary",
       "description": "Configuration, selection, or cancellation.",
       "html": "<button class=\"ds-secondary\">Configure instruments</button>",
-      "css": ".ds-secondary {font-family:var(--font-body);border-radius:var(--radius-control);padding:var(--space-2) 0.8rem;border:1px solid var(--control-border);cursor:pointer;background:var(--surface);color:var(--ink);} .ds-secondary:hover {background:var(--hover);border-color:var(--border-hover);} .ds-secondary:active {background:var(--active);} .ds-secondary:focus-visible {outline:var(--focus-ring);outline-offset:var(--focus-offset);}"
+      "css": ".ds-secondary {font:400 1rem/1.3 var(--font-body,-apple-system,BlinkMacSystemFont,\"Segoe UI\",sans-serif);border-radius:var(--radius-control,10px);padding:var(--space-2,0.5rem) 0.8rem;border:1px solid var(--control-border,#aab1bf);cursor:pointer;background:var(--surface,#fff);color:var(--ink,#20232b);} .ds-secondary:hover {background:var(--hover,#f5f6f8);border-color:var(--border-hover,#646e80);} .ds-secondary:active {background:var(--active,#e7e9ee);} .ds-secondary:focus-visible {outline:var(--focus-ring,3px solid #7655c8);outline-offset:var(--focus-offset,3px);}"
     },
     {
       "name": "Text field",
@@ -709,21 +709,21 @@
       "refersTo": "input",
       "description": "Compact label with a regular-weight value.",
       "html": "<label class=\"ds-field\">Instrument name<input value=\"Global equity ETF\"></label>",
-      "css": ".ds-field {display:grid;gap:0.35rem;font-family:var(--font-body);font-size:var(--text-label);font-weight:var(--weight-label);color:var(--ink);} .ds-field input {font:400 var(--text-small) / var(--leading-body) var(--font-body);padding:0.55rem 0.6rem;border:1px solid var(--control-border);border-radius:var(--radius-input);background:var(--surface);color:var(--ink);} .ds-field input:hover {border-color:var(--border-hover);} .ds-field input:focus-visible {outline:var(--focus-ring);outline-offset:var(--focus-offset);}"
+      "css": ".ds-field {display:grid;gap:0.35rem;font:var(--weight-label,600) var(--text-label,0.83rem)/var(--leading-body,1.5) var(--font-body,-apple-system,BlinkMacSystemFont,\"Segoe UI\",sans-serif);color:var(--ink,#20232b);} .ds-field input {min-width:0;font:400 var(--text-small,0.88rem)/var(--leading-body,1.5) var(--font-body,-apple-system,BlinkMacSystemFont,\"Segoe UI\",sans-serif);padding:0.55rem 0.6rem;border:1px solid var(--control-border,#aab1bf);border-radius:var(--radius-input,10px);background:var(--surface,#fff);color:var(--ink,#20232b);} .ds-field input:hover {border-color:var(--border-hover,#646e80);} .ds-field input:focus-visible {outline:var(--focus-ring,3px solid #7655c8);outline-offset:var(--focus-offset,3px);}"
     },
     {
       "name": "Provider disclosure",
       "kind": "custom",
       "description": "Optional EODHD configuration with a visible summary.",
       "html": "<details class=\"ds-provider\"><summary>EODHD provider · Optional automatic pricing</summary><p>Set the ticker and exchange, then confirm the quotation convention.</p></details>",
-      "css": ".ds-provider {font-family:var(--font-body);color:var(--muted);border-block:1px solid var(--border);font-size:var(--text-small);} .ds-provider summary {padding:0.6rem 0;color:var(--accent);font-weight:var(--weight-label);cursor:pointer;} .ds-provider summary:hover {color:var(--accent-hover);} .ds-provider summary:focus-visible {outline:var(--focus-ring);outline-offset:var(--focus-offset);}"
+      "css": ".ds-provider {font:400 var(--text-small,0.88rem)/var(--leading-body,1.5) var(--font-body,-apple-system,BlinkMacSystemFont,\"Segoe UI\",sans-serif);color:var(--muted,#596171);border-block:1px solid var(--border,#e1e4ea);} .ds-provider summary {padding:0.6rem 0;color:var(--accent,#303743);font-weight:var(--weight-label,600);cursor:pointer;} .ds-provider summary:hover {color:var(--accent-hover,#20232b);} .ds-provider summary:focus-visible {outline:var(--focus-ring,3px solid #7655c8);outline-offset:var(--focus-offset,3px);}"
     },
     {
       "name": "Selected navigation",
       "kind": "nav",
       "description": "A labelled destination on the graphite navigation surface.",
-      "html": "<nav class=\"ds-nav\"><button aria-current=\"page\">Transactions</button></nav>",
-      "css": ".ds-nav {font-family:var(--font-body,-apple-system,BlinkMacSystemFont,\"Segoe UI\",sans-serif);padding:18px;background:var(--graphite,#20232b);} .ds-nav button {padding:12px 14px;border:0;border-radius:12px;background:var(--brand,#f4d53f);color:var(--graphite,#20232b);font-weight:650;cursor:pointer;} .ds-nav button:hover {background:#e5c62c;} .ds-nav button:focus-visible {outline:var(--focus-ring,3px solid #7655c8);outline-offset:var(--focus-offset,3px);}",
+      "html": "<nav class=\"ds-nav\" aria-label=\"Main navigation\"><p>Records</p><button aria-current=\"page\">Transactions</button><button>Cash snapshots</button></nav>",
+      "css": ".ds-nav {font-family:var(--font-body,-apple-system,BlinkMacSystemFont,\"Segoe UI\",sans-serif);padding:28px 18px;background:var(--graphite,#20232b);} .ds-nav p {margin:0 0.7rem 8px;color:#adb2c0;font-size:var(--text-caption,0.78rem);} .ds-nav button {display:block;width:100%;margin:0.2rem 0;padding:12px 14px;border:1px solid transparent;border-radius:12px;background:transparent;color:#d9dce5;font-family:inherit;font-size:0.9rem;line-height:1.3;text-align:left;cursor:pointer;} .ds-nav button:hover {background:#353944;} .ds-nav button[aria-current=page] {background:var(--brand,#f4d53f);color:var(--graphite,#20232b);font-weight:var(--weight-heading,650);} .ds-nav button:focus-visible {outline:var(--focus-ring,3px solid #7655c8);outline-offset:var(--focus-offset,3px);}",
       "refersTo": "navigation-selected"
     },
     {
@@ -745,8 +745,8 @@
       "name": "Valuation surface",
       "kind": "custom",
       "description": "Native Overview uses a yellow surface in light and dark modes.",
-      "html": "<section class=\"ds-valuation\"><p>Tracked financial assets</p><strong>125,640.00 EUR</strong><p>Investments · Cash</p></section>",
-      "css": ".ds-valuation {font-family:var(--font-body,-apple-system,BlinkMacSystemFont,\"Segoe UI\",sans-serif);padding:22px;border-radius:16px;background:#f4d53f;color:#20232b;} .ds-valuation p {margin:0 0 12px;} .ds-valuation strong {font-size:2rem;font-weight:700;font-variant-numeric:tabular-nums;display:block;margin-bottom:12px;}"
+      "html": "<section class=\"ds-valuation\"><h3>Tracked financial assets</h3><strong>125,640.00 EUR</strong><dl><div><dt>Investments</dt><dd>110,640.00 EUR</dd></div><div><dt>Cash</dt><dd>15,000.00 EUR</dd></div></dl></section>",
+      "css": ".ds-valuation {display:grid;gap:8px;font-family:Roboto,system-ui,sans-serif;padding:18px;border-radius:16px;background:#f4d53f;color:#20232b;} .ds-valuation h3 {margin:0;font-size:16px;line-height:24px;font-weight:500;} .ds-valuation strong {font-size:32px;line-height:40px;font-weight:700;font-variant-numeric:tabular-nums;} .ds-valuation dl {display:flex;flex-wrap:wrap;gap:20px;margin:0;} .ds-valuation dl div {display:grid;gap:2px;} .ds-valuation dt {font-size:12px;line-height:16px;} .ds-valuation dd {margin:0;font-size:14px;line-height:20px;font-variant-numeric:tabular-nums;}"
     }
   ],
   "narrative": {
@@ -761,7 +761,7 @@
     "rules": [
       {
         "name": "The Meaning Rule",
-        "body": "Brand yellow identifies tasks and selection. It never proves that a valuation is complete, current, or successful.",
+        "body": "Brand yellow identifies tasks, selection, and the ending value marker in Reports. It never proves that a valuation is complete, current, or successful.",
         "section": "colors"
       },
       {
