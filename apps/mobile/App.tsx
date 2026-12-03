@@ -77,20 +77,15 @@ function Companion(){
 
   return <View style={[styles.grow,{backgroundColor:theme.colors.background}]}>
     {edit&&<View style={{flex:1,paddingBottom:insets.bottom}}><Editor db={db} request={edit} onClose={()=>setEdit(null)} onSaved={()=>{setEdit(null);changed();}}/></View>}
-    <View style={[styles.grow,edit?{display:'none'}:undefined]}>
-    <Appbar.Header elevated={false} style={{backgroundColor:theme.colors.background}}>
-      {isSettingsPage && <Appbar.BackAction accessibilityLabel="Back to Settings" onPress={() => navigate('settings')} />}
-      {!isSettingsPage && <View accessible accessibilityLabel="Vault In Time" style={{flexDirection:'row',alignItems:'center',gap:4,marginLeft:16,marginRight:8}}>
-        <Image source={brandSymbol} accessible={false} style={{width:28,height:28}} resizeMode="contain" />
-        <Text variant="labelMedium">VIT</Text>
-      </View>}
-      <Appbar.Content title={isSettingsPage ? settingsTitles[screen] : routes[index].title} />
-      {!isSettingsPage && screen !== 'settings' && <Appbar.Action icon={syncBlocked ? 'sync-alert' : 'sync'} accessibilityLabel={syncBlocked ? 'Google Drive sync needs attention' : 'Open Google Drive sync'} onPress={() => navigate('sync')} />}
-    </Appbar.Header>
+    <View style={[styles.grow,isSettingsPage?undefined:{paddingTop:insets.top},edit?{display:'none'}:undefined]}>
+    {isSettingsPage && <Appbar.Header elevated={false} style={{backgroundColor:theme.colors.background}}>
+      <Appbar.BackAction accessibilityLabel="Back to Settings" onPress={() => navigate('settings')} />
+      <Appbar.Content title={settingsTitles[screen]} />
+    </Appbar.Header>}
     <View style={{flex:1,flexDirection:'row'}}>
       {expanded&&<View style={{width:200,paddingTop:16}}>{routes.map(route=><Drawer.Item key={route.key} label={route.title} icon={route.focusedIcon} active={activeTab===route.key} onPress={()=>navigate(route.key)}/>)}</View>}
       <View style={styles.grow}>
-        <View style={[styles.grow,screen!=='overview'?{display:'none'}:undefined]}><Overview db={db} revision={revision} active={screen==='overview'&&!edit} onOpenRecords={()=>navigate('records')} onAddCash={(accountId,date)=>setEdit({kind:'cash',prefill:{accountId,date}})} onOpenPrices={(instrumentId,date)=>{setPriceRequest({instrumentId,date});setScreen('prices');}}/></View>
+        <View style={[styles.grow,screen!=='overview'?{display:'none'}:undefined]}><Overview db={db} revision={revision} active={screen==='overview'&&!edit} syncBlocked={syncBlocked} onOpenSync={()=>navigate('sync')} onOpenRecords={()=>navigate('records')} onAddCash={(accountId,date)=>setEdit({kind:'cash',prefill:{accountId,date}})} onOpenPrices={(instrumentId,date)=>{setPriceRequest({instrumentId,date});setScreen('prices');}}/></View>
         {screen==='records'&&<Records db={db} onEdit={setEdit}/>}
         {screen==='prices'&&<Prices db={db} config={config} onChanged={changed} initialInstrument={priceRequest?.instrumentId} initialDate={priceRequest?.date}/>}
         {screen==='settings'&&<Settings syncBlocked={syncBlocked} onOpen={navigate}/>}

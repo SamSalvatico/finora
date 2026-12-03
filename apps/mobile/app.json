@@ -28,6 +28,7 @@
       "expo-document-picker",
       "expo-sharing",
       "expo-dev-client",
+      "./plugins/with-native-title-disabled.cjs",
       "./plugins/with-app-privacy.cjs",
       "@react-native-community/datetimepicker"
     ],

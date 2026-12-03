@@ -35,7 +35,7 @@ test('phone Settings leads to Drive sync and file transfer and supports Back', a
       useColorScheme: () => 'light', useWindowDimensions: () => ({ width: 360 }),
     },
     'react-native-paper': {
-      Appbar: { Header: 'Header', Content: 'HeaderTitle', Action: 'HeaderAction', BackAction: 'BackAction' },
+      Appbar: { Header: 'Header', Content: 'HeaderTitle', BackAction: 'BackAction' },
       BottomNavigation: { Bar: 'BottomBar' },
       List: { Item: (props: any) => React.createElement('ListItem', props, props.right?.({})), Icon: 'ListIcon' },
       Button: 'Button', Checkbox: { Item: 'CheckboxItem' },
@@ -99,7 +99,7 @@ test('phone Settings leads to Drive sync and file transfer and supports Back', a
 
     await act(async () => { bar.props.onTabPress({ route }); });
 
-    assert.equal(title(), 'Settings');
+    assert.equal(tree.root.findAllByType('Header').length, 0);
     assert.ok(setting('App unlock'));
 
     await act(async () => { row('Google Drive sync').props.onPress(); });
@@ -111,16 +111,17 @@ test('phone Settings leads to Drive sync and file transfer and supports Back', a
     const active = tree.root.findByType('BottomBar').props.navigationState;
     assert.equal(active.routes[active.index].key, 'settings');
     await act(async () => assert.equal(hardwareBack?.(), true));
-    assert.equal(title(), 'Settings');
+    assert.ok(setting('App unlock'));
 
     await act(async () => { row('Import & export').props.onPress(); });
     assert.equal(title(), 'Import & export');
     assert.equal(tree.root.findAllByType('TransferScreen').length, 1);
     await act(async () => { tree.root.findByType('BackAction').props.onPress(); });
-    assert.equal(title(), 'Settings');
+    assert.ok(setting('App unlock'));
 
     await act(async () => { bar.props.onTabPress({ route: routes[0] }); });
-    await act(async () => { tree.root.findByType('HeaderAction').props.onPress(); });
+    assert.equal(tree.root.findAllByType('Header').length, 0);
+    await act(async () => { tree.root.findByType('Overview').props.onOpenSync(); });
     assert.equal(title(), 'Google Drive sync');
     assert.equal(setting('Automatic sync').props.value, false);
     await act(async () => { setting('Automatic sync').props.onValueChange(true); });
