@@ -51,7 +51,7 @@ test("staged production resources run the real API without checkout links or mob
       const response = await app.inject('/api/health');
       assert.equal(response.statusCode, 200);
       assert.deepEqual(response.json(), {status:'ok'});
-      assert.equal(db.pragma('user_version', {simple:true}), 13);
+      assert.equal(db.pragma('user_version', {simple:true}), 14);
       assert.equal(createBackup(db, {staleDays:7, priceDateGapDays:7}).formatVersion, 1);
     } finally {await app.close(); db.close();rmSync(directory,{recursive:true,force:true});}
   `], { cwd: join(destination, "apps/api"), env: { PATH: "/usr/bin:/bin", NODE_ENV: "production" }, encoding: "utf8" });

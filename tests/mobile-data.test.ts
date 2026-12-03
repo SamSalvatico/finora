@@ -134,7 +134,7 @@ test('in-flight quote response cannot mutate a replacement dataset',async()=>{
   }finally{db.close();}
 });
 
-test('all 20 populated desktop tables round trip through the adapter without losing evidence',()=>{
+test('all populated desktop tables round trip through the adapter without losing evidence',()=>{
   const fixture=JSON.parse(readFileSync('apps/mobile/src/native-fixture.json','utf8'));
   const db=mobile(),desktop=openDatabase(':memory:');
   try{

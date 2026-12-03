@@ -7,8 +7,8 @@ export async function unlockApp(page: Page) {
   await page.getByRole('button',{name:'Unlock',exact:true}).click();
   await expect(page.getByRole('heading',{name:'Unlock Finora',exact:true})).toBeHidden();
 }
-export async function openApp(page:Page) {
- await page.goto('/');
+export async function openApp(page:Page, path = '/') {
+ await page.goto(path);
  await expect(page.locator('h1').first()).not.toHaveText('');
  await expect.poll(async()=>await page.getByRole('heading',{name:'Unlock Finora',exact:true}).isVisible() || await page.locator('.app-interactions').isVisible()).toBe(true);
  if(await page.getByRole('heading',{name:'Unlock Finora',exact:true}).isVisible())await unlockApp(page);

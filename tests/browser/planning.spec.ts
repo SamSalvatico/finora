@@ -8,8 +8,7 @@ async function seedPlanning(request: any, suffix: string, exposure = "equity") {
   return { account, instrument };
 }
 const planning = async (page: any) => {
-  await openApp(page);
-  await page.getByRole("button", { name: "Planning", exact: true }).click();
+  await openApp(page, "/?view=planning");
   await expect(page.getByRole("heading", { name: "Planning", exact: true })).toBeVisible();
 };
 
@@ -47,10 +46,9 @@ test("saved targets drive before/after budgets independently of reports and surv
   await page.getByRole("button", { name: "Reports", exact: true }).click();
   await page.getByLabel("Report account").selectOption(account.id);
   await page.getByLabel("Include cash").uncheck();
-  await page.getByRole("button", { name: "Planning", exact: true }).click();
+  await openApp(page, "/?view=planning");
   await expect(page.getByTestId("planning-scope")).toContainText(account.name);
   await reloadApp(page);
-  await page.getByRole("button", { name: "Planning", exact: true }).click();
   await page.locator("details[data-planning=settings] > summary").click();
   await expect(page.getByLabel("Equity target (%)", { exact: true })).toHaveValue("50");
   await expect(page.getByLabel(account.name, { exact: true })).toBeChecked();
@@ -117,7 +115,6 @@ test("empty and loading settings have clear states and a working retry", async (
   const gate = new Promise<void>(resolve => finish = resolve);
   await page.route("**/api/planning", async route => { await gate; await route.continue(); });
   await reloadApp(page);
-  await page.getByRole("button", { name: "Planning", exact: true }).click();
   await expect(page.getByRole("status")).toContainText("Loading target settings");
   await page.screenshot({ path: test.info().outputPath("planning-loading.png"), fullPage: true });
   finish();
@@ -125,7 +122,6 @@ test("empty and loading settings have clear states and a working retry", async (
   await page.unroute("**/api/planning");
   await page.route("**/api/planning", route => route.abort());
   await reloadApp(page);
-  await page.getByRole("button", { name: "Planning", exact: true }).click();
   await expect(page.getByRole("alert")).toContainText("Could not reach");
   await page.unroute("**/api/planning");
   await page.getByRole("button", { name: "Retry target settings" }).click();
@@ -189,7 +185,7 @@ test("a delayed target save locks navigation until the saved scope and results u
   await expect(page.getByTestId("planning-scope")).not.toContainText(original.account.name);
   await page.getByRole("button", { name: "Reports", exact: true }).click();
   await page.getByRole("button", { name: "Menu", exact: true }).click();
-  await page.getByRole("button", { name: "Planning", exact: true }).click();
+  await openApp(page, "/?view=planning");
   await expect(page.getByTestId("planning-scope")).toContainText(replacement.account.name);
   await expect(page.getByRole("table", { name: "Allocation comparison" }).getByRole("row").filter({ has: page.getByRole("rowheader", { name: "Government bonds", exact: true }) })).toContainText("50.00");
   expect((await (await request.get("/api/planning")).json()).accountIds).toEqual([replacement.account.id]);

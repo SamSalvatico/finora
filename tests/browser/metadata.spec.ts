@@ -144,7 +144,7 @@ test("unsaved account and instrument forms survive navigation", async ({
   await page.getByRole("textbox", { name: "Institution", exact: true }).fill("Draft institution");
   await page.getByLabel("Instrument name").fill("Draft bond");
   await page.getByLabel("ISIN", { exact: true }).fill("ie00Draft123");
-  await page.getByRole("button", { name: "Prices", exact: true }).click();
+  await page.getByRole("button", { name: "Price history", exact: true }).click();
   await page.getByRole("button", { name: "Accounts & instruments" }).click();
   await expect(page.getByLabel("Account name")).toHaveValue("Draft bank");
   await expect(page.getByRole("textbox", { name: "Institution", exact: true })).toHaveValue("Draft institution");

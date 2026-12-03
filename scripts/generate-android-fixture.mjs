@@ -6,6 +6,7 @@ import { createMetadata, saveManualTransaction, saveBatch } from '@financial-lif
 import { saveIncome } from '@financial-life/data/node/income';
 import { saveBondPayment, saveBondReceipt } from '@financial-life/data/node/bonds';
 import { savePlanningConfiguration } from '@financial-life/data/node/planning';
+import { updateSaleTaxRates } from '@financial-life/data/portable/sale-tax';
 import { monthlyReview, saveReviewEvidence, decideReviewCheck, completeReviewAccount, completeMonthlyReview } from '@financial-life/data/node/reviews';
 import { previewImport, commitImport } from '@financial-life/data/node/imports';
 import { fetchPrices, reviewPrices, commitPrices } from '../apps/api/src/services/eodhd.ts';
@@ -14,7 +15,8 @@ import { holdingsAt } from '@financial-life/data/node/reports';
 const db=openDatabase(':memory:'),config={staleDays:7,priceDateGapDays:7};
 try{
   const a=createMetadata(db,'accounts',{name:'Example broker',institution:'Example bank',kind:'broker',holdsCash:true});
-  const i=createMetadata(db,'instruments',{name:'Example government bond',assetType:'bond',exposure:'government-bonds',quotation:'percentage',eodhdTicker:'EXAMPLE',eodhdExchange:'MI',eodhdQuotationConfirmed:true});
+  const i=createMetadata(db,'instruments',{name:'Example government bond',assetType:'bond',exposure:'government-bonds',quotation:'percentage',eodhdTicker:'EXAMPLE',eodhdExchange:'MI',eodhdQuotationConfirmed:true,saleTaxRateOverride:'12.5'});
+  updateSaleTaxRates(db,{bond:'26'});
   saveBatch(db,{kind:'cash',rows:[{accountId:a.id,date:'2026-10-01',balance:'2000.12'}]});
   saveManualTransaction(db,{accountId:a.id,instrumentId:i.id,date:'2026-10-02',action:'buy',quantity:'1000.1234',quote:'98',fee:'2',actualTotal:'990.1234',cashAdjustment:true,saveId:'example-manual'});
   saveManualTransaction(db,{accountId:a.id,instrumentId:i.id,date:'2026-10-04',action:'sell',quantity:'100',quote:'99',fee:'1',actualTotal:null,saveId:'example-sell'});
@@ -35,5 +37,5 @@ try{
   const backup=createBackup(db,config),report=holdingsAt(db,'2026-10-31',{includeCash:true});
   for(const [table,rows]of Object.entries(backup.data))if(!rows.length)throw new Error('Fixture must cover '+table);
   writeFileSync(new URL('../apps/mobile/src/native-fixture.json',import.meta.url),JSON.stringify({backup,report},null,2)+'\n');
-  console.log('Generated complete 20-table fictional desktop fixture.');
+  console.log('Generated complete fictional desktop fixture.');
 }finally{db.close();}

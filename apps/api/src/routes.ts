@@ -3,6 +3,7 @@ import type Database from "better-sqlite3";
 import { DomainError, assetTypes as supportedAssetTypes } from "@financial-life/domain/contracts";
 import type { AssetType, ReportFilter } from "@financial-life/domain/contracts";
 import { createMetadata, listRecords, mutateRecord, saveBatch, saveManualTransaction } from "@financial-life/data/node/records";
+import { saleTaxRateOverrides } from "@financial-life/data/portable/sale-tax";
 import type { Collection } from "@financial-life/data/node/records";
 import { rowSchema } from "./route-schemas.ts";
 export type RouteOptions = { access: import("./access.ts").AppAccess; db: Database.Database; sync?: import("./sync/desktop.ts").DesktopSync };
@@ -19,6 +20,10 @@ export function reportQuery(url: string): { params: URLSearchParams; filter: Rep
 export function collectionRoutes(app: FastifyInstance, db: Database.Database, kind: Collection) {
   const path = "/api/" + kind;
   app.get(path, async (request) => {
+    if (kind === "instruments") {
+      const rates = saleTaxRateOverrides(db);
+      return listRecords(db, "instruments").map(instrument => ({ ...instrument, saleTaxRateOverride: rates.get(instrument.id) }));
+    }
     const query = request.query as Record<string, string>;
     return listRecords(db, kind).filter(
       (row) =>

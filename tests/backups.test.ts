@@ -75,7 +75,7 @@ test('preview warns about missing schedules and final maturity using the saved b
 import { saveIncome } from '@financial-life/data/node/income';
 import { saveBatch } from '@financial-life/data/node/records';
 import { savePlanningConfiguration } from '@financial-life/data/node/planning';
-test('every one of the twenty portable tables roundtrips populated, including bond links and all histories',()=>{
+test('all populated portable tables roundtrip, including tax rates, bond links, and histories',()=>{
  const db=dataset(),target=openDatabase(':memory:');try{
   db.exec("INSERT INTO instruments(id,name,asset_type,quotation) VALUES('bond','Retained bond','bond','percentage'); UPDATE instruments SET eodhd_ticker='FUND',eodhd_exchange='MI',eodhd_quotation_confirmed=1 WHERE id='i'; INSERT INTO eodhd_results VALUES('i','FUND','MI','2026-10-30','1e-7')");
   const quote=reviewPrices(db,'2026-10-30',['i']);commitPrices(db,'2026-10-30',['i'],quote.token,'provider-history');
@@ -85,7 +85,8 @@ test('every one of the twenty portable tables roundtrips populated, including bo
   const redemption=saveManualTransaction(db,{accountId:'a',instrumentId:'bond',date:'2026-10-20',action:'redemption',quantity:'10000',quote:'100',fee:'0',actualTotal:'10100'}) as any;
   const coupon=saveBondPayment(db,{instrumentId:'bond',date:'2026-10-20',paymentType:'coupon',amount:'1',note:'Expected coupon'}),principal=saveBondPayment(db,{instrumentId:'bond',date:'2026-10-20',paymentType:'principal',amount:'100'});
   saveBondReceipt(db,coupon.id,'a',{status:'received',links:[{kind:'redemption',id:redemption.id,combined:true}],quantityOverride:'10000.00000',note:'Combined settlement'},'2026-11-29');saveBondReceipt(db,principal.id,'a',{status:'received',links:[{kind:'redemption',id:redemption.id}]},'2026-11-29');
-  reviewed(db);const b=createBackup(db,config);for(const table of portableTables)assert.ok(b.data[table].length>0,table+' must be populated');const p=previewRestore(target,b,config);restoreBackup(target,b,config,p.token,'all-twenty');assert.deepEqual(createBackup(target,config).data,b.data);
+  db.exec("INSERT INTO sale_tax_default_rates VALUES ('etf','26'); INSERT INTO sale_tax_instrument_overrides VALUES ('bond','12.5')");
+  reviewed(db);const b=createBackup(db,config);for(const table of portableTables)assert.ok(b.data[table].length>0,table+' must be populated');const p=previewRestore(target,b,config);restoreBackup(target,b,config,p.token,'all-tables');assert.deepEqual(createBackup(target,config).data,b.data);
   const bad=structuredClone(b);bad.data.bond_actual_links[0].source_id='removed-redemption';assert.throws(()=>previewRestore(target,signed(bad),config));
  }finally{db.close();target.close();}
 });

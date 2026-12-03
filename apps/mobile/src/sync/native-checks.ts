@@ -129,7 +129,7 @@ export async function nativeSyncChecks(log: (line: string) => void) {
       fixture.report,
     );
     log(
-      "PASS: encrypted sync on Expo SQLite preserves all 20 tables and desktop report parity",
+      "PASS: encrypted sync on Expo SQLite preserves all portable tables and desktop report parity",
     );
     const id = fixture.backup.data.accounts[0].id;
     left

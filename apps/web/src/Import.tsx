@@ -55,7 +55,7 @@ export function Import({ onSaved, onPendingChange }: { onSaved: () => void; onPe
   <div className="table-scroll"><table aria-label="CSV column guide"><thead><tr><th>Column</th><th>Meaning</th><th>Required</th><th>Format</th><th>When blank</th><th>Example</th></tr></thead><tbody>{format.columns.map(column => <tr key={column.header}><td><code>{column.header}</code></td><td>{column.description}</td><td>{column.required ? "Required" : "Optional"}</td><td>{column.format}</td><td>{column.blank}</td><td>{column.example}</td></tr>)}</tbody></table></div>
  </>;
  return <section>
-  <h1>Import CSV</h1>
+  <h1>Import</h1>
   <p>Import accounts and instruments first, then transactions, investment income, cash snapshots and prices. Each file can contain up to 300 data rows. Existing data is never overwritten.</p>
   <label className="field field-short">CSV type <select aria-label="CSV type" value={kind} onChange={e => { reset(); setKind(e.target.value as ImportKind); setBusy(false); }}>{(Object.keys(importFormats) as ImportKind[]).map(k => <option key={k} value={k}>{importFormats[k].label}</option>)}</select></label>
   {!desktop && columnGuide}

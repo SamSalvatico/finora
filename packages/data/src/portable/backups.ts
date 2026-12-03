@@ -9,10 +9,13 @@ import { checkHistories, listRecords, normalizeEntryRow, normalizeMetadata } fro
 import { listIncome, normalizeIncome } from './income.ts';
 import { cashChange, listCashAdjustments } from './cash.ts';
 import { Decimal } from '@financial-life/domain/finance';
+import { normalizeSaleTaxRate } from '@financial-life/domain/sale-tax';
 import { validateTargets } from '@financial-life/domain/planning';
 import { reviewStatusLabels } from '@financial-life/domain/reviews';
 import { monthlyReview } from './reviews.ts';
-export const portableTables = ['accounts','instruments','transactions','prices','cash_snapshots','import_receipts','eodhd_results','eodhd_receipts','cash_adjustments','manual_save_receipts','income','allocation_configuration','bond_payments','bond_receipts','bond_actual_links','monthly_reviews','review_accounts','review_checks','review_versions','review_dependencies'] as const;
+const legacyTables = ['accounts','instruments','transactions','prices','cash_snapshots','import_receipts','eodhd_results','eodhd_receipts','cash_adjustments','manual_save_receipts','income','allocation_configuration','bond_payments','bond_receipts','bond_actual_links','monthly_reviews','review_accounts','review_checks','review_versions','review_dependencies'] as const;
+const saleTaxTables = ['sale_tax_default_rates', 'sale_tax_instrument_overrides'] as const;
+export const portableTables = [...legacyTables, ...saleTaxTables] as const;
 const fail=(message:string):never=>{throw new DomainError('Backup: '+message,422,undefined,'invalid_backup');};
 function object(value:unknown):Record<string,any>{if(!value||typeof value!=='object'||Array.isArray(value))return fail('expected an object');return value as Record<string,any>;}
 function canonical(value:unknown):string {if(value===null||typeof value!=='object')return JSON.stringify(value);if(Array.isArray(value))return '['+value.map(canonical).join(',')+']';return '{'+Object.keys(value).sort().map(k=>JSON.stringify(k)+':'+canonical((value as any)[k])).join(',')+'}';}
@@ -67,6 +70,8 @@ function validateRows(db:Database,b:PortableBackup){
   for(const [key,value] of Object.entries(r))if(key.endsWith('_json')||['result','account_ids','targets'].includes(key)){const parsed=json(value);validateSavedEvidence(t,key,parsed,r);nested(parsed,'',0,t==='review_checks'&&key==='evidence_json');if(key==='account_ids'){const ids=array(parsed);if(!ids.length||ids.some(id=>typeof id!=='string'||!id)||new Set(ids).size!==ids.length)fail('invalid saved account scope');}if(key==='targets')validateTargets(parsed);if(key==='evidence_json'&&t==='review_accounts'){keys(object(parsed),['balanceDate','issueDate','reference','notes','cash','positions','positionsComplete','incomeEntered']);if(parsed.balanceDate!==null&&parsed.balanceDate.slice(0,7)!==r.month)fail('statement date outside review month');}if(key==='account_json'){keys(object(parsed),['id','name','institution','kind','trackingStart','trackingEnd','holdsCash']);if(parsed.id!==r.account_id)fail('review account identity mismatch');}if(key==='snapshot_history_json')array(parsed);if(key==='payload_json'){const p=object(parsed);if(r.account_id===null){if(p.month!==r.month||!Array.isArray(p.accounts))fail('invalid monthly completion evidence');}else if(p.account?.id!==r.account_id)fail('invalid account completion evidence');}if(t==='manual_save_receipts'){if(!parsed.action)fail('invalid saved transaction receipt');}if(t==='import_receipts'){keys(object(parsed),['importId','created','skipped'],['updated']);if(parsed.importId!==r.id)fail('import receipt identity mismatch');count(parsed.created);count(parsed.skipped);if(parsed.updated!==undefined)count(parsed.updated);}if(t==='eodhd_receipts'){keys(object(parsed),['saved']);count(parsed.saved);}}
   if(t==='monthly_reviews'||t==='review_accounts')enumeration(r.status,Object.keys(reviewStatusLabels));if(t==='monthly_reviews')count(r.stale_days);if(t==='review_checks'){enumeration(r.check_key,['statement','cash','quantities','prices','income','bonds','scope']);enumeration(r.decision,['ok','exception']);if(r.decision==='exception'&&!r.reason.trim())fail('exception reason is required');if(r.check_key==='scope'&&r.decision!=='exception')fail('Not applicable requires an exception decision');if(r.decision==='ok'&&json(r.evidence_json).issues?.length)fail('An inspected check cannot retain unresolved issues');}if(t==='review_dependencies'){enumeration(r.check_key,['statement','cash','quantities','prices','income','bonds','scope']);enumeration(r.source_kind,['accounts','instruments','transactions','prices','cash_snapshots','cash_adjustments','income','bond_payments','bond_receipts','bond_actual_links']);if(r.from_date&&r.to_date&&r.from_date>r.to_date)fail('invalid dependency date range');}
  }}
+ for(const table of saleTaxTables)
+  for(const row of b.data[table])normalizeSaleTaxRate(row.rate,'rate');
  insertRows(db,b.data);
  if((db.pragma('foreign_key_check') as unknown[]).length)fail('invalid relationship');
  for(const k of ['accounts','instruments'] as const)for(const row of listRecords(db,k))normalizeMetadata(db,k,row);
@@ -79,7 +84,30 @@ function validateRows(db:Database,b:PortableBackup){
  for(const r of b.data.bond_receipts){if(r.status==='not-expected'&&!String(r.note).trim())fail('Not expected needs a reason');/* Source deletion may leave a received receipt marked for review without links. */if(['received','partial'].includes(String(r.status))&&!r.needs_review&&!b.data.bond_actual_links.some(l=>l.payment_id===r.payment_id&&l.account_id===r.account_id))fail('confirmed receipt needs actual evidence or Needs review');}
 }
 function validateBackup(raw:unknown):PortableBackup {
- const b=object(raw);keys(b,['application','formatVersion','applicationVersion','createdAt','configuration','data','checksum']);if(b.application!=='Financial Life'||b.formatVersion!==1)fail('unsupported backup format. Upgrade to an application that supports this format. Only format 1 is supported; no older conversions exist.');string(b.applicationVersion,true);timestamp(b.createdAt);configuration(b.configuration);keys(object(b.data),portableTables);if(typeof b.checksum!=='string'||!/^[a-f0-9]{64}$/.test(b.checksum)||checksum(b)!==b.checksum)fail('integrity checksum does not match. Select the original unedited file.');const temp=openMemory();try{validateRows(temp,b as PortableBackup);}catch(e){if(e instanceof DomainError)throw e;fail('data structure or relationships are invalid: '+(e as Error).message);}finally{temp.close();}return b as PortableBackup;
+ const b = object(raw);
+ keys(b, ['application','formatVersion','applicationVersion','createdAt','configuration','data','checksum']);
+ if (b.application !== 'Financial Life' || b.formatVersion !== 1)
+  fail('unsupported backup format. Upgrade to an application that supports this format. Only format 1 is supported.');
+ string(b.applicationVersion, true);
+ timestamp(b.createdAt);
+ configuration(b.configuration);
+ const data = object(b.data);
+ const legacy = saleTaxTables.every(table => !Object.hasOwn(data, table));
+ keys(data, legacy ? legacyTables : portableTables);
+ if (typeof b.checksum !== 'string' || !/^[a-f0-9]{64}$/.test(b.checksum) || checksum(b) !== b.checksum)
+  fail('integrity checksum does not match. Select the original unedited file.');
+ const backup = (legacy ? { ...b, data: { ...data, sale_tax_default_rates: [], sale_tax_instrument_overrides: [] } } : b) as PortableBackup;
+ if (legacy) backup.checksum = checksum(backup);
+ const temp = openMemory();
+ try {
+  validateRows(temp, backup);
+ } catch (e) {
+  if (e instanceof DomainError) throw e;
+  fail('data structure or relationships are invalid: ' + (e as Error).message);
+ } finally {
+  temp.close();
+ }
+ return backup;
 }
 function capture(db:Database,c:BackupConfiguration):PortableBackup {const body={application:'Financial Life' as const,formatVersion:1 as const,applicationVersion,createdAt:new Date().toISOString(),configuration:configuration(c),data:rows(db)};return validateBackup({...body,checksum:checksum(body)});}
 function createBackup(db:Database,c:BackupConfiguration){return db.transaction(()=>capture(db,c)).immediate();}

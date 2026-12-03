@@ -37,7 +37,7 @@ test("three thousand prices remain queryable with keyboard sorting and narrow co
     expect(response.ok(), await response.text()).toBeTruthy();
   }
   await openApp(page);
-  await page.getByRole("button", { name: "Prices", exact: true }).click();
+  await page.getByRole("button", { name: "Price history", exact: true }).click();
   const controls = page.getByRole("group", { name: "Saved prices table controls", exact: true });
   const table = page.getByRole("table", { name: "Saved prices", exact: true });
   const started = Date.now();
@@ -208,13 +208,13 @@ test("each entry view retains its own query during navigation and resets on relo
   await openApp(page);
   await page.getByRole("searchbox", { name: "Search saved transactions", exact: true }).fill("no-transactions-match");
   await expect(page.getByText("No matching records", { exact: true })).toBeVisible();
-  await page.getByRole("button", { name: "Prices", exact: true }).click();
+  await page.getByRole("button", { name: "Price history", exact: true }).click();
   await page.getByRole("searchbox", { name: "Search saved prices", exact: true }).fill(i.name);
   await page.getByRole("button", { name: "Cash snapshots", exact: true }).click();
   await page.getByRole("searchbox", { name: "Search saved cash snapshots", exact: true }).fill(a.name);
   await page.getByRole("button", { name: "Transactions", exact: true }).click();
   await expect(page.getByRole("searchbox", { name: "Search saved transactions", exact: true })).toHaveValue("no-transactions-match");
-  await page.getByRole("button", { name: "Prices", exact: true }).click();
+  await page.getByRole("button", { name: "Price history", exact: true }).click();
   await expect(page.getByRole("searchbox", { name: "Search saved prices", exact: true })).toHaveValue(i.name);
   await reloadApp(page);
   await expect(page.getByRole("searchbox", { name: "Search saved transactions", exact: true })).toHaveValue("");

@@ -42,6 +42,8 @@ No personal financial dataset has been enrolled by development or tests. Either 
 5. If that device has local records, review all incoming table counts. Confirm retention of a recovery copy and replacement. Existing local edits are retained in that copy; they are not merged during initial connection. An empty device connects after key validation without this replacement prompt.
 6. Choose **Sync now** after edits on either device. There is no scheduled sync. Later sync operations use the saved connection and secure local key.
 
+Default sale tax rates and instrument overrides travel with the dataset. Use a Finora build that supports sale tax settings on each synced device. Set the rates and view estimates in the web or macOS app.
+
 Google sign-in cannot recover a lost encryption secret. Financial JSON exports are unencrypted. Connection-file transfer is no longer part of setup.
 
 Install the signed financial APK as an update to the existing app. Do not uninstall the old app; uninstalling removes local records and secure storage. The existing desktop dataset, sync identity, and key remain valid. Other devices can reconnect through the flow above.
@@ -61,7 +63,7 @@ A manual JSON restore is separate. After a restore, Sync requires an explicit ch
 The normal package's Google registration and physical-device flow require owner participation. Emulator evidence cannot establish native Google authorization for the owner's normal package.
 
 1. After registration, install the delivered APK on the Pixel. Confirm the offline records remain readable before connection.
-2. Use isolated fictional records for the first financial-app connection. Verify creation from each platform separately, dataset discovery, secret retention, and one-time unlock. If the phone has records, first export its complete JSON backup and retain it privately. Confirm the 20-table preview, explicit replacement, and recovery export on the normal app. Verify that an empty device connects without a replacement prompt.
+2. Use isolated fictional records for the first financial-app connection. Verify creation from each platform separately, dataset discovery, secret retention, and one-time unlock. If the phone has records, first export its complete JSON backup and retain it privately. Confirm the incoming record counts, explicit replacement, and recovery export on the normal app. Verify that an empty device connects without a replacement prompt.
 3. Make independent fictional edits on both devices. Sync each device, then sync the first device again. Confirm convergence.
 4. Make conflicting edits to one complete record. Sync both. Confirm read-only financial browsing, blocked saves/imports/quote saves, and persistence after force-stop/reopen.
 5. Resolve the record, sync both devices, and confirm ordinary editing returns. Confirm recovery export and a disconnected Sync now preserve records and pending changes.

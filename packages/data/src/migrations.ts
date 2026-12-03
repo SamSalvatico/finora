@@ -51,5 +51,9 @@ export const migrations = [
   {
     "version": 13,
     "sql": "-- These instance-local tables are deliberately excluded from portable backups.\nCREATE TABLE dataset_generation (singleton INTEGER PRIMARY KEY CHECK(singleton=1), generation TEXT NOT NULL);\nINSERT INTO dataset_generation VALUES(1, lower(hex(randomblob(16))));\nCREATE TABLE backup_recovery (singleton INTEGER PRIMARY KEY CHECK(singleton=1), backup_json TEXT NOT NULL);\nCREATE TABLE restore_operations (id TEXT PRIMARY KEY, fingerprint TEXT NOT NULL, result_json TEXT NOT NULL);\n"
+  },
+  {
+    "version": 14,
+    "sql": "CREATE TABLE sale_tax_default_rates (\n asset_type TEXT PRIMARY KEY CHECK(asset_type IN ('etf','bond','stock','certificate','fund')),\n rate TEXT NOT NULL\n) STRICT;\n\nCREATE TABLE sale_tax_instrument_overrides (\n instrument_id TEXT PRIMARY KEY REFERENCES instruments(id) ON DELETE CASCADE,\n rate TEXT NOT NULL\n) STRICT;\n"
   }
 ] as const;

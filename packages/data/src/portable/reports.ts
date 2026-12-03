@@ -14,9 +14,9 @@ import { parseDate } from "@financial-life/domain/input";
 import { listRecords } from "./records.ts";
 import {
   Decimal,
-  settlementTotal,
   advanceHolding,
   emptyHolding,
+  disposalAmounts,
   type HoldingState,
 } from "@financial-life/domain/finance";
 import { calculatedCash, listCashAdjustments } from "./cash.ts";
@@ -288,16 +288,14 @@ export function realizedProfitLoss(db: Database, from: string, to: string, filte
     const after = advanceHolding(before, transaction, instrument.quotation);
     states.set(key, after);
     if (transaction.action === "buy" || transaction.date < from) continue;
-    const allocatedCost = new Decimal(before.remainingCost).minus(after.remainingCost).toString();
-    const netProceeds = settlementTotal(transaction, instrument.quotation);
-    const profitLoss = new Decimal(netProceeds).minus(allocatedCost).toString();
+    const amounts = disposalAmounts(before, after, transaction, instrument.quotation);
     disposals.push({
       transactionId: transaction.id, date: transaction.date, withinDayOrder: transaction.withinDayOrder,
       action: transaction.action, accountId: transaction.accountId,
       accountName: accountById.get(transaction.accountId)!.name,
       instrumentId: transaction.instrumentId, instrumentName: instrument.name,
       assetType: instrument.assetType, quantity: transaction.quantity, actualTotal: transaction.actualTotal,
-      ...realizedAmounts([{ netProceeds, allocatedCost, fees: transaction.fee, profitLoss, percentage: null }]),
+      ...realizedAmounts([{ ...amounts, fees: transaction.fee, percentage: null }]),
     });
   }
   const groups = (field: "accountId" | "instrumentId", name: "accountName" | "instrumentName"): RealizedGroup[] => {

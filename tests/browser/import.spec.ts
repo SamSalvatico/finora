@@ -4,6 +4,7 @@ import { openApp, seed } from "./helpers.ts";
 test("instrument CSV previews and saves a default broker from its optional column", async ({ page, request }) => {
  const { a } = await seed(request, "csv-default-broker");
  await openApp(page); await page.getByRole("button", { name: "Import", exact: true }).click();
+ await expect(page.getByRole("heading", { name: "Import", exact: true })).toBeVisible();
  await page.getByLabel("CSV type").selectOption("instruments");
  await page.locator(".column-guide > summary").click();
  const guide = page.getByRole("table", { name: "CSV column guide" }).getByRole("row").filter({ hasText: "default_broker" });

@@ -44,6 +44,7 @@ export type Instrument = {
   eodhdTicker: string | null;
   eodhdExchange: string | null;
   eodhdQuotationConfirmed: boolean;
+  saleTaxRateOverride?: DecimalString;
 };
 export type TransactionInput = {
   cashAdjustment?: boolean;

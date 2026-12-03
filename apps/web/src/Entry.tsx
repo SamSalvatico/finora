@@ -19,6 +19,7 @@ import { TableControls, SortHeader, useTableView } from "./TableControls.tsx";
 import { entryTable, effectiveSettlement } from "./entry-table.ts";
 import { queryRows } from "./table-query.ts";
 import { appUnlock } from './app-unlock.ts';
+import { SaleTaxEstimate } from "./SaleTaxEstimate.tsx";
 type Saved = Transaction | Price | CashSnapshot;
 export type EntryState = {
   draft: Record<string, string>;
@@ -58,6 +59,7 @@ export function Entry({
   initialState,
   onStateChange,
   onPendingChange,
+  onOpenSaleTaxRates,
   locked = false,
 }: {
   kind: EntryKind;
@@ -66,6 +68,7 @@ export function Entry({
   revision: number;
   onSaved: () => void;
   onPendingChange?: (pending: boolean) => void;
+  onOpenSaleTaxRates: () => void;
   locked?: boolean;
   initialState?: EntryState;
   onStateChange?: (state: EntryState) => void;
@@ -81,10 +84,12 @@ export function Entry({
     ),
     [errors, setErrors] = useState<RowError[]>(initialState?.errors ?? []),
     [status, setStatus] = useState(""),
+    [savedSale, setSavedSale] = useState<Transaction | null>(null),
     [busy, setBusy] = useState(false),
     [reset, setReset] = useState(0),
     [accountReset, setAccountReset] = useState(0);
   const saveAttempt = useRef(initialState?.saveAttempt);
+  const saleEstimatePanel = useRef<HTMLDivElement>(null);
   const [cashPreview, setCashPreview] = useState<CashPreview | null>(null);
   const [previewState, setPreviewState] = useState("");
   const adjustsCash = draft.cashAdjustment === "true";
@@ -240,13 +245,14 @@ export function Entry({
     setBusy(true);
     onPendingChange?.(true);
     try {
-      await write(
+      const saved = await write<Saved>(
         "/api/" + kind + (editing ? "/" + keyFor(editing) : ""),
         { ...body, ...(kind === "transactions" && !editing ? { saveId: saveAttempt.current!.id } : {}) },
         editing ? "PATCH" : "POST",
       );
       const hidden = !queryRows([{ ...editing, ...parsed.row } as Saved], definition, tableView.state).length;
       setStatus(hidden ? "Saved. This record is hidden by the table filters." : "Saved " + singular + (addAnother ? ". Ready for another row." : "."));
+      setSavedSale(saved && "action" in saved && saved.action === "sell" ? saved : null);
       newRow(true, addAnother);
       if (!addAnother) editor.close(hidden || (!!editing && keyFor({ ...editing, ...parsed.row }) !== keyFor(editing)));
       onSaved();
@@ -280,7 +286,13 @@ export function Entry({
     setReset((n) => n + 1);
     setErrors([]);
     setStatus("");
+    setSavedSale(null);
     editor.show(trigger, "date");
+  }
+  function viewEstimate(sale: Transaction) {
+    setStatus("");
+    setSavedSale(sale);
+    requestAnimationFrame(() => saleEstimatePanel.current?.querySelector("h3")?.focus());
   }
   async function remove(row: Saved) {
     if (!confirm(`Delete this ${singular}? This cannot be undone.`)) return;
@@ -288,6 +300,7 @@ export function Entry({
       await request("/api/" + kind + "/" + keyFor(row), { method: "DELETE" });
       setErrors([]);
       setStatus("Deleted " + singular);
+      if (savedSale?.id === keyFor(row)) setSavedSale(null);
       if (editing && keyFor(editing) === keyFor(row)) newRow();
       onSaved();
     } catch (e) {
@@ -410,7 +423,7 @@ export function Entry({
             {kind === "cash"
               ? "Cash snapshots"
               : kind === "prices"
-                ? "Prices"
+                ? "Price history"
                 : "Transactions"}
           </h1>
           <p>
@@ -448,6 +461,10 @@ export function Entry({
         </button>
       </div>
       <p role="status" className="success">{status}</p>
+      {savedSale && <div className="saved-sale-tax" ref={saleEstimatePanel}>
+        <SaleTaxEstimate key={savedSale.id} sale={savedSale} revision={revision} onOpenRates={onOpenSaleTaxRates}
+          instrumentName={instruments.find(i => i.id === savedSale.instrumentId)?.name} />
+      </div>}
       {errors.length > 0 && (
         <div role="alert" className="error-list">
           {errors.map((e, i) => (
@@ -495,6 +512,9 @@ export function Entry({
                 : ""}
             </p>
           )}
+          {!savedSale && editor.isOpen && editing && "action" in editing && editing.action === "sell" &&
+            <SaleTaxEstimate key={editing.id} sale={editing} revision={revision} onOpenRates={onOpenSaleTaxRates}
+              instrumentName={instruments.find(i => i.id === editing.instrumentId)?.name} />}
           {kind === "transactions" && (
             <div>
               <label className="checkbox field-help">
@@ -616,6 +636,8 @@ export function Entry({
                   <td className="row-action-cell">
                     <div className="row-actions">
                       <button disabled={readOnly} onClick={(e) => edit(row, e.currentTarget)}>Edit</button>
+                      {readOnly && "action" in row && row.action === "sell" &&
+                        <button type="button" onClick={() => viewEstimate(row)}>View estimate</button>}
                       {kind === "transactions" ? <details className="row-more"><summary>More<span className="sr-only"> record actions</span></summary><div className="row-more-actions">
                       <button className="danger-action" disabled={readOnly} onClick={() => void remove(row)}>Delete</button>
                       {"action" in row && (

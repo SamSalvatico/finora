@@ -30,13 +30,13 @@ test("pending row save blocks navigation and leaves no saved row ready to resubm
     await page.getByLabel("Note", { exact: true }).press("Enter");
     await pending.started;
     await expect(
-      page.getByRole("button", { name: "Prices", exact: true }),
+      page.getByRole("button", { name: "Price history", exact: true }),
     ).toBeDisabled();
   } finally {
     pending.release();
   }
   await expect(page.getByRole("status")).toContainText("Saved");
-  await page.getByRole("button", { name: "Prices", exact: true }).click();
+  await page.getByRole("button", { name: "Price history", exact: true }).click();
   await page.getByRole("button", { name: "Transactions", exact: true }).click();
   await expect(page.getByLabel("Quantity or nominal amount")).toHaveValue("");
   expect(

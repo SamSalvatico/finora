@@ -28,9 +28,9 @@ async function checks(phase:string,log:(message:string)=>void){
     await nativeSyncChecks(log);
     const preview=backups.previewRestore(db,fixture.backup,config);
     backups.restoreBackup(db,fixture.backup,config,preview.token,'native-'+Date.now());
-    equal(backups.createBackup(db,config).data,fixture.backup.data,'complete 20-table import');
+    equal(backups.createBackup(db,config).data,fixture.backup.data,'complete portable table import');
     equal(holdingsAt(db,'2026-10-31',{includeCash:true}),fixture.report,'desktop holdings parity');
-    log('PASS: actual Expo SQLite matches desktop financial report and all 20 portable tables');
+    log('PASS: actual Expo SQLite matches desktop financial report and all portable tables');
     const a=createMetadata(db,'accounts',{name:'Phone offline account',institution:'Example',kind:'broker',holdsCash:true});
     const i=createMetadata(db,'instruments',{name:'Phone offline instrument',assetType:'etf',exposure:'equity',quotation:'per-unit'});
     saveBatch(db,{kind:'cash',rows:[{accountId:a.id,date:'2026-11-01',balance:'-12.34'}]});

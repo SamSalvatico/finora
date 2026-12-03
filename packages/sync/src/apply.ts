@@ -26,7 +26,7 @@ export function replicaToken(db: Database): string {
 const rowSet = (data: Record<string, BackupRow[]>) =>
   canonical(
     Object.fromEntries(
-      portableTables.map((t) => [t, data[t].map(canonical).sort()]),
+      portableTables.map((t) => [t, (data[t] ?? []).map(canonical).sort()]),
     ),
   );
 export const financialDataEqual = (

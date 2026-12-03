@@ -9,9 +9,12 @@ test('Signal preserves table context, record details, and narrow navigation', as
     expect(result.ok()).toBeTruthy();
   }
   await openApp(page);
-  await expect(page.getByRole('navigation')).toContainText('Portfolio');
-  await expect(page.getByRole('navigation')).toContainText('Records');
-  await expect(page.getByRole('navigation')).toContainText('Data');
+  const navigation = page.getByRole('navigation', { name: 'Main navigation' });
+  await expect(navigation.locator('.nav-label')).toHaveText(['Portfolio', 'Records', 'Manage']);
+  await expect(navigation.getByRole('button')).toHaveText([
+    'Reports', 'Bond calendar', 'Transactions', 'Investment income', 'Cash snapshots', 'Price history',
+    'Accounts & instruments', 'Import', 'Automatic pricing', 'Sync', 'Settings',
+  ]);
   await page.getByRole('searchbox',{name:'Search saved transactions'}).fill(i.name);
   const table=page.getByRole('table',{name:'Saved transactions'});
   const row=table.locator('tbody tr').first();
@@ -23,7 +26,7 @@ test('Signal preserves table context, record details, and narrow navigation', as
   expect(panelBox.x).toBeGreaterThan(tableBox.x);
   expect(panelBox.y).toBeLessThan(tableBox.y + tableBox.height);
   expect(panelBox.y + panelBox.height).toBeGreaterThan(tableBox.y);
-  await page.screenshot({path:'.impeccable/review/signal-desktop-editor.png',fullPage:true,animations:"disabled"});
+  await page.screenshot({path:test.info().outputPath('signal-desktop-editor.png'),fullPage:true,animations:"disabled"});
   await page.keyboard.press('Escape');
   await row.locator('.row-more > summary').click();
   await expect(row.getByRole('button',{name:'Delete',exact:true})).toBeVisible();
@@ -35,14 +38,20 @@ test('Signal preserves table context, record details, and narrow navigation', as
   await page.getByRole('button',{name:'Menu',exact:true}).click();
   await expect(page.getByRole('button',{name:'Sync',exact:true})).toBeVisible();
   await expect(page.getByRole('button',{name:'Automatic pricing',exact:true})).toBeVisible();
-  await page.screenshot({path:'.impeccable/review/signal-narrow-navigation.png',fullPage:true,animations:"disabled"});
-  await page.getByRole('button',{name:'Transactions',exact:true}).click();
+  await page.screenshot({path:test.info().outputPath('signal-narrow-navigation.png'),fullPage:true,animations:"disabled"});
+  await navigation.getByRole('button',{name:'Transactions',exact:true}).click();
+  await expect(page.getByRole('heading', { name: 'Transactions', exact: true })).toBeFocused();
+  await expect(navigation).toBeHidden();
   await page.getByRole('button',{name:'Fewer columns',exact:true}).click();
   await page.getByLabel('Sort transactions',{exact:true}).selectOption('quantity');
   await expect(table.locator('tbody tr').first()).toContainText('8.00');
-  await page.screenshot({path:'.impeccable/review/signal-narrow-records.png',fullPage:true,animations:"disabled"});
+  await page.screenshot({path:test.info().outputPath('signal-narrow-records.png'),fullPage:true,animations:"disabled"});
   await table.locator('tbody tr').first().getByRole('button',{name:'Edit',exact:true}).click();
   await expect(page.getByLabel('Date',{exact:true})).toBeFocused();
-  await page.screenshot({path:'.impeccable/review/signal-narrow-editor.png',fullPage:true,animations:"disabled"});
+  await page.screenshot({path:test.info().outputPath('signal-narrow-editor.png'),fullPage:true,animations:"disabled"});
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBeTruthy();
+  await page.keyboard.press('Escape');
+  await page.getByRole('button',{name:'Menu',exact:true}).click();
+  await navigation.getByRole('button',{name:'Reports',exact:true}).click();
+  await expect(page.getByRole('heading', { name: 'Reports', exact: true })).toBeFocused();
 });

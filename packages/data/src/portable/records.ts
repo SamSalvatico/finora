@@ -18,7 +18,9 @@ import type {
 } from "@financial-life/domain/contracts";
 import { parseDate, parseDecimal } from "@financial-life/domain/input";
 import { Decimal, replayHolding } from "@financial-life/domain/finance";
+import { normalizeSaleTaxRate } from "@financial-life/domain/sale-tax";
 import { cashChange, calculatedCash, listCashAdjustments, syncCashAdjustment } from "./cash.ts";
+import { saveSaleTaxRateOverride } from "./sale-tax.ts";
 export type RecordMap = {
   accounts: Account;
   instruments: Instrument;
@@ -99,6 +101,17 @@ export function listRecords<K extends Collection>(
       (row as Account).holdsCash = Boolean((row as Account).holdsCash);
   return rows;
 }
+
+export function transactionHistoryThroughSale(db: Database, saleId: string): Transaction[] {
+  const selection = Object.entries(columns.transactions).map(([field, column]) => `trade.${column} AS ${field}`).join(",");
+  return db.prepare(`SELECT ${selection}
+    FROM transactions AS sale JOIN transactions AS trade
+      ON trade.account_id=sale.account_id AND trade.instrument_id=sale.instrument_id
+    WHERE sale.id=? AND sale.action='sell'
+      AND (trade.date, trade.within_day_order) <= (sale.date, sale.within_day_order)
+    ORDER BY trade.date, trade.within_day_order`).all(saleId) as Transaction[];
+}
+
 function insert(db: Database, kind: Collection, row: object) {
   const pairs = Object.entries(columns[kind]).filter(([key]) => key in row);
   db.prepare(
@@ -453,20 +466,30 @@ export function mutateRecord(
             ? "account_id=? AND date=?"
             : "id=?";
       if (next && kind === "instruments" && ((old as Instrument).eodhdTicker !== (next as Instrument).eodhdTicker || (old as Instrument).eodhdExchange !== (next as Instrument).eodhdExchange || (old as Instrument).quotation !== (next as Instrument).quotation)) db.prepare("DELETE FROM eodhd_results WHERE instrument_id=?").run((old as Instrument).id);
+      const updatesInstrumentRate = kind === "instruments" && patch && Object.hasOwn(patch, "saleTaxRateOverride");
       if (next) {
         const pairs = Object.entries(columns[kind]);
-        db.prepare(
-          `UPDATE ${tables[kind]} SET ${pairs.map(([, column]) => column + "=?").join(",")} WHERE ${where}`,
-        ).run(
-          ...pairs.map(([k]) => {
-            const value = (next as any)[k] ?? null;
-            return typeof value === "boolean" ? Number(value) : value;
-          }),
-          ...key,
-        );
+        const previous = old as Record<string, unknown>;
+        const values = next as Record<string, unknown>;
+        if (!updatesInstrumentRate || pairs.some(([field]) => previous[field] !== values[field])) {
+          db.prepare(
+            `UPDATE ${tables[kind]} SET ${pairs.map(([, column]) => column + "=?").join(",")} WHERE ${where}`,
+          ).run(
+            ...pairs.map(([field]) => {
+              const value = values[field] ?? null;
+              return typeof value === "boolean" ? Number(value) : value;
+            }),
+            ...key,
+          );
+        }
       } else
         db.prepare(`DELETE FROM ${tables[kind]} WHERE ${where}`).run(...key);
       if (kind === "transactions" && next) syncCashAdjustment(db, next as Transaction, old as Transaction);
+      if (next && updatesInstrumentRate) {
+        const instrument = next as Instrument;
+        saveSaleTaxRateOverride(db, instrument.id, instrument.saleTaxRateOverride ?? null);
+        if (instrument.saleTaxRateOverride === null) delete instrument.saleTaxRateOverride;
+      }
       return next as RecordMap[Collection] | null;
     })
     .immediate();
@@ -505,6 +528,8 @@ export function normalizeMetadata(
     )
       failure("trackingEnd", "Tracking end must be on or after tracking start");
   } else {
+    if (row.saleTaxRateOverride !== undefined && row.saleTaxRateOverride !== null)
+      row.saleTaxRateOverride = normalizeSaleTaxRate(row.saleTaxRateOverride, "saleTaxRateOverride");
     for (const field of ["market", "eodhdTicker", "eodhdExchange"]) row[field] = row[field]?.trim() || null;
     row.eodhdTicker = row.eodhdTicker?.toUpperCase() || null;
     row.eodhdExchange = row.eodhdExchange?.toUpperCase() || null;
@@ -553,6 +578,9 @@ export function createMetadata(
     .transaction(() => {
       const row = normalizeMetadata(db, kind, { ...input, id: randomUUID() });
       insert(db, kind, row);
+      if (kind === "instruments" && row.saleTaxRateOverride != null)
+        saveSaleTaxRateOverride(db, row.id, row.saleTaxRateOverride);
+      if (row.saleTaxRateOverride === null) delete row.saleTaxRateOverride;
       return row;
     })
     .immediate();

@@ -8,14 +8,29 @@
 
 ## Use Finora
 
+The web and macOS menu groups tasks under **Portfolio**, **Records**, and **Manage**.
+
+### Portfolio
+
+- [Read reports](reports.md)
+- [Track bond payments in the Bond calendar](reviews.md#track-bond-payments)
+
+### Records
+
 - [Enter, paste, and find records](records.md)
+- [Estimate tax on a sale](records.md#estimate-tax-on-a-sale)
+- [Record dividends and coupons](records.md#record-dividends-and-coupons)
+
+### Manage
+
+- [Add accounts and instruments](records.md#add-accounts-and-instruments)
 - [Import CSV files](csv-imports.md)
 - [Fetch prices from EODHD](fetch-prices.md)
-- [Read reports and plan a contribution](reports.md)
-- [Review statements and bond payments](reviews.md)
 - [Back up or restore records](backup-and-restore.md)
 - [Manage or recover your app PIN](desktop-app-unlock.md)
 - [Set up optional Google Drive sync](google-drive-product-setup.md)
+
+For direct access, see [Review a month](reviews.md#review-a-month) and [Plan a contribution](reports.md#plan-a-contribution).
 
 ## Contribute
 

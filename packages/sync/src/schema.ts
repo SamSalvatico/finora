@@ -193,4 +193,14 @@ export const recordSchema = {
     keys: ["month", "account_id", "check_key"],
     collection: true,
   },
+  sale_tax_default_rates: {
+    columns: ["asset_type", "rate"],
+    keys: ["asset_type"],
+    collection: false,
+  },
+  sale_tax_instrument_overrides: {
+    columns: ["instrument_id", "rate"],
+    keys: ["instrument_id"],
+    collection: false,
+  },
 } as const;

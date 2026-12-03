@@ -22,8 +22,20 @@ import type { SyncStatus } from "@financial-life/sync/presentation";
 import { Settings,retainedRestoreOperation } from './Settings.tsx';
 import { appUnlock } from './app-unlock.ts';
 type View = EntryKind | 'review' | 'calendar' | 'income' | 'reports' | 'metadata' | 'import' | 'eodhd' | 'planning' | 'settings' | 'sync';
+const navigation = [
+  ["Portfolio", [["reports", "Reports"], ["calendar", "Bond calendar"]]],
+  ["Records", [["transactions", "Transactions"], ["income", "Investment income"], ["cash", "Cash snapshots"], ["prices", "Price history"]]],
+  ["Manage", [["metadata", "Accounts & instruments"], ["import", "Import"], ["eodhd", "Automatic pricing"], ["sync", "Sync"], ["settings", "Settings"]]],
+] as const;
+
+function initialDestination(): View {
+  if (retainedRestoreOperation()) return 'settings';
+  const view = new URLSearchParams(location.search).get('view');
+  return view === 'planning' || view === 'review' ? view : 'transactions';
+}
+
 export function App(){
- const [activeView,setActiveView]=useState<View>(()=>retainedRestoreOperation()?'settings':'transactions');
+ const [activeView,setActiveView]=useState<View>(initialDestination);
  const [epoch,setEpoch]=useState<string|null>(null),[message,setMessage]=useState(''),[bootError,setBootError]=useState('');
  async function refresh(){try{const status=await request<{generation:string}>('/api/backups/status');setDatasetGeneration(status.generation);setEpoch(status.generation);setBootError('');}catch(e){setBootError((e as Error).message);}}
  useEffect(()=>{
@@ -78,8 +90,32 @@ function Workspace({initialView,onViewChange}:{initialView:View;onViewChange:(v:
   >({});
   const [pending, setPending] = useState(false);
   const [navigationOpen, setNavigationOpen] = useState(false);
+  const main = useRef<HTMLElement>(null);
+  const focusDestination = useRef(false);
   const drafts = useRef<Partial<Record<EntryKind, EntryState>>>({});
   const changed = () => setRevision((n) => n + 1);
+  function openSaleTaxRates() {
+    setView("settings");
+    requestAnimationFrame(() => document.getElementById("sale-tax-rates")?.focus());
+  }
+  useEffect(() => {
+    const container = main.current;
+    if (!focusDestination.current || navigationOpen || !container) return;
+    focusDestination.current = false;
+    function focusHeading() {
+      const heading = Array.from(container!.querySelectorAll('h1')).find(node => !node.closest('[hidden]'));
+      if (!heading) return false;
+      heading.tabIndex = -1;
+      heading.focus();
+      return true;
+    }
+    if (focusHeading()) return;
+    const observer = new MutationObserver(() => {
+      if (focusHeading()) observer.disconnect();
+    });
+    observer.observe(container, { childList: true, subtree: true });
+    return () => observer.disconnect();
+  }, [navigationOpen, view]);
   return (
     <FinancialAccess.Provider value={syncStatus?.blocked??false}><TableStateProvider>
       <a className="skip-link" href="#main">
@@ -94,17 +130,16 @@ function Workspace({initialView,onViewChange}:{initialView:View;onViewChange:(v:
         <div className="app-layout">
           <nav id="main-navigation" aria-label="Main navigation" className={navigationOpen ? "navigation-open" : ""}>
             <img className="nav-brand brand-logo" src="/brand/finora-horizontal-on-dark.svg" width="160" height="43" alt="Finora"/>
-            {([
-              ["Portfolio", [["reports", "Reports"], ["planning", "Planning"]]],
-              ["Records", [["transactions", "Transactions"], ["income", "Investment income"], ["cash", "Cash snapshots"], ["prices", "Prices"], ["calendar", "Calendar"]]],
-              ["Data", [["metadata", "Accounts & instruments"], ["import", "Import"], ["eodhd", "Automatic pricing"], ["review", "Review"], ["sync", "Sync"], ["settings", "Settings"]]],
-            ] as const).map(([group, destinations]) => <div className="nav-group" key={group}>
-              <p className="nav-label">{group}</p>
-              {destinations.map(([key, label]) => <button key={key} aria-current={view === key ? "page" : undefined} onClick={() => { setView(key); setNavigationOpen(false); }}>{label}</button>)}
+            {navigation.map(([group, destinations]) => <div className="nav-group" key={group} role="group" aria-labelledby={`nav-${group}`}>
+              <p className="nav-label" id={`nav-${group}`}>{group}</p>
+              {destinations.map(([key, label]) => <button key={key} aria-current={view === key ? "page" : undefined} onClick={() => {
+                focusDestination.current = navigationOpen;
+                setView(key);
+                setNavigationOpen(false);
+              }}>{label}</button>)}
             </div>)}
-            <p className="nav-note">Local records · EUR<br />Independent cash snapshots</p>
           </nav>
-          <main id="main">
+          <main id="main" ref={main}>
             {syncStatus?.blocked&&<p className="notice" role="status">Sync needs a decision. Financial views and export remain available. Ordinary edits, imports and quote saves are disabled. {view!=="sync"&&<button onClick={()=>setView("sync")}>Open Sync</button>}</p>}
             {error && (
               <p role="alert" className="error-list">
@@ -162,6 +197,7 @@ function Workspace({initialView,onViewChange}:{initialView:View;onViewChange:(v:
                 key={view}
                 kind={view}
                 locked={pending}
+                onOpenSaleTaxRates={openSaleTaxRates}
                 onPendingChange={setPending}
                 onPaste={(context) =>
                   setPastes((previous) =>

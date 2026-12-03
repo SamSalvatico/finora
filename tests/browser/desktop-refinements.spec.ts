@@ -95,12 +95,12 @@ for (const width of [1280, 1440]) {
     await shot("transactions-scrolled");
     await table.getByRole("button", { name: "Quantity / nominal", exact: true }).click();
     await expect(table.getByRole("columnheader", { name: /Quantity/ })).toHaveAttribute("aria-sort", "ascending");
-    await page.getByRole("button", { name: "Prices", exact: true }).click();
+    await page.getByRole("button", { name: "Price history", exact: true }).click();
     await page.getByRole("button", { name: "Add price", exact: true }).click();
     await expect(page.getByRole("button", { name: "Open calendar for Date", exact: true })).toBeVisible();
     await shot("price-editor");
     await page.getByRole("button", { name: "Hide price form", exact: true }).click();
-    for (const [screen, tableName, heading] of [["Prices", "Saved prices", "Quote"], ["Cash snapshots", "Saved cash", "Balance"]]) {
+    for (const [screen, tableName, heading] of [["Price history", "Saved prices", "Quote"], ["Cash snapshots", "Saved cash", "Balance"]]) {
       await page.getByRole("button", { name: screen, exact: true }).click();
       const saved = page.getByRole("table", { name: tableName, exact: true });
       const header = saved.getByRole("columnheader", { name: heading, exact: true });
@@ -108,7 +108,7 @@ for (const width of [1280, 1440]) {
       await header.getByRole("button").click();
       await expect(header).toHaveAttribute("aria-sort", "ascending");
       await page.locator(".table-filter-disclosure:visible > summary").click();
-      const dateFilter = page.getByLabel("Saved " + (screen === "Prices" ? "prices" : "cash snapshots") + " Date minimum", { exact: true });
+      const dateFilter = page.getByLabel("Saved " + (screen === "Price history" ? "prices" : "cash snapshots") + " Date minimum", { exact: true });
       await dateFilter.fill("01/01/2026");
       await expect(dateFilter).toHaveValue("01/01/2026");
       await shot(screen.toLowerCase().replaceAll(" ", "-") + "-filters");

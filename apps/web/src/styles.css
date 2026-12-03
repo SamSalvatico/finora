@@ -270,12 +270,6 @@ nav .nav-label {
   color: var(--muted);
   margin: 0 0.7rem 0.7rem;
 }
-.nav-note {
-  font-size: var(--text-caption);
-  color: var(--muted);
-  margin: 2.5rem 0.7rem;
-  line-height: 1.8;
-}
 main {
   padding: var(--space-6) 2.2rem 4rem;
   min-width: 0;
@@ -696,8 +690,7 @@ summary {
     margin: 0;
     font-size: 0.85rem;
   }
-  .nav-label,
-  .nav-note {
+  .nav-label {
     display: none;
   }
   .app-header {
@@ -1122,7 +1115,6 @@ button.primary:hover:not(:disabled), button.primary:active:not(:disabled) { back
 #main-navigation button { color: #d9dce5; padding: 12px 14px; border-radius: 12px; font-size: .9rem; }
 #main-navigation button:hover:not(:disabled) { background: #353944; border-color: transparent; }
 #main-navigation button[aria-current="page"] { background: var(--brand); color: var(--graphite); }
-#main-navigation .nav-note { color: #cdd1da; margin-bottom: 0; }
 .navigation-toggle { display: none; }
 main { padding: 32px 36px 48px; }
 footer { margin-left: 224px; border: 0; }
@@ -1172,6 +1164,16 @@ footer { margin-left: 224px; border: 0; }
 .selected-record, .selected-record .row-action-cell { background: var(--selected); }
 .trade-kind { display: inline-block; font-size: var(--text-caption); padding: 4px 7px; border-radius: 6px; text-transform: capitalize; color: #356147; background: #edf3ef; }
 .trade-sell, .trade-redemption { color: #635183; background: #f1edf8; }
+.sale-tax-rate-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 8rem), 1fr)); gap: var(--space-3); max-width: 46rem; }
+.saved-sale-tax { padding: var(--space-3) var(--space-5) 0; }
+.sale-tax-estimate { padding: var(--space-4); background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-control); }
+.sale-tax-estimate h3 { margin: 0 0 var(--space-1); }
+.sale-tax-estimate .field-help { margin-inline: 0; }
+.sale-tax-estimate .sale-tax-amount { margin: var(--space-3) 0; font-size: 1.375rem; font-weight: 650; font-variant-numeric: tabular-nums; }
+.sale-tax-estimate dl { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 7.5rem), 1fr)); gap: var(--space-3); margin: var(--space-3) 0; }
+.sale-tax-estimate dt { color: var(--muted); font-size: var(--text-caption); }
+.sale-tax-estimate dd { margin: 0; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.sale-tax-estimate p:last-child { margin-bottom: 0; }
 @media (prefers-reduced-motion: no-preference) {
   .record-workspace .entry-panel:not([hidden]) { animation: editor-arrive 180ms ease-out; }
   @keyframes editor-arrive { from { opacity: .65; transform: translateX(8px); } to { opacity: 1; transform: translateX(0); } }
@@ -1189,8 +1191,8 @@ footer { margin-left: 224px; border: 0; }
   .navigation-toggle:active:not(:disabled) { background: #20232b; border-color: #adb2c0; }
   .app-layout { display: block; min-height: calc(100dvh - 80px); }
   #main-navigation { display: none; padding: 20px; }
-  #main-navigation.navigation-open { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 20px; }
-  #main-navigation .nav-brand, #main-navigation .nav-note { display: none; }
+  #main-navigation.navigation-open { display: grid; gap: 16px; }
+  #main-navigation .nav-brand { display: none; }
   .nav-group + .nav-group { margin: 0; }
   #main-navigation button { min-height: 44px; }
   main { padding: 24px 16px; }

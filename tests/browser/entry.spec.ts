@@ -172,7 +172,7 @@ test("entry drafts survive navigation and instrument search can replace a retain
   await openApp(page);
   await fillTransaction(page, a.name, i.isin);
   await page.getByLabel("Note", { exact: true }).fill("unsaved history");
-  await page.getByRole("button", { name: "Prices", exact: true }).click();
+  await page.getByRole("button", { name: "Price history", exact: true }).click();
   await page.getByRole("button", { name: "Transactions", exact: true }).click();
   await expect(page.getByLabel("Note", { exact: true })).toHaveValue(
     "unsaved history",

@@ -6,6 +6,7 @@ const decimal = {
   pattern: "^-?\\d+(?:\\.\\d+)?$",
   maxLength: 1000,
 };
+export const optionalSaleTaxRate = { anyOf: [{ ...decimal, pattern: "^\\d+(?:\\.\\d+)?$" }, { type: "null" }] };
 export const day = { type: "string", pattern: "^\\d{4}-\\d{2}-\\d{2}$" };
 const nullableDay = { anyOf: [day, { type: "null" }] };
 const fields = {
@@ -28,6 +29,7 @@ const fields = {
     eodhdTicker: { anyOf: [text, { type: "null" }] },
     eodhdExchange: { anyOf: [text, { type: "null" }] },
     eodhdQuotationConfirmed: { type: "boolean" },
+    saleTaxRateOverride: optionalSaleTaxRate,
   },
   transactions: {
     cashAdjustment: { type: "boolean" },

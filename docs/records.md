@@ -14,7 +14,7 @@ Set **Default broker** to select a broker automatically when you enter a new tra
 
 ## Record trades, prices, and cash
 
-Open **Transactions**, **Prices**, or **Cash snapshots**. Use **Add** to open a closed form.
+Open **Transactions**, **Price history**, or **Cash snapshots**. Use **Add** to open a closed form.
 
 - Enter dates as `DD/MM/YYYY`. Use a comma or a dot as the decimal separator. Omit thousands separators.
 - Use Tab and Shift+Tab to move between fields. Search for accounts or instruments by name, ID, or ISIN where applicable. Use the arrow keys to highlight a match. Press Enter to select it.
@@ -29,6 +29,20 @@ A new transaction supplies the price for its date if no price exists. Finora sav
 Select **Adjust broker cash** in the transaction form to preview the cash change before you save. A sale for €100 with a €5 fee adds €95 to calculated broker cash. You can also enable the adjustment when you edit a saved trade.
 
 Finora starts with the latest cash snapshot and applies selected adjustments dated after it. A cash snapshot already includes activity on its date. Without a cash snapshot, the balance is unknown. Pasted and imported trades leave this option off.
+
+## Estimate tax on a sale
+
+Use the web or macOS app to configure rates and view estimates.
+
+1. In **Settings**, open **Sale tax rates** and set a default for each asset type you use.
+2. To set a different rate for one instrument, edit it in **Accounts & instruments**. Enter a rate in **Sale tax rate override (%)**. Leave it blank to use the default. Enter `0` to use a 0% rate.
+3. Save a sale, or edit a saved sale, to see **Estimated sale tax** and its inputs.
+
+During a sync conflict, select **View estimate** on a saved sale.
+
+Finora uses **Total received** when you enter it. If you leave it blank, Finora calculates proceeds from the sale quote and subtracts the fee. The broker settlement may include withheld tax.
+
+Finora applies the current rate to the positive gain after allocated purchase cost. Changing the rate or correcting a trade can update the estimate on a past sale. A sale with €15 received, €10 allocated purchase cost, and a 26% rate shows an estimate of €1.30.
 
 ## Record dividends and coupons
 
@@ -51,7 +65,7 @@ If the account has no snapshot, Finora shows **No snapshot**. If the instrument 
 
 ## Paste spreadsheet rows
 
-1. Open **Transactions**, **Prices**, or **Cash snapshots**.
+1. Open **Transactions**, **Price history**, or **Cash snapshots**.
 2. Select **Paste rows**.
 3. Paste tab-separated rows.
 4. Select **Preview rows**.
@@ -63,7 +77,7 @@ If the account has no snapshot, Finora shows **No snapshot**. If the instrument 
 | View | Column order |
 | --- | --- |
 | Transactions | Date, account, instrument, action, quantity or nominal amount, quote, fee, actual total, note |
-| Prices | Date, instrument, quote |
+| Price history | Date, instrument, quote |
 | Cash snapshots | Date, account, balance |
 
 Use `buy`, `sell`, or `redemption`. The last three transaction columns are optional. A blank fee means zero. You can use `YYYY-MM-DD` dates in pasted rows.

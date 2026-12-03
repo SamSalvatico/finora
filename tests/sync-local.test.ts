@@ -148,7 +148,7 @@ test("a primary-key correction captures the old deletion and complete new post-i
     db.close();
   }
 });
-test("all 20 portable tables and complete duplicate review-dependency collections enter the journal", () => {
+test("all portable tables and complete duplicate review-dependency collections enter the journal", () => {
   const db = replica();
   try {
     enroll(db);

@@ -537,9 +537,21 @@
           "from_date": null,
           "to_date": null
         }
+      ],
+      "sale_tax_default_rates": [
+        {
+          "asset_type": "bond",
+          "rate": "26"
+        }
+      ],
+      "sale_tax_instrument_overrides": [
+        {
+          "instrument_id": "fbdd0c9d-fb60-4d5c-acbe-edff0c7b0be3",
+          "rate": "12.5"
+        }
       ]
     },
-    "checksum": "0977b1c7bb96b1807ba2c92dc11610cba85f1d988d9c4e6d78516f9991612b18"
+    "checksum": "3b45b865ed7ba2aca37a79ff021561633d3e40f4dd7e60d43f9e18f563a76b37"
   },
   "report": {
     "date": "2026-10-31",

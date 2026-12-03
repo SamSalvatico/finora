@@ -2,7 +2,7 @@
 
 ## Review a month
 
-Open **Review**. Finora starts with the previous complete month. Use each bank or broker statement to compare cash and positions with your records.
+Open Review by adding `?view=review` to the app address. Finora starts with the previous complete month. Use each bank or broker statement to compare cash and positions with your records.
 
 1. Select the month and account.
 2. Enter the statement balance date and reference.
@@ -22,7 +22,7 @@ If a correction affects a completed review, Finora marks the relevant checks **N
 
 ## Track bond payments
 
-Open **Calendar**. Enter each coupon and final principal repayment for the bond. Use gross EUR per unit or per EUR 100 nominal. Leave the amount empty if it is unknown. A zero amount is a known value.
+Open **Bond calendar**. Enter each coupon and final principal repayment for the bond. Use gross EUR per unit or per EUR 100 nominal. Leave the amount empty if it is unknown. A zero amount is a known value.
 
 The calendar starts with the next 12 months. Finora estimates each payment using the recorded quantity at the reference date. The default reference date is the day before payment, up to today. Enter a different reference date or a quantity override if needed. These inputs affect the estimate only.
 

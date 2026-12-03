@@ -10,7 +10,7 @@ test('the API package resolves financial rules and migrates SQLite through works
     import { settlementTotal } from '@financial-life/domain/finance';
     const db = openDatabase(':memory:');
     try {
-      assert.equal(db.pragma('user_version', { simple: true }), 13);
+      assert.equal(db.pragma('user_version', { simple: true }), 14);
       assert.equal(settlementTotal({ quantity: '3', quote: '0.1', fee: '0.02', actualTotal: null, action: 'buy' }, 'per-unit'), '0.32');
     } finally { db.close(); }
   `], { cwd: fileURLToPath(new URL('../apps/api/', import.meta.url)), encoding: 'utf8' });

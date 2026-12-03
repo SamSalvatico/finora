@@ -4,7 +4,8 @@ import { DateInput } from "./DateInput.tsx";
 import { useEffect, useRef, useState } from "react";
 import { assetTypes, exposureLabels, exposuresByAssetType } from "@financial-life/domain/contracts";
 import type { Account, Instrument, AssetType, Exposure, Price, CashSnapshot, Transaction } from "@financial-life/domain/contracts";
-import { displayDate, parseDate } from "@financial-life/domain/input";
+import { displayDate, parseDate, parseDecimal } from "@financial-life/domain/input";
+import { useSaleTaxRates } from "./SaleTaxRates.tsx";
 import { fullySoldInstruments, isStale, latestDates, staleAfterDays } from "@financial-life/domain/freshness";
 import { request, write } from "./api.ts";
 import { useRecordEditor } from "./useRecordEditor.ts";
@@ -87,6 +88,7 @@ export function Metadata({
     exposure: "unspecified" as Exposure,
     quotation: "per-unit",
     defaultBrokerId: "",
+    saleTaxRateOverride: "",
     market: "", eodhdTicker: "", eodhdExchange: "", eodhdQuotationConfirmed: false,
   };
   const [account, setAccount] = useState(accountBlank),
@@ -97,8 +99,11 @@ export function Metadata({
     [status, setStatus] = useState(""),
     [busy, setBusy] = useState(false);
   const saving = useRef(false);
+  const savedInstrumentRate = useRef("");
   const accountEditor = useRecordEditor({ ready: active && loaded, empty: !accounts.length });
   const instrumentEditor = useRecordEditor({ ready: active && loaded, empty: !instruments.length });
+  const { rates, loadError: ratesUnavailable } = useSaleTaxRates(active && instrumentEditor.isOpen, revision);
+  const inheritedRate = rates?.[instrument.assetType];
   function cancel(kind: "accounts" | "instruments") {
     if (saving.current) return;
     if (kind === "accounts") {
@@ -108,6 +113,7 @@ export function Metadata({
     } else {
       setInstrument(instrumentBlank);
       setInstrumentId("");
+      savedInstrumentRate.current = "";
       instrumentEditor.close();
     }
     setError("");
@@ -121,6 +127,7 @@ export function Metadata({
     setStatus("");
     try {
       const id = kind === "accounts" ? accountId : instrumentId;
+      const { saleTaxRateOverride, ...instrumentFields } = instrument;
       const payload =
         kind === "accounts"
           ? {
@@ -132,7 +139,17 @@ export function Metadata({
                 ? parseDate(account.trackingEnd)
                 : null,
             }
-          : { ...instrument, isin: instrument.isin || null, defaultBrokerId: instrument.defaultBrokerId || null, market: instrument.market || null, eodhdTicker: instrument.eodhdTicker || null, eodhdExchange: instrument.eodhdExchange || null };
+          : {
+              ...instrumentFields,
+              isin: instrument.isin || null,
+              defaultBrokerId: instrument.defaultBrokerId || null,
+              market: instrument.market || null,
+              eodhdTicker: instrument.eodhdTicker || null,
+              eodhdExchange: instrument.eodhdExchange || null,
+              ...(saleTaxRateOverride !== savedInstrumentRate.current
+                ? { saleTaxRateOverride: saleTaxRateOverride.trim() ? parseDecimal(saleTaxRateOverride) : null }
+                : {}),
+            };
       const saved = await write<Account | Instrument>(
         "/api/" + kind + (id ? "/" + id : ""),
         payload,
@@ -144,6 +161,7 @@ export function Metadata({
       } else {
         setInstrument(instrumentBlank);
         setInstrumentId("");
+        savedInstrumentRate.current = "";
       }
       const hidden = kind === "accounts"
         ? !queryRows([saved as Account], accountDefinition, accountView.state).length
@@ -450,6 +468,17 @@ export function Metadata({
               on its asset type; this does not assign a tax treatment.
             </p>
             </fieldset>
+            <fieldset className="form-group"><legend>Sale tax</legend>
+              <label>
+                Sale tax rate override (%)
+                <input inputMode="decimal" aria-describedby="instrument-sale-tax-default" value={instrument.saleTaxRateOverride}
+                  onChange={event => setInstrument({ ...instrument, saleTaxRateOverride: event.target.value })} />
+              </label>
+              <p className="field-help" id="instrument-sale-tax-default">
+                {ratesUnavailable ? "Could not load the asset type default." : !rates ? "Loading the asset type default…" : inheritedRate === undefined ? "The asset type has no default rate." : `The asset type default is ${inheritedRate}%.`}
+                {" Leave blank to use the default."}
+              </p>
+            </fieldset>
             <fieldset className="form-group"><legend>Quotation</legend>
             <label>
               Quotation convention
@@ -529,7 +558,8 @@ export function Metadata({
                           instrumentEditor.show(e.currentTarget);
                           const { id, ...fields } = i;
                           setInstrumentId(id);
-                          setInstrument({ ...fields, isin: i.isin ?? "", defaultBrokerId: i.defaultBrokerId ?? "", market: i.market ?? "", eodhdTicker: i.eodhdTicker ?? "", eodhdExchange: i.eodhdExchange ?? "" });
+                          savedInstrumentRate.current = i.saleTaxRateOverride ?? "";
+                          setInstrument({ ...fields, saleTaxRateOverride: savedInstrumentRate.current, isin: i.isin ?? "", defaultBrokerId: i.defaultBrokerId ?? "", market: i.market ?? "", eodhdTicker: i.eodhdTicker ?? "", eodhdExchange: i.eodhdExchange ?? "" });
                         }}
                       >
                         {desktop ? "Edit" : "Edit instrument"}

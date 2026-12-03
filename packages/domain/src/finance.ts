@@ -32,6 +32,14 @@ export type HoldingState = {
   remainingCost: string;
   averageCost: string | null;
 };
+
+export function disposalAmounts(before: HoldingState, after: HoldingState, transaction: TransactionInput, quotation: Quotation) {
+  const allocatedCost = new Decimal(before.remainingCost).minus(after.remainingCost).toString();
+  const netProceeds = settlementTotal(transaction, quotation);
+  const profitLoss = new Decimal(netProceeds).minus(allocatedCost).toString();
+  return { allocatedCost, netProceeds, profitLoss };
+}
+
 export const emptyHolding = (): HoldingState => ({
   quantity: "0",
   remainingCost: "0",

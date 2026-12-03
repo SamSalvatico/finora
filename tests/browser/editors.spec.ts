@@ -8,7 +8,7 @@ test("record editors keep drafts on collapse and return to the table after savin
   await openApp(page);
   for (const [view, singular, field] of [
     ["Transactions", "transaction", "Quantity or nominal amount"],
-    ["Prices", "price", "Quote"],
+    ["Price history", "price", "Quote"],
     ["Cash snapshots", "cash snapshot", "Balance"],
   ] as const) {
     await page.getByRole("button", { name: view, exact: true }).click();
@@ -18,8 +18,8 @@ test("record editors keep drafts on collapse and return to the table after savin
     await page.screenshot({ path: test.info().outputPath(view + "-desktop.png"), fullPage: true });
     await add.click();
     await expect(date).toBeFocused();
-    await date.fill(view === "Prices" ? "04/01/2024" : "02/01/2024");
-    if (view !== "Prices") await pick(page, "Account", a.name);
+    await date.fill(view === "Price history" ? "04/01/2024" : "02/01/2024");
+    if (view !== "Price history") await pick(page, "Account", a.name);
     if (view !== "Cash snapshots") await pick(page, "Instrument", i.name);
     await page.getByLabel(field, { exact: true }).fill("2");
     if (view === "Transactions") await page.getByLabel("Quote", { exact: true }).fill("5");
@@ -30,7 +30,7 @@ test("record editors keep drafts on collapse and return to the table after savin
     await page.getByRole("button", { name: "Save and add another", exact: true }).click();
     await expect(date).toBeFocused();
     await expect(page.getByLabel(field, { exact: true })).toHaveValue("");
-    await date.fill(view === "Prices" ? "05/01/2024" : "03/01/2024");
+    await date.fill(view === "Price history" ? "05/01/2024" : "03/01/2024");
     await page.getByLabel(field, { exact: true }).fill("3");
     if (view === "Transactions") await page.getByLabel("Quote", { exact: true }).fill("5");
     await page.getByRole("button", { name: "Save " + singular, exact: true }).click();
@@ -110,7 +110,7 @@ test("changing a snapshot date keeps focus on a stable table action after record
   await openApp(page);
   for (const [view, kind, singular, name] of [
     ["Cash snapshots", "cash", "cash snapshot", a.name],
-    ["Prices", "prices", "price", i.name],
+    ["Price history", "prices", "price", i.name],
   ]) {
     await page.getByRole("button", { name: view, exact: true }).click();
     const row = page.getByRole("table", { name: "Saved " + kind }).getByRole("row").filter({ hasText: name });

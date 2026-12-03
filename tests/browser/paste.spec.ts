@@ -59,7 +59,7 @@ test("price and cash paste preserve drafts when a collision appears after review
 }) => {
   const { a, i } = await seed(request, "paste-collision");
   await openApp(page);
-  await page.getByRole("button", { name: "Prices", exact: true }).click();
+  await page.getByRole("button", { name: "Price history", exact: true }).click();
   await page.getByRole("button", { name: "Paste rows", exact: true }).click();
   await paste(page, `2024-01-01\t${i.id}\t8,50`);
   await expect(
