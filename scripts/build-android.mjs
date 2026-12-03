@@ -119,10 +119,10 @@ mkdirSync(destination, { recursive: true });
 const output = resolve(
   destination,
   probe
-    ? "financial-life-drive-probe.apk"
+    ? "vault-in-time-drive-probe.apk"
     : check
-      ? "financial-life-native-checks.apk"
-      : "financial-life.apk",
+      ? "vault-in-time-native-checks.apk"
+      : "vault-in-time.apk",
 );
 copyFileSync(
   resolve(app, "android/app/build/outputs/apk/release/app-release.apk"),

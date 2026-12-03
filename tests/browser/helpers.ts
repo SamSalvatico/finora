@@ -2,22 +2,22 @@ import { expect, type APIRequestContext, type Page } from "@playwright/test";
 
 /** Use the real PIN flow so financial workflow tests keep exercising the access boundary. */
 export async function unlockApp(page: Page) {
-  await expect(page.getByRole('heading', {name:'Unlock Finora',exact:true})).toBeVisible();
+  await expect(page.getByRole('heading', {name:'Unlock Vault In Time',exact:true})).toBeVisible();
   await page.getByLabel('PIN',{exact:true}).fill('123456');
   await page.getByRole('button',{name:'Unlock',exact:true}).click();
-  await expect(page.getByRole('heading',{name:'Unlock Finora',exact:true})).toBeHidden();
+  await expect(page.getByRole('heading',{name:'Unlock Vault In Time',exact:true})).toBeHidden();
 }
 export async function openApp(page:Page, path = '/') {
  await page.goto(path);
  await expect(page.locator('h1').first()).not.toHaveText('');
- await expect.poll(async()=>await page.getByRole('heading',{name:'Unlock Finora',exact:true}).isVisible() || await page.locator('.app-interactions').isVisible()).toBe(true);
- if(await page.getByRole('heading',{name:'Unlock Finora',exact:true}).isVisible())await unlockApp(page);
+ await expect.poll(async()=>await page.getByRole('heading',{name:'Unlock Vault In Time',exact:true}).isVisible() || await page.locator('.app-interactions').isVisible()).toBe(true);
+ if(await page.getByRole('heading',{name:'Unlock Vault In Time',exact:true}).isVisible())await unlockApp(page);
  await expect(page.locator('.app-interactions')).toBeVisible();
 }
 export async function reloadApp(page:Page) {
  await page.reload();
- await expect.poll(async()=>await page.getByRole('heading',{name:'Unlock Finora',exact:true}).isVisible() || await page.locator('.app-interactions').isVisible()).toBe(true);
- if(await page.getByRole('heading',{name:'Unlock Finora',exact:true}).isVisible())await unlockApp(page);
+ await expect.poll(async()=>await page.getByRole('heading',{name:'Unlock Vault In Time',exact:true}).isVisible() || await page.locator('.app-interactions').isVisible()).toBe(true);
+ if(await page.getByRole('heading',{name:'Unlock Vault In Time',exact:true}).isVisible())await unlockApp(page);
 }
 export async function confirmPin(page:Page) {
  const dialog=page.getByRole('dialog',{name:'Confirm with your PIN'});await expect(dialog).toBeVisible();

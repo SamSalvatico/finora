@@ -146,7 +146,7 @@ export async function authorizeDesktop(
           return;
         }
         if (url.searchParams.has("error")) {
-          response.end("Authorization cancelled. Return to Financial Life. You can close this tab.");
+          response.end("Authorization cancelled. Return to Vault In Time. You can close this tab.");
           done(new Error("Google authorization was cancelled"));
           return;
         }
@@ -157,7 +157,7 @@ export async function authorizeDesktop(
           return;
         }
         response.end(
-          "Authorization code received. Return to Financial Life for the sign-in result. You can close this tab.",
+          "Authorization code received. Return to Vault In Time for the sign-in result. You can close this tab.",
         );
         done(null, code);
       });

@@ -1,6 +1,6 @@
 # Fetch prices from EODHD
 
-Finora retrieves daily EUR closing prices for the listings you configure. Your EODHD subscription determines which listings and dates are available. See [Enter records](records.md#record-trades-prices-and-cash) to enter prices manually.
+Vault In Time retrieves daily EUR closing prices for the listings you configure. Your EODHD subscription determines which listings and dates are available. See [Enter records](records.md#record-trades-prices-and-cash) to enter prices manually.
 
 ## Configure EODHD
 
@@ -11,9 +11,9 @@ Finora retrieves daily EUR closing prices for the listings you configure. Your E
 5. Set the EODHD ticker and exchange for the instrument.
 6. Confirm that the instrument's quotation convention matches the listing.
 
-**Market** is an optional description. The ticker and exchange identify the listing. Finora checks the listing currency and uses the quote units from EODHD.
+**Market** is an optional description. The ticker and exchange identify the listing. Vault In Time checks the listing currency and uses the quote units from EODHD.
 
-If `apps/api/.env` is absent, Finora can use the legacy `server/.env` file. Values already set in the process environment take precedence.
+If `apps/api/.env` is absent, Vault In Time can use the legacy `server/.env` file. Values already set in the process environment take precedence.
 
 ## Review and save prices
 
@@ -26,7 +26,7 @@ If `apps/api/.env` is absent, Finora can use the legacy `server/.env` file. Valu
 
 EODHD must have a closing price for the exact date. Weekends, holidays, and closes that EODHD has yet to publish can return no price. You can save successful rows when other rows fail.
 
-Finora can reuse a lookup for instruments that share a listing. An uncached lookup can use one listing request and one historical price request.
+Vault In Time can reuse a lookup for instruments that share a listing. An uncached lookup can use one listing request and one historical price request.
 
 ## Review cached prices
 

@@ -43,7 +43,7 @@ export async function discoverDataset(
   if (!folders.length) return null;
   if (folders.length !== 1)
     throw new Error(
-      "Google Drive contains multiple Financial Life datasets. Keep one dataset accessible to this app, then retry. Local data remains unchanged.",
+      "Google Drive contains multiple Vault In Time datasets. Keep one dataset accessible to this app, then retry. Local data remains unchanged.",
     );
   const folder = folders[0]!;
   if (
@@ -141,7 +141,7 @@ export async function discoverDataset(
   }
   if (datasetId === undefined)
     throw new Error(
-      "The Financial Life folder has no recognizable dataset. Restore its sync files or remove the empty folder, then retry. Local data remains unchanged.",
+      "The sync folder has no recognizable dataset. Restore its sync files or remove the empty folder, then retry. Local data remains unchanged.",
     );
   return { version: 1, datasetId, folderId: folder.id, webClientId };
 }

@@ -38,7 +38,7 @@ try {
   if (!/^\d+\.\d+\.\d+$/.test(version)) throw new Error("The macOS pilot requires a three-part numeric application version.");
   const output = resolve(values.output ?? join(root, "dist/macos"));
   temporary = mkdtempSync(join(tmpdir(), "financial-life-macos-build-"));
-  const payload = join(temporary, "payload"), bundle = join(payload, "Financial Life.app");
+  const payload = join(temporary, "payload"), bundle = join(payload, "Vault In Time.app");
   const contents = join(bundle, "Contents"), resources = join(contents, "Resources");
   mkdirSync(join(contents, "MacOS"), { recursive: true });
   mkdirSync(join(resources, "bin"), { recursive: true });
@@ -49,11 +49,12 @@ try {
   copyFileSync(node, join(resources, "bin/node"));
   chmodSync(join(resources, "bin/node"), 0o755);
   copyFileSync(license, join(resources, "Node-LICENSE.txt"));
+  copyFileSync(join(root, "docs/brand/vault-in-time/icons/macos/vault-in-time.icns"), join(resources, "vault-in-time.icns"));
   copyFileSync(join(root, "apps/desktop/Info.plist"), join(contents, "Info.plist"));
   execFileSync("/usr/bin/plutil", ["-replace", "CFBundleShortVersionString", "-string", version, join(contents, "Info.plist")]);
   copyFileSync(join(root, "apps/desktop/Read Me.txt"), join(payload, "Read Me.txt"));
   console.log("Compiling the native launcher…");
-  execFileSync("/usr/bin/xcrun", ["swiftc", "-swift-version", "6", "-O", "-module-cache-path", join(temporary, "swift-modules"), "-target", "arm64-apple-macosx13.5", join(root, "apps/desktop/ServerProcess.swift"), join(root, "apps/desktop/main.swift"), "-o", join(contents, "MacOS/FinancialLife")], { stdio: "inherit" });
+  execFileSync("/usr/bin/xcrun", ["swiftc", "-swift-version", "6", "-O", "-module-cache-path", join(temporary, "swift-modules"), "-target", "arm64-apple-macosx13.5", join(root, "apps/desktop/ServerProcess.swift"), join(root, "apps/desktop/main.swift"), "-o", join(contents, "MacOS/vault-in-time")], { stdio: "inherit" });
   // Exercise native SQLite and autoload from the staged tree, using only the bundled runtime.
   execFileSync(join(resources, "bin/node"), ["--input-type=module", "-e", `
     import {openDatabase} from '@financial-life/data/node/db';
@@ -63,7 +64,7 @@ try {
     finally {await app.close();db.close();}
   `], { cwd: join(resources, "app/apps/api"), env: { PATH: "/usr/bin:/bin", NODE_ENV: "production" }, stdio: "inherit" });
   mkdirSync(output, { recursive: true });
-  const name = `Financial-Life-${version}-macos-arm64.zip`;
+  const name = `vault-in-time-${version}-macos-arm64.zip`;
   const archive = join(temporary, name);
   execFileSync("/usr/bin/ditto", ["-c", "-k", "--sequesterRsrc", payload, archive]);
   // Rename on the destination filesystem to keep an existing archive intact on build failure.

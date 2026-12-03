@@ -40,7 +40,7 @@ async function retryUntilLocked(page:Page) {
 test('direct unauthenticated API rejection and reload session reuse',async({page,playwright,baseURL})=>{
  const raw=await playwright.request.newContext({baseURL});try{for(const path of ['/api/accounts','/api/sync/status','/api/sync/recoveries/one'])expect((await raw.get(path)).status()).toBe(401);}finally{await raw.dispose();}
  const financial:string[]=[];page.on('request',r=>{const path=new URL(r.url()).pathname;if(path.startsWith('/api/')&&!path.startsWith('/api/access/'))financial.push(path);});
- await page.goto('/');await expect(page.getByRole('heading',{name:'Unlock Finora',exact:true})).toBeVisible();expect(financial).toEqual([]);
+ await page.goto('/');await expect(page.getByRole('heading',{name:'Unlock Vault In Time',exact:true})).toBeVisible();expect(financial).toEqual([]);
  await unlockApp(page);await expect(page.getByRole('heading',{name:'Transactions',exact:true})).toBeVisible();
  await page.reload();await expect(page.getByRole('heading',{name:'Transactions',exact:true})).toBeVisible();await expect(page.getByLabel('PIN',{exact:true})).toHaveCount(0);
 });
@@ -57,7 +57,7 @@ test('shared tabs unlock and lock while browser profiles remain separate',async(
 });
 test('storage clearing and old browser verifiers cannot reset the device PIN',async({page,context})=>{
  await openApp(page);await page.evaluate(()=>{localStorage.clear();localStorage.setItem('financial-life.app-unlock.pin','{"pin":"000000"}');});await context.clearCookies();await page.reload();
- await expect(page.getByRole('heading',{name:'Unlock Finora',exact:true})).toBeVisible();
+ await expect(page.getByRole('heading',{name:'Unlock Vault In Time',exact:true})).toBeVisible();
  await page.getByLabel('PIN',{exact:true}).fill('000000');await page.getByRole('button',{name:'Unlock',exact:true}).click();await expect(page.getByRole('alert')).toContainText('PIN is incorrect');await unlockApp(page);
 });
 test('local recovery preserves records and consumes its fragment',async({page,request,baseURL})=>{

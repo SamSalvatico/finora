@@ -82,8 +82,8 @@ export function AppUnlock({ children }: { children: ReactNode }) {
     {opened.current && <div hidden={state.covered} inert={state.covered} style={state.covered ? { display: 'none' } : undefined}>{children}</div>}
     {state.covered && <main className="app-unlock-shell">
       <div className="app-unlock-panel">
-        <img className="brand-logo" src="/brand/finora-horizontal-graphite.svg" width="160" height="43" alt="Finora" />
-        <h1>{state.mode === 'setup' ? state.recoveryRequired ? 'Reset your PIN' : 'Create your PIN' : state.mode === 'error' ? 'App protection unavailable' : state.mode === 'unlocked' ? 'Finora is hidden' : 'Unlock Finora'}</h1>
+        <img className="brand-logo" src="/brand/vault-in-time-horizontal-graphite.svg" width="192" height="27" alt="Vault In Time" />
+        <h1>{state.mode === 'setup' ? state.recoveryRequired ? 'Reset your PIN' : 'Create your PIN' : state.mode === 'error' ? 'App protection unavailable' : state.mode === 'unlocked' ? 'Vault In Time is hidden' : 'Unlock Vault In Time'}</h1>
         {state.lockPending ? <><p className="error-list" role="alert">{state.error || 'Confirming session lock…'}</p><button onClick={() => void appUnlock.initialize()}>Retry lock</button></> : state.mode === 'loading' ? <p role="status">Loading app protection…</p>
           : state.mode === 'error' ? <><p className="error-list" role="alert">{state.error}</p><button onClick={() => appUnlock.initialize()}>Retry app protection</button></>
           : state.mode === 'unlocked' ? <p>Return to this page to continue. Your drafts are retained.</p>
@@ -93,7 +93,7 @@ export function AppUnlock({ children }: { children: ReactNode }) {
               ? <PinForm key={state.mode} kind={state.mode === 'setup' ? 'setup' : 'unlock'} />
               : <>
                 {state.error && <p className="error-list" role="alert">This PIN setup link is no longer valid.</p>}
-                <p>Open the macOS app and choose <strong>{state.recoveryRequired ? 'Reset app PIN…' : 'Set up app PIN…'}</strong> from the Financial Life menu.</p>
+                <p>Open the macOS app and choose <strong>{state.recoveryRequired ? 'Reset app PIN…' : 'Set up app PIN…'}</strong> from the Vault In Time menu.</p>
               </>}
           </>}
         <p className="field-help app-unlock-help">{state.mode === 'setup' ? 'The API verifies the device PIN. Your OS account and disk encryption protect stored files.' : 'Forgot your PIN? Choose Reset app PIN… in the local launcher, or use the local recovery command.'}</p>

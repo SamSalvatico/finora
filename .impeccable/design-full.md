@@ -1,6 +1,6 @@
 ---
-name: "Financial Life"
-description: "Signal: clear financial records across web and native Android"
+name: "Vault In Time"
+description: "Signal for private financial history across web and Android"
 colors:
   primary: "#f4d53f"
   primary-hover: "#e5c62c"
@@ -133,7 +133,7 @@ components:
     padding: "16px 22px"
 ---
 
-# Design System: Financial Life
+# Design System: Vault In Time
 
 ## Overview
 
@@ -178,7 +178,7 @@ Error red, rust warning, and success green keep their financial and interaction 
 Native incomplete valuation uses the error container with an explicit alert. Dark native surfaces use the `dark-*` tokens; the valuation surface stays yellow.
 Native `primaryContainer` and `secondaryContainer` use Signal Yellow. Native `primary` uses Action Graphite in light mode and Signal Yellow in dark mode.
 
-**The Meaning Rule.** Brand yellow identifies tasks and selection. It never proves that a valuation is complete, current, or successful.
+**The Meaning Rule.** Brand yellow identifies tasks, selection, and the ending value marker in Reports. It never proves that a valuation is complete, current, or successful.
 
 ## Typography
 
@@ -187,7 +187,7 @@ Native `primaryContainer` and `secondaryContainer` use Signal Yellow. Native `pr
 Use the headline and title roles for page and section headings. Labels use label weight; field values keep regular weight.
 Small and caption roles support table headings, dates, and secondary details. Web paragraphs have a maximum measure of 76ch; task introductions use 65ch.
 Financial figures use tabular numerals. Numeric table cells and their headings align to the right.
-The web wordmark remains an identity-specific size (1.3rem), with weight 700 and tight tracking.
+The wide web rail uses the Minted Moment coin and a 176 px vector wordmark. The compact header uses the reduced coin and VIT. See the [brand kit](../docs/brand/vault-in-time/README.md).
 Native tracked assets use the headlineLarge role at weight 700; breakdown values use titleMedium.
 
 **The Figure Rule.** Keep exact financial values readable and selectable. Do not replace unknown values with zero.
@@ -208,7 +208,7 @@ Transaction rows become labelled record cards. Explicit sort controls preserve s
 
 ### Native Android
 
-Use labelled Overview, Records, Prices, and Transfer bottom tabs on compact widths. Sync remains in the appbar.
+Use labelled Overview, Records, Prices, and Settings tabs on compact widths. Add the coin and VIT to top-level headers. Keep the Drive sync shortcut where available.
 At 840px and above, the existing drawer exposes every destination, including Sync. Respect safe areas and platform text scaling.
 Pages use 20px padding and 16px gaps. Native record cards use 16px internal padding; the valuation surface uses 22px.
 The editor uses a scrolling form and a separate Save footer. Android uses explicit height-based keyboard avoidance to keep the footer above the keyboard.

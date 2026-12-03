@@ -22,7 +22,7 @@ export const nativeUnlockPorts: UnlockPorts = {
         return { success: false, needsDeviceSecurity: true };
       }
       const result = await LocalAuthentication.authenticateAsync({
-        promptMessage: 'Unlock Finora',
+        promptMessage: 'Unlock Vault In Time',
         biometricsSecurityLevel: 'strong',
         disableDeviceFallback: false,
       });

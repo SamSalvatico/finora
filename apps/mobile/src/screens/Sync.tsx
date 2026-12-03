@@ -117,7 +117,7 @@ export function Sync({
       <Section title="Sync settings">
         <List.Item
           title="Automatic sync"
-          description="Sync saved changes while Finora is open and unlocked."
+          description="Sync saved changes while Vault In Time is open and unlocked."
           descriptionNumberOfLines={2}
           right={() => <Switch
             accessibilityLabel="Automatic sync"

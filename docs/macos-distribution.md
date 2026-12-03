@@ -13,11 +13,11 @@ pnpm install --frozen-lockfile
 pnpm desktop:package
 ```
 
-The command builds the web interface, compiles the native launcher, stages production resources, and tests native SQLite and Fastify autoload. It creates `dist/macos/Financial-Life-0.1.0-macos-arm64.zip`. The filename uses the root package version.
+The command builds the web interface, compiles the native launcher, stages production resources, and tests native SQLite and Fastify autoload. It creates `dist/macos/vault-in-time-0.1.0-macos-arm64.zip`. The filename uses the root package version.
 
 Use `--node /path/to/node` if the build process runs under another Node installation. Use `--node-license /path/to/LICENSE` when the selected Node license is not beside its distribution. The packager rejects Node versions other than 26.13.0 and binaries that need non-system dynamic libraries.
 
-The ZIP contains `Financial Life.app` and `Read Me.txt`. It has no Developer ID signature or Apple notarization. This is a deliberate pilot limit. Do not remove quarantine attributes or disable Gatekeeper in a delivery script. Give recipients [Apple's first-launch instructions](https://support.apple.com/en-us/102445).
+The ZIP contains `Vault In Time.app` and `Read Me.txt`. When upgrading from `Financial Life.app`, quit it and replace it with `Vault In Time.app`. Both versions use the same local dataset. It has no Developer ID signature or Apple notarization. This is a deliberate pilot limit. Do not remove quarantine attributes or disable Gatekeeper in a delivery script. Give recipients [Apple's first-launch instructions](https://support.apple.com/en-us/102445).
 
 ## Optional Google Drive
 
@@ -65,7 +65,7 @@ The verifier, attempt limits, runtime record, and capability mailbox stay in `fi
 
 The launcher uses `~/Library/Application Support/Financial Life/financial-life.sqlite`. The app bundle is read-only at runtime. Local tracking works offline. Price entry and imports remain available; simplified EODHD key setup is deferred.
 
-Closing a browser tab does not stop the server. Choose **Quit Financial Life** from the app menu and wait for it to exit. The launcher waits for Fastify and SQLite to close. Active requests, including Google authorization, can delay shutdown. If the launcher crashes, its pipe closes and the child starts the same shutdown. The child retains the data lock until it exits.
+Closing a browser tab does not stop the server. Choose **Quit Vault In Time** from the app menu and wait for it to exit. The launcher waits for Fastify and SQLite to close. Active requests, including Google authorization, can delay shutdown. If the launcher crashes, its pipe closes and the child starts the same shutdown. The child retains the data lock until it exits.
 
 An occupied port stops startup. The launcher never opens an unrelated service that happens to answer a health request. Reopening the running app opens its browser page. A second launcher cannot start another server for the same data directory.
 

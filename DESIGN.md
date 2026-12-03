@@ -1,6 +1,6 @@
 ---
-name: "Financial Life"
-description: "Signal: clear financial records across web and native Android"
+name: "Vault In Time"
+description: "Signal for private financial history across web and Android"
 colors:
   primary: "#f4d53f"
   primary-hover: "#e5c62c"
@@ -133,17 +133,21 @@ components:
     padding: "16px 22px"
 ---
 
-# Design System: Financial Life
+# Design System: Vault In Time
 
 <!-- impeccable:design-map -->
-Name: Financial Life
+Name: Vault In Time
 Colors: primary: primary #f4d53f; neutral: graphite #20232b; semantic: success #24623e; primary: primary-hover #e5c62c; neutral: action-ink #303743; neutral: ink #20232b; neutral: muted #596171 (+33 more in the sidecar)
 Fonts: -apple-system (headline, title, body, label, small, caption, figure)
 Spacing: 1 0.25rem, 2 0.5rem, 3 0.75rem, 4 1rem, 5 1.5rem, 6 2rem, 7 3rem
 Radius: input 10px, control 10px, panel 16px, navigation 12px, badge 6px
 North Star: "Signal"
+
+The [Vault In Time brand kit](docs/brand/vault-in-time/README.md) records the coin, vector lettering, and platform exports.
+Use Vault In Time in full UI labels, VIT in compact headers, and `vault-in-time` in new technical paths.
+The custom lettering stays in the wordmark. Keep platform sans-serif for controls and tabular figures.
 Rules:
-- The Meaning Rule. Brand yellow identifies tasks and selection.
+- The Meaning Rule. Brand yellow identifies tasks, selection, and the ending value marker in Reports.
 - The Figure Rule. Keep exact financial values readable and selectable.
 Don't:
 - Don't use brand yellow to imply warning, success, completeness, or recent observations.

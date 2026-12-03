@@ -18,7 +18,7 @@ export function createExportStaging({list,listLegacy,file,share,newId,now=Date.n
 }) {
   const active=new Set<string>();
   const retention=24*60*60*1000;
-  const stagedName=/^financial-life-[a-z0-9-]+-[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}\.json$/;
+  const stagedName=/^(?:financial-life|vault-in-time)-[a-z0-9-]+-[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}\.json$/;
   const legacyName=/^financial-life-(backup|recovery|sync-recovery|resolution-draft)-\d{13}\.json$/;
 
   function prune() {
@@ -37,7 +37,7 @@ export function createExportStaging({list,listLegacy,file,share,newId,now=Date.n
     prune();
     const contents=JSON.stringify(snapshot,null,2);
     if(contents===undefined)throw Error('There is no data to export');
-    const output=file(`financial-life-${label}-${newId()}.json`);
+    const output=file(`vault-in-time-${label}-${newId()}.json`);
     if(output.exists)throw Error('The export file already exists. Try again.');
     active.add(output.name);
     try {

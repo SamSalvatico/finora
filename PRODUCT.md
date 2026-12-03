@@ -1,4 +1,4 @@
-# Financial Life
+# Vault In Time
 
 <!-- impeccable:product-schema 1 -->
 
@@ -12,7 +12,7 @@ A person who manages their own finances. The user finds records, compares values
 
 ## Product Purpose
 
-Track investment history and cash balances across bank and broker accounts. Help the user inspect historical holdings and understand changes in tracked financial assets.
+See how investments and cash balances change over time across banks and brokers. Keep financial records on the device and offer optional Google Drive sync between devices.
 
 ## Workspace Scope
 
@@ -28,7 +28,7 @@ The native companion keeps records available offline. Sync connects configured r
 
 - Investment transactions reconstruct holdings. Cash balance snapshots remain independent of those transactions.
 - Optional transaction-linked cash adjustments calculate cash from snapshots without changing the snapshots.
-- Web retains its existing financial and data destinations. Native provides Overview, Records, Prices, Transfer, and Sync.
+- Web retains its existing financial and data destinations. Native provides Overview, Records, Prices, and Settings. Settings links to Sync and Import & export.
 - Local data has one owner. Google sign-in is optional for Drive sync and does not unlock the app.
 - Desktop app access uses an API-verified device PIN. Android retains its operating-system unlock.
 - The reporting currency is EUR.
@@ -43,6 +43,6 @@ The native companion keeps records available offline. Sync connects configured r
 
 ## Evidence on Hand
 
-The current implementation and [Finora guides](docs/README.md) describe existing capabilities. [DESIGN.md](DESIGN.md) records the current interface patterns.
+The current implementation and [Vault In Time guides](docs/README.md) describe existing capabilities. [DESIGN.md](DESIGN.md) records the current interface patterns.
 
 The audience and table consistency goals were confirmed during the filtering and sorting design interview on 2026-11-29. Other product facts above describe the existing repository.

@@ -79,7 +79,7 @@ function fixture(directory: string) {
     file(`packages/${name}/src/value.ts`, 'export const value: string = "workspace";');
   }
   file("scripts/lib/drive-oauth.mjs", "export const oauth = true;");
-  file("dist/client/index.html", "<html>Financial Life</html>");
+  file("dist/client/index.html", "<html>Vault In Time</html>");
   file(".drive/desktop-client.json", JSON.stringify({ ...configuration, refreshToken: "personal-token" }));
   file(".env", "EODHD_API_KEY=personal-key");
   file("apps/api/.env", "EODHD_API_KEY=personal-key");

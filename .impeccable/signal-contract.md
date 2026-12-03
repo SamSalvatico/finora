@@ -3,7 +3,7 @@
 Mode: Operate. Code-led implementation of the direction and studies approved by the user on 2026-11-30.
 
 Preserved visual references: [Signal board](reference/signal-board.webp) and [Signal reference image](reference/signal-hero.webp).
-The temporary decision-page studies are no longer retained. [DESIGN.md](../DESIGN.md) and its [full reference](design-full.md) describe the current implementation.
+The [Vault In Time brand kit](../docs/brand/vault-in-time/README.md) records the rebrand. [DESIGN.md](../DESIGN.md) and its [full reference](design-full.md) describe the current implementation.
 
 ## THESIS
 
@@ -21,9 +21,9 @@ On native mobile, inspect tracked assets, investment and cash values, holdings, 
 
 ## FIRST VIEWPORT
 
-Desktop shows navigation grouped into Portfolio, Records, and Data, the Transactions heading, and the shaped saved-record workspace. Yellow identifies the active destination and work area. Dates, accounts, and financial values remain readable. Narrow web screens use Menu navigation and labelled transaction record cards with sorting controls.
+Desktop navigation groups Portfolio, Records, and Manage and shows the full wordmark. Compact headers show the reduced coin and VIT beside Menu. Reports lead with date filters, starting and ending values, and wealth change. Yellow marks the ending value outside the chart.
 
-Native Overview leads with the valuation-date control, tracked financial assets, and the investment/cash breakdown. Holdings and cash by account follow. Keep the labelled Overview, Records, Prices, and Transfer tabs. Preserve Sync access. The native transaction editor keeps its primary Save action outside the scrolling fields and above the keyboard.
+Native Overview leads with the valuation-date control, tracked financial assets, and the investment/cash breakdown. Holdings and cash by account follow. Keep the labelled Overview, Records, Prices, and Settings tabs. Keep the Sync shortcut where available. The native transaction editor keeps its primary Save action outside the scrolling fields and above the keyboard.
 
 ## FORM
 

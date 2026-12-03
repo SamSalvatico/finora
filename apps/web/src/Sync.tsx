@@ -21,7 +21,7 @@ export function downloadSync(value: unknown, label: string) {
   );
   const link = document.createElement("a");
   link.href = url;
-  link.download = `financial-life-${label}.json`;
+  link.download = `vault-in-time-${label}.json`;
   link.click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
@@ -130,7 +130,7 @@ export function Sync({
           }}
         />{" "}Automatic sync
       </label>
-      <p className="field-help" id="automatic-sync-help">Sync saved changes while Finora is open and unlocked.</p>
+      <p className="field-help" id="automatic-sync-help">Sync saved changes while Vault In Time is open and unlocked.</p>
       {status?.automaticSync && status.automaticSyncError && status.automaticSyncError !== status.message && (
         <p className="notice" role="status">{status.automaticSyncError}</p>
       )}

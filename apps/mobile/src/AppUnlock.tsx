@@ -51,7 +51,7 @@ export function AppUnlock({ children }: { children: ReactNode }) {
         paddingTop: insets.top + 24, paddingBottom: insets.bottom + 24,
       }}>
         <View accessibilityViewIsModal style={{ width: '100%', maxWidth: 480, alignSelf: 'center', gap: 20 }}>
-          <Text variant="headlineMedium" accessibilityRole="header">Finora</Text>
+          <Text variant="headlineMedium" accessibilityRole="header">Vault In Time</Text>
           <Text variant="bodyLarge">{state.locked ? 'Verify with your phone to open your records.' : 'Your records are hidden.'}</Text>
           {!!state.error && <Notice error>{state.error}</Notice>}
           {(!state.ready || state.locked) && <Button mode="contained" icon="lock-outline" loading={state.busy} disabled={state.busy}

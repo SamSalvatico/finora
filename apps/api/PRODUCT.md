@@ -4,7 +4,7 @@
 
 ## Product Purpose
 
-The local Node API supports the [shared financial product](../../PRODUCT.md). It has no separate financial UI.
+The local Node API supports the [Vault In Time](../../PRODUCT.md). It has no separate financial UI.
 The responsive interface belongs to [apps/web](../web/PRODUCT.md).
 
 ## Operating Context

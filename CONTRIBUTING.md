@@ -1,4 +1,4 @@
-# Contribute to Finora
+# Contribute to Vault In Time
 
 Try the [first-report tutorial](docs/first-report.md). If a step is unclear or fails, open a [GitHub issue](https://github.com/SamSalvatico/finora/issues).
 

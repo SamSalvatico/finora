@@ -25,11 +25,11 @@ Import the record types that you need. Accounts and instruments must exist befor
 8. Correct any errors. Choose **Keep** or **Skip** for each duplicate that needs a decision.
 9. Select **Save import**.
 
-Finora skips identical records when it can identify them. If a row conflicts with an existing value, correct the source file or edit the record in Finora. If your data changes after the preview, preview the file again. If the save response is lost, use **Retry save** to retry the same import.
+Vault In Time skips identical records when it can identify them. If a row conflicts with an existing value, correct the source file or edit the record in Vault In Time. If your data changes after the preview, preview the file again. If the save response is lost, use **Retry save** to retry the same import.
 
 ## Transactions and income
 
-Use a stable transaction reference for recurring imports. The reference is optional, case-sensitive, and unique per account. A record without a reference can need a duplicate decision. If you skip a duplicate, Finora leaves its existing reference as it was.
+Use a stable transaction reference for recurring imports. The reference is optional, case-sensitive, and unique per account. A record without a reference can need a duplicate decision. If you skip a duplicate, Vault In Time leaves its existing reference as it was.
 
 A transaction can supply a missing price for its date. Add cash snapshots before you expect a complete report.
 
@@ -39,6 +39,6 @@ For income, use `dividend` or `coupon` for `payment_type`. Use a net EUR amount 
 
 - `exposure` uses the values in the column guide for the selected asset type. Leave it blank to keep an existing value or use the default for a new instrument.
 - `default_broker` uses an existing broker account name or ID. Leave it blank to keep an existing value or leave a new instrument without a default broker.
-- `market` is an optional description. `eodhd_ticker` and `eodhd_exchange` identify the listing and must form a pair. Blank values preserve existing information. Confirm the quotation convention in Finora before you fetch prices.
+- `market` is an optional description. `eodhd_ticker` and `eodhd_exchange` identify the listing and must form a pair. Blank values preserve existing information. Confirm the quotation convention in Vault In Time before you fetch prices.
 
 See [Fetch prices from EODHD](fetch-prices.md) and [Enter and find records](records.md).

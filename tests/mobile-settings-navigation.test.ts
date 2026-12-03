@@ -54,13 +54,13 @@ test('phone Settings leads to Drive sync and file transfer and supports Back', a
       openCompanionDatabase: () => ({}), mobileSync: () => sync,
     },
     './src/components': { Page: 'Page', Section: 'Section', Notice: 'Notice', styles: { grow: { flex: 1 } } },
-    './src/theme': { ledgerTheme: () => ({}) },
+    './src/theme': { ledgerTheme: () => ({}), signal: { graphite: '#20232B', navigationText: '#CDD1DA' } },
     './src/AppUnlock': { AppUnlock: 'AppUnlock', useAppUnlock: () => ({ enabled: true, covered: false }) },
     './src/transfer': { pruneStagedExports() {} },
     './src/screens/Overview': { Overview: 'Overview' },
     './src/screens/Records': {}, './src/screens/Prices': {},
     './src/screens/Transfer': { Transfer: 'TransferScreen' }, './src/screens/Editor': {},
-    './assets/brand/finora-symbol-graphite.png': 1,
+    './assets/brand/vault-in-time-symbol-graphite.png': 1,
   };
   function load(file: URL): any {
     const { code } = transformSync(readFileSync(file, 'utf8'), {

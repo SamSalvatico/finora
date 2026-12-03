@@ -15,7 +15,7 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         let menu = NSMenu(), appItem = NSMenuItem(), appMenu = NSMenu()
-        let open = NSMenuItem(title: "Open Financial Life", action: #selector(openBrowser), keyEquivalent: "o")
+        let open = NSMenuItem(title: "Open Vault In Time", action: #selector(openBrowser), keyEquivalent: "o")
         open.target = self
         open.isEnabled = false
         appMenu.autoenablesItems = false
@@ -32,7 +32,7 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate
         resetItem = reset
         appMenu.addItem(reset)
         appMenu.addItem(.separator())
-        appMenu.addItem(NSMenuItem(title: "Quit Financial Life", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q"))
+        appMenu.addItem(NSMenuItem(title: "Quit Vault In Time", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q"))
         appItem.submenu = appMenu
         menu.addItem(appItem)
         NSApp.mainMenu = menu
@@ -54,7 +54,7 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate
                 guard let self else { return }
                 if self.quitting { NSApp.reply(toApplicationShouldTerminate: true) }
                 else {
-                    self.fail("The local server stopped. Another app may be using port 3000. Quit other copies and reopen Financial Life. Details are in Library/Application Support/Financial Life/server.log.")
+                    self.fail("The local server stopped. Another app may be using port 3000. Quit other copies and reopen Vault In Time. Details are in Library/Application Support/Financial Life/server.log.")
                 }
             }
             if try !owner.start() {
@@ -62,7 +62,7 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate
                 NSApp.terminate(nil)
             }
         } catch {
-            fail("Financial Life could not start. Check that the app is fully extracted and that your user folder is writable.\n\n" + error.localizedDescription)
+            fail("Vault In Time could not start. Check that the app is fully extracted and that your user folder is writable.\n\n" + error.localizedDescription)
         }
     }
 
@@ -86,7 +86,7 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate
         let alert = NSAlert()
         alert.messageText = purpose == "setup" ? "Could not open PIN setup" : "Could not open PIN recovery"
         let action = purpose == "setup" ? "Set up app PIN…" : "Reset app PIN…"
-        alert.informativeText = "Choose \(action) from the Financial Life menu to try again."
+        alert.informativeText = "Choose \(action) from the Vault In Time menu to try again."
         alert.runModal()
     }
 
@@ -105,7 +105,7 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate
         if !NSWorkspace.shared.open(url) {
             let alert = NSAlert()
             alert.messageText = "Could not open the browser"
-            alert.informativeText = "Choose Open Financial Life from the app menu to try again."
+            alert.informativeText = "Choose Open Vault In Time from the app menu to try again."
             alert.runModal()
         }
     }
@@ -120,14 +120,14 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate
         quitting = true
         openItem?.isEnabled = false
         resetItem?.isEnabled = false
-        openItem?.title = "Stopping Financial Life…"
+        openItem?.title = "Stopping Vault In Time…"
         server.stop()
         return .terminateLater
     }
 
     private func fail(_ message: String) {
         let alert = NSAlert()
-        alert.messageText = "Financial Life could not run"
+        alert.messageText = "Vault In Time could not run"
         alert.informativeText = message
         NSApp.activate(ignoringOtherApps: true)
         alert.runModal()

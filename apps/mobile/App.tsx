@@ -9,7 +9,7 @@ import { scheduleAutomaticSync } from '@financial-life/sync/automatic';
 import { readConfiguration } from './src/storage';
 import {Sync} from './src/screens/Sync';
 import {mobileSync,openCompanionDatabase} from './src/sync/runtime';
-import { ledgerTheme } from './src/theme';
+import { ledgerTheme, signal } from './src/theme';
 import { Overview } from './src/screens/Overview';
 import { Records } from './src/screens/Records';
 import type { EditRequest } from './src/screens/Records';
@@ -30,7 +30,7 @@ const routes = [
 ] satisfies { key: Tab; title: string; focusedIcon: string }[];
 function Companion(){
   const theme=useTheme();
-  const brandSymbol=theme.dark?require('./assets/brand/finora-symbol-white.png'):require('./assets/brand/finora-symbol-graphite.png');
+  const brandSymbol=theme.dark?require('./assets/brand/vault-in-time-symbol-white.png'):require('./assets/brand/vault-in-time-symbol-graphite.png');
   const [startup,setStartup]=useState<{db?:Database;error?:string}>({}),[revision,setRevision]=useState(0),[edit,setEdit]=useState<EditRequest|null>(null);
   const [screen, setScreen] = useState<Screen>('overview');
   const [priceRequest,setPriceRequest]=useState<{instrumentId:string;date:string}|null>(null);
@@ -70,7 +70,7 @@ function Companion(){
     });
     return () => { mounted = false; stop(); };
   }, [db]);
-  if(!db)return <View style={[styles.page,styles.grow,{paddingTop:insets.top+24,backgroundColor:theme.colors.background}]}><View style={{flexDirection:'row',alignItems:'center',gap:12}}><Image source={brandSymbol} accessible={false} style={{width:32,height:32}} resizeMode="contain"/><Text variant="headlineMedium" accessibilityRole="header">Finora</Text></View><Text accessibilityRole="alert">{startup.error??'Opening local records…'}</Text>{startup.error&&<Button onPress={()=>{try{setStartup({db:openCompanionDatabase()});}catch(e){setStartup({error:ErrorMessage(e)});}}}>Retry opening database</Button>}</View>;
+  if(!db)return <View style={[styles.page,styles.grow,{paddingTop:insets.top+24,backgroundColor:theme.colors.background}]}><View style={{flexDirection:'row',alignItems:'center',gap:12}}><Image source={brandSymbol} accessible={false} style={{width:32,height:32}} resizeMode="contain"/><Text variant="headlineMedium" accessibilityRole="header">Vault In Time</Text></View><Text accessibilityRole="alert">{startup.error??'Opening local records…'}</Text>{startup.error&&<Button onPress={()=>{try{setStartup({db:openCompanionDatabase()});}catch(e){setStartup({error:ErrorMessage(e)});}}}>Retry opening database</Button>}</View>;
   const changed=()=>setRevision(v=>v+1),config=readConfiguration(db);
   const syncBlocked = mobileSync(db).status().blocked;
   const navigate = (next: Screen) => { setPriceRequest(null); setScreen(next); };
@@ -80,7 +80,10 @@ function Companion(){
     <View style={[styles.grow,edit?{display:'none'}:undefined]}>
     <Appbar.Header elevated={false} style={{backgroundColor:theme.colors.background}}>
       {isSettingsPage && <Appbar.BackAction accessibilityLabel="Back to Settings" onPress={() => navigate('settings')} />}
-      {!isSettingsPage && <Image source={brandSymbol} accessible accessibilityRole="image" accessibilityLabel="Finora" style={{width:32,height:32,marginLeft:16,marginRight:8}} resizeMode="contain" />}
+      {!isSettingsPage && <View accessible accessibilityLabel="Vault In Time" style={{flexDirection:'row',alignItems:'center',gap:4,marginLeft:16,marginRight:8}}>
+        <Image source={brandSymbol} accessible={false} style={{width:28,height:28}} resizeMode="contain" />
+        <Text variant="labelMedium">VIT</Text>
+      </View>}
       <Appbar.Content title={isSettingsPage ? settingsTitles[screen] : routes[index].title} />
       {!isSettingsPage && screen !== 'settings' && <Appbar.Action icon={syncBlocked ? 'sync-alert' : 'sync'} accessibilityLabel={syncBlocked ? 'Google Drive sync needs attention' : 'Open Google Drive sync'} onPress={() => navigate('sync')} />}
     </Appbar.Header>
@@ -97,12 +100,12 @@ function Companion(){
     </View>
     {!expanded && (
       <BottomNavigation.Bar
-        style={{backgroundColor:'#20232B'}}
-        activeColor="#20232B"
-        inactiveColor="#CDD1DA"
+        style={{backgroundColor:signal.graphite}}
+        activeColor={signal.graphite}
+        inactiveColor={signal.navigationText}
         activeIndicatorStyle={{backgroundColor:theme.colors.primaryContainer,borderRadius:10}}
         renderLabel={({route,focused}) => (
-          <Text variant="labelMedium" style={{color:focused?theme.colors.primaryContainer:'#CDD1DA',textAlign:'center'}}>
+          <Text variant="labelMedium" style={{color:focused?theme.colors.primaryContainer:signal.navigationText,textAlign:'center'}}>
             {route.title}
           </Text>
         )}

@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1050 144" role="img" aria-label="Vault In Time">
+  <title>Vault In Time</title>
+  <g transform="translate(0 3) scale(.57)"><g fill="#20232B"><g><path fill-rule="evenodd" d="M32 116A96 72 0 0 0 224 116V144A96 72 0 0 1 32 144Z M60 176H68V190H60Z M92 190H100V204H92Z M124 195H132V209H124Z M156 190H164V204H156Z M188 176H196V190H188Z" /><path fill-rule="evenodd" d="M128 32A96 72 0 1 1 128 176A96 72 0 1 1 128 32Z M128 52A72 52 0 1 0 128 156A72 52 0 1 0 128 52Z" /><path transform="translate(128 104) scale(1.25 .94)" d="M-8 0V-36A8 8 0 0 1 8-36V-13.86L30.64-26.93A8 8 0 0 1 38.64-13.07L4 6.93A8 8 0 0 1-8 0Z" /></g></g></g>
+  <g fill="#20232B" transform="translate(165 -44)">
+    <path d="M0 62H22L50 140L78 62H100L60 166H40Z"/>
+    <g transform="translate(101 0)"><g transform="translate(-351 0)"><path fill-rule="evenodd" d="M413 90H431V166H414V156C408 164 400 168 389 168C366 168 351 151 351 128C351 105 366 88 389 88C400 88 408 92 413 100Z M391 106C378 106 369 115 369 128C369 141 378 150 391 150C404 150 414 141 414 128C414 115 404 106 391 106Z"/></g></g>
+    <g transform="translate(194 0)"><path d="M0 90H18V131C18 145 24 151 35 151C47 151 54 142 54 129V90H72V166H54V156C48 164 39 168 29 168C10 168 0 155 0 134Z"/></g>
+    <g transform="translate(280 0)"><path d="M0 62H19V166H0Z"/></g>
+    <g transform="translate(308 0)"><path d="M13 68H31V90H53V106H31V139C31 148 34 151 42 151H53V166H39C22 166 13 158 13 140V106H0V90H13Z"/></g>
+    <g transform="translate(399 0)"><path d="M0 62H20V166H0Z"/></g>
+    <g transform="translate(434 0)"><g transform="translate(-119 0)"><path d="M119 166V90H137V100C144 92 152 88 162 88C181 88 190 101 190 123V166H172V125C172 111 166 105 156 105C144 105 137 114 137 128V166Z"/></g></g>
+    <g transform="translate(541 0)"><path d="M0 62H88V80H54V166H34V80H0Z"/></g>
+    <g transform="translate(637 0)"><g transform="translate(-82 0)"><path d="M82 90H100V166H82Z M82 62H100V78H82Z"/></g></g>
+    <g transform="translate(670 0)"><path d="M0 90H18V100C24 92 32 88 42 88C54 88 62 93 66 102C73 93 82 88 95 88C113 88 123 101 123 122V166H105V125C105 112 100 105 90 105C78 105 71 114 71 128V166H53V125C53 112 48 105 38 105C26 105 18 115 18 128V166H0Z"/></g>
+    <g transform="translate(804 0)"><path fill-rule="evenodd" d="M76 134H18C20 146 29 152 41 152C50 152 57 149 64 142L74 154C65 163 54 168 40 168C17 168 0 151 0 128C0 105 17 88 39 88C62 88 76 104 76 128Z M18 120H59C57 110 50 104 39 104C29 104 21 110 18 120Z"/></g>
+  </g>
+</svg>

@@ -57,7 +57,7 @@ The retained compared values, source references and dates, check decisions, exce
 _Avoid_: Current report, financial record lock
 
 **Financial backup**:
-A portable copy of one Financial Life instance's retained financial records, review evidence, user settings, and import and price-fetch history.
+A portable copy of one Vault In Time instance's retained financial records, review evidence, user settings, and import and price-fetch history.
 _Avoid_: Report export, statement file
 
 **Recovery copy**:
@@ -72,7 +72,7 @@ The person who controls access to a financial dataset.
 _Avoid_: Account, Google account
 
 **Synchronized dataset**:
-The financial records, retained evidence, portable settings, and operational history shared across a person's connected Financial Life devices.
+The financial records, retained evidence, portable settings, and operational history shared across a person's connected Vault In Time devices.
 _Avoid_: Financial backup, report export, sync file
 
 **Automatic sync**:
@@ -82,7 +82,7 @@ A device setting that starts an exchange of the synchronized dataset when that d
 The Google identity used to authorize access to the synchronized dataset in Google Drive. It is separate from a tracked bank or broker account.
 
 **App unlock**:
-The user's verification to access Financial Life on a particular device. It is separate from Google sign-in for synchronization.
+The user's verification to access Vault In Time on a particular device. It is separate from Google sign-in for synchronization.
 _Avoid_: Biometric login, Google sign-in
 
 **Connection file**:

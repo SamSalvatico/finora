@@ -17,7 +17,7 @@ Android SecureStore and encrypted reply persistence passed on the Pixel. A dispo
 The owner subsequently confirmed that cancellation and revocation/reconnection worked. The live authorization checks are complete. To repeat those checks with the existing probe:
 
 1. Sign out through the probe. Choose the existing `probe.json`, start explicit sign-in, then cancel the account chooser. Confirm that the probe reports cancellation and does not report success.
-2. Open [Google Account connections](https://myaccount.google.com/connections). Remove the Financial Life connection. This revokes its Google grant; it does not delete the fictional test folder or local financial records.
+2. Open [Google Account connections](https://myaccount.google.com/connections). Remove the connection for Vault In Time. Google can still show the previous name, Financial Life. This revokes its Google grant; it does not delete the fictional test folder or local financial records.
 3. Retry the phone probe. Confirm that authorization is required again. Cancel the Drive permission request, then retry and grant it. Use the same Google account and existing descriptor.
 4. Run `pnpm drive:probe verify` again on desktop. Complete renewed consent and confirm success.
 
@@ -53,7 +53,7 @@ To confirm the built probe's certificate:
 
 ```sh
 "$ANDROID_HOME/build-tools/37.0.0/apksigner" verify --print-certs \
-  apps/mobile/artifacts/financial-life-drive-probe.apk
+  apps/mobile/artifacts/vault-in-time-drive-probe.apk
 ```
 
 Use the actual SHA-1 if you use a different signing key. A future financial sync APK will need another Android OAuth client for `app.financiallife.companion` with the same certificate. Do not replace the existing personal signing key.
@@ -62,7 +62,7 @@ Use the actual SHA-1 if you use a different signing key. A future financial sync
 
 1. Run `pnpm drive:probe init` on desktop. The system browser opens Google consent. The command uses loopback OAuth and PKCE, checks a refreshed access token, and creates a separate **Financial Life authorization check** folder. Only an encrypted fictional challenge enters Drive.
 2. Copy `.drive/probe.json` to the phone. This file contains a disposable test secret and remote file IDs. It contains no financial data or Google access/refresh tokens. Keep it private and delete the phone copy when verification is complete.
-3. Install `apps/mobile/artifacts/financial-life-drive-probe.apk`. It is a separate application and cannot replace the offline Financial Life app.
+3. Install `apps/mobile/artifacts/vault-in-time-drive-probe.apk`. It is a separate application and cannot replace the offline Vault In Time app.
 4. Open Drive verification. Its local check first decrypts the Node fixture using Android AES-GCM. Restart the probe to verify SecureStore persistence.
 5. Before the first successful authorization, choose the copied `probe.json`, start sign-in and cancel it. Confirm no reply was created. Then tap **Sign in and verify Drive access**, choose the same Google account, and grant the limited Drive permission.
 6. Android lists the desktop-created folder, decrypts the challenge, and uploads an encrypted reply. Its pending encrypted bytes survive retry. Each logical reply has a separate file, committed by same-directory rename before upload.

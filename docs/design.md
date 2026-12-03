@@ -2,7 +2,7 @@
 
 Historical record. This specification predates implementation. Its status, deferred scope, and dependency statements describe that planning stage.
 
-Use the [current Signal design system](../DESIGN.md) for visual guidance. See the [Finora guides](README.md) for current features and commands.
+Use the [current Signal design system](../DESIGN.md) for visual guidance. See the [Vault In Time guides](README.md) for current features and commands.
 The current product includes a responsive web application and a native Android companion. The browser-only scope below is historical.
 
 ---

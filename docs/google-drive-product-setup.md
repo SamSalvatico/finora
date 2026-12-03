@@ -8,7 +8,7 @@ Use the same Google Cloud project as the existing desktop and web OAuth clients.
 
 1. Open Google Cloud Console. Select that project.
 2. Open **Google Auth platform → Clients → Create client**.
-3. Select **Android**. Use a name such as `Financial Life personal Android`.
+3. Select **Android**. Use a name such as `Vault In Time personal Android`.
 4. Enter package name `app.financiallife.companion`.
 5. Enter this SHA-1 fingerprint from the existing personal signing certificate:
 
@@ -28,7 +28,7 @@ The APK public signing certificate SHA-256 is:
 To verify the public certificate locally:
 
 ```sh
-"$ANDROID_HOME/build-tools/37.0.0/apksigner" verify --print-certs apps/mobile/artifacts/financial-life.apk
+"$ANDROID_HOME/build-tools/37.0.0/apksigner" verify --print-certs apps/mobile/artifacts/vault-in-time.apk
 ```
 
 ## Connect when ready
@@ -42,7 +42,7 @@ No personal financial dataset has been enrolled by development or tests. Either 
 5. If that device has local records, review all incoming table counts. Confirm retention of a recovery copy and replacement. Existing local edits are retained in that copy; they are not merged during initial connection. An empty device connects after key validation without this replacement prompt.
 6. After setup, **Automatic sync** exchanges saved changes while the app is open and unlocked. Turn it off or back on from the Sync page on each device. If a connection fails temporarily, pending changes are retried while the app is open or when it next opens. Choose **Sync now** any time you want to check for incoming changes.
 
-Default sale tax rates and instrument overrides travel with the dataset. Use a Finora build that supports sale tax settings on each synced device. Set the rates and view estimates in the web or macOS app.
+Default sale tax rates and instrument overrides travel with the dataset. Use a Vault In Time build that supports sale tax settings on each synced device. Set the rates and view estimates in the web or macOS app.
 
 Google sign-in cannot recover a lost encryption secret. Financial JSON exports are unencrypted. Connection-file transfer is no longer part of setup.
 

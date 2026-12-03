@@ -8,7 +8,7 @@ web
 
 ## Product Purpose
 
-This workspace provides the responsive browser interface for the [shared financial product](../../PRODUCT.md).
+This workspace provides the responsive browser interface for the [Vault In Time](../../PRODUCT.md).
 Shared users, terminology, capabilities, and product principles are recorded there.
 
 ## Operating Context

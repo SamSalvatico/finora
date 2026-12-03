@@ -177,7 +177,7 @@ function Probe() {
         <Text variant="headlineSmall">Connect the test folder</Text>
         <Notice>
           This separate verification app uses fictional data. It cannot read or
-          replace your Finora records.
+          replace your Vault In Time records.
         </Notice>
         <Section title="Local checks">
           <Text accessibilityLiveRegion="polite">{local}</Text>

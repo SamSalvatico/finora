@@ -11,7 +11,7 @@ test-results/
 /.agents/
 /skills-lock.json
 
-# Keep only the current approved Finora kit under version control.
+# Keep the approved Minted Moment Finora kit as a historical record.
 /docs/brand/finora/*
 !/docs/brand/finora/minted-moment/
 

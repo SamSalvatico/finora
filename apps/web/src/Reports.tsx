@@ -200,6 +200,7 @@ export function Reports({
     {instrument && <InstrumentDetails key={instrument.id} selection={instrument} accounts={accounts} revision={revision} onBack={backToReports} />}
     <section ref={reports} hidden={!!instrument}>
       <h1 ref={heading} tabIndex={-1}>Reports</h1>
+      <p className="report-intro">Compare recorded cash and investments over time.</p>
       <form
         className="report-filters"
         onSubmit={(e) => {
@@ -277,7 +278,7 @@ export function Reports({
               <dt>Starting value</dt>
               <dd>{money(comparison?.startingValue)}</dd>
             </div>
-            <div>
+            <div className="comparison-ending">
               <dt>{report.complete ? "Ending value" : "Ending value · known subtotal"}</dt>
               <dd data-testid="report-ending-value">{money(report.complete ? report.total : report.knownSubtotal)}</dd>
             </div>
@@ -457,13 +458,13 @@ export function Reports({
             <summary>How reports are calculated</summary>
             <dl className="report-methodology">
               <dt>Asset history and wealth change</dt>
-              <dd>Finora uses end-of-day values. It carries forward the latest recorded prices and cash snapshots, with selected later cash adjustments. Gaps indicate missing values. Wealth change includes new savings.</dd>
+              <dd>Vault In Time uses end-of-day values. It carries forward the latest recorded prices and cash snapshots, with selected later cash adjustments. Gaps indicate missing values. Wealth change includes new savings.</dd>
               <dt>Allocation and unrealized profit/loss</dt>
               <dd>Both use holdings at the end of the period. Allocation uses current exposure classifications. Percentages require known values, nonnegative balances, and a positive total. Unrealized profit/loss compares value with remaining purchase cost.</dd>
               <dt>Investment return</dt>
               <dd>Opening value uses the day before the period. Period investment gain is closing value less opening value and purchases, plus disposal proceeds and separately recorded dividends and coupons.</dd>
               <dt>Realized profit/loss</dt>
-              <dd>Finora subtracts weighted-average purchase cost from disposal proceeds. Broker settlements can include fees, taxes, and income. When settlement is blank, Finora uses the quote less the disposal fee.</dd>
+              <dd>Vault In Time subtracts weighted-average purchase cost from disposal proceeds. Broker settlements can include fees, taxes, and income. When settlement is blank, Vault In Time uses the quote less the disposal fee.</dd>
             </dl>
           </details>
         </div>

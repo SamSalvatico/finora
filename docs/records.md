@@ -4,11 +4,11 @@ Follow the [first-report tutorial](first-report.md) to try these tasks with fict
 
 ## Add accounts and instruments
 
-Open **Accounts & instruments**. Give each account a unique name. Create one instrument for each investment, even if you hold it in more than one account. Finora checks ISINs without regard to letter case.
+Open **Accounts & instruments**. Give each account a unique name. Create one instrument for each investment, even if you hold it in more than one account. Vault In Time checks ISINs without regard to letter case.
 
 Set **Quotation convention** before you enter transactions or prices. For **Percentage of nominal**, enter the nominal amount in the quantity field. Set tracking dates to control when an account appears in reports. Leave a date blank to keep that boundary open.
 
-**Asset type** is the form of the instrument, such as an ETF or a bond. **Exposure** describes what the instrument invests in. Finora shows the exposure options for the selected asset type. If a change makes the exposure incompatible, Finora uses the default exposure for the new asset type.
+**Asset type** is the form of the instrument, such as an ETF or a bond. **Exposure** describes what the instrument invests in. Vault In Time shows the exposure options for the selected asset type. If a change makes the exposure incompatible, Vault In Time uses the default exposure for the new asset type.
 
 Set **Default broker** to select a broker automatically when you enter a new transaction for the instrument. You can change the account before you save the transaction.
 
@@ -20,15 +20,15 @@ Open **Transactions**, **Price history**, or **Cash snapshots**. Use **Add** to 
 - Use Tab and Shift+Tab to move between fields. Search for accounts or instruments by name, ID, or ISIN where applicable. Use the arrow keys to highlight a match. Press Enter to select it.
 - Select **Save and add another** to enter a series of records. The form keeps the applicable date, account, instrument, and action. Press Alt+N to start a new row.
 - Press Escape to close an open search list or cancel an unsaved edit. Save your changes before you refresh the page.
-- Use **Edit** or **Delete** to correct saved records. Use **Earlier** or **Later** to change the order of same-day trades for the same account and instrument. Finora rejects a change if a later disposal would exceed the available quantity.
+- Use **Edit** or **Delete** to correct saved records. Use **Earlier** or **Later** to change the order of same-day trades for the same account and instrument. Vault In Time rejects a change if a later disposal would exceed the available quantity.
 
-Purchase fees increase the weighted-average purchase cost. If you enter **Total paid** or **Total received**, Finora uses that amount as the settlement total, including the fee.
+Purchase fees increase the weighted-average purchase cost. If you enter **Total paid** or **Total received**, Vault In Time uses that amount as the settlement total, including the fee.
 
-A new transaction supplies the price for its date if no price exists. Finora saves the transaction and the price together. Edit prices separately if you later change or delete a transaction.
+A new transaction supplies the price for its date if no price exists. Vault In Time saves the transaction and the price together. Edit prices separately if you later change or delete a transaction.
 
 Select **Adjust broker cash** in the transaction form to preview the cash change before you save. A sale for €100 with a €5 fee adds €95 to calculated broker cash. You can also enable the adjustment when you edit a saved trade.
 
-Finora starts with the latest cash snapshot and applies selected adjustments dated after it. A cash snapshot already includes activity on its date. Without a cash snapshot, the balance is unknown. Pasted and imported trades leave this option off.
+Vault In Time starts with the latest cash snapshot and applies selected adjustments dated after it. A cash snapshot already includes activity on its date. Without a cash snapshot, the balance is unknown. Pasted and imported trades leave this option off.
 
 ## Estimate tax on a sale
 
@@ -40,9 +40,9 @@ Use the web or macOS app to configure rates and view estimates.
 
 During a sync conflict, select **View estimate** on a saved sale.
 
-Finora uses **Total received** when you enter it. If you leave it blank, Finora calculates proceeds from the sale quote and subtracts the fee. The broker settlement may include withheld tax.
+Vault In Time uses **Total received** when you enter it. If you leave it blank, Vault In Time calculates proceeds from the sale quote and subtracts the fee. The broker settlement may include withheld tax.
 
-Finora applies the current rate to the positive gain after allocated purchase cost. Changing the rate or correcting a trade can update the estimate on a past sale. A sale with €15 received, €10 allocated purchase cost, and a 26% rate shows an estimate of €1.30.
+Vault In Time applies the current rate to the positive gain after allocated purchase cost. Changing the rate or correcting a trade can update the estimate on a past sale. A sale with €15 received, €10 allocated purchase cost, and a 26% rate shows an estimate of €1.30.
 
 ## Record dividends and coupons
 
@@ -61,7 +61,7 @@ You can enter a zero amount or record a receipt after you sell the instrument. A
 
 To change the cutoff, copy the root `.env.sample` to `.env`. Set `VITE_STALE_AFTER_DAYS` to a whole number of days. Restart development mode or run `pnpm build` for the production UI.
 
-If the account has no snapshot, Finora shows **No snapshot**. If the instrument has no price, Finora shows **No price**. An account with cash tracking off shows **Not applicable**. Finora shows the date without a **Stale** badge after a full sale or redemption. The same rule applies when an account reaches its tracking end date.
+If the account has no snapshot, Vault In Time shows **No snapshot**. If the instrument has no price, Vault In Time shows **No price**. An account with cash tracking off shows **Not applicable**. Vault In Time shows the date without a **Stale** badge after a full sale or redemption. The same rule applies when an account reaches its tracking end date.
 
 ## Paste spreadsheet rows
 
@@ -84,7 +84,7 @@ Use `buy`, `sell`, or `redemption`. The last three transaction columns are optio
 
 Blank account and instrument cells can use the current form or the preceding resolved row. Check the resolved values in the preview. If a date already has a price or cash snapshot, edit that record in its own view.
 
-If you change the source text, select **Preview rows** again. Finora saves the batch only if all rows pass validation.
+If you change the source text, select **Preview rows** again. Vault In Time saves the batch only if all rows pass validation.
 
 ## Find saved records
 

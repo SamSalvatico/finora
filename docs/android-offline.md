@@ -26,11 +26,11 @@ Desktop direct dependencies remain unchanged. Mobile owns its separate React ver
 1. Run `pnpm install --frozen-lockfile` from the repository root.
 2. Set `ANDROID_HOME` if the SDK is not at `~/Library/Android/sdk`. Use Java 17 for this build.
 3. Run `pnpm mobile:apk`.
-4. Find `apps/mobile/artifacts/financial-life.apk` and its `.sha256` file.
+4. Find `apps/mobile/artifacts/vault-in-time.apk` and its `.sha256` file.
 5. Copy the APK to the phone. Open it in Files and permit installation from that source when Android asks.
-6. Open Financial Life. It starts with an empty local dataset. To import a complete desktop JSON backup, open **Settings** and choose **Import & export**. To enter records, open **Records**.
+6. Open Vault In Time. It starts with an empty local dataset. To import a complete desktop JSON backup, open **Settings** and choose **Import & export**. To enter records, open **Records**.
 
-With USB debugging enabled, install with `adb install -r apps/mobile/artifacts/financial-life.apk`. Choose a device with `adb -s SERIAL` if more than one is connected. Do not uninstall an existing copy to upgrade: uninstalling removes its local records and credentials.
+With USB debugging enabled, install with `adb install -r apps/mobile/artifacts/vault-in-time.apk`. Choose a device with `adb -s SERIAL` if more than one is connected. Do not uninstall an existing copy to upgrade: uninstalling removes its local records and credentials.
 
 The build script generates a personal signing key once. Keep both `apps/mobile/financial-life.keystore` and `apps/mobile/.android-signing.json` in a private backup. These files are ignored by git. Future APK upgrades need the same signing identity. The JSON file contains the signing password. Do not publish either file.
 
@@ -113,7 +113,7 @@ The first native test exposed missing ES2023 array methods in Hermes. Shared cod
 
 ## Delivery APK identity
 
-- File: `apps/mobile/artifacts/financial-life.apk` (approximately 24 MiB, ARM64).
+- File used for this check: `apps/mobile/artifacts/financial-life.apk` (approximately 24 MiB, ARM64).
 - Application ID: `app.financiallife.companion`; version `0.1.0`, version code `1`.
 - SHA-256: `2dd05a123a6925c461b50dd362d8f9d64ee0ad9de0c0f05e002d03b711546ea1`.
 - Signing certificate SHA-256: `f14e80d43781105891cebe7019c51b57ae3746d31eda334ba270e0ea6fcb40ee`.

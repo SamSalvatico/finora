@@ -368,7 +368,7 @@ export function createCoordinator(options: Options) {
       typeof c.webClientId !== "string" ||
       !/^\d+-[a-zA-Z0-9_-]+\.apps\.googleusercontent\.com$/.test(c.webClientId)
     )
-      throw new Error("Financial Life sync connection metadata is invalid");
+      throw new Error("Vault In Time sync connection metadata is invalid");
     return { ...c } as Connection;
   }
   function bind(c: Connection, generation: Generation, key: Uint8Array) {

@@ -146,6 +146,10 @@ test("an empty new device reports no local replacement before joining the discov
     assert.equal(preview.replacing, false);
     await phone.sync.confirmJoin(preview.token, true);
     assert.equal((await phone.restart().startSync()).action, "synced");
+    const folders = await cloud.findFolders();
+    assert.deepEqual(folders.map(({ id, name }) => ({ id, name })), [
+      { id: p.connection.folderId, name: "Financial Life" },
+    ]);
   } finally { desktop.db.close(); phone.db.close(); }
 });
 test("missing and duplicate datasets stop discovery without changing desktop records or its key", async () => {

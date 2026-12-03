@@ -1,6 +1,7 @@
-/* Signal tokens. Keep DESIGN.md and .impeccable/design.json aligned. */
+/* Vault In Time Signal tokens. Keep DESIGN.md and .impeccable/design.json aligned. */
 :root {
   --brand: #f4d53f;
+  --brand-hover: #e5c62c;
   --graphite: #20232b;
   --radius-panel: 16px;
   --accent: #303743;
@@ -233,6 +234,8 @@ a {
 .brand-logo {
   display: block;
   object-fit: contain;
+  max-width: 100%;
+  height: auto;
 }
 .local-label {
   color: var(--accent);
@@ -604,6 +607,14 @@ label.checkbox {
   display: flex;
   gap: var(--space-6);
   flex-wrap: wrap;
+}
+.report-intro {
+  color: var(--muted);
+  margin: 0 0 var(--space-5);
+}
+.comparison-ending {
+  border-bottom: 3px solid var(--brand);
+  padding-bottom: var(--space-2);
 }
 .comparison dt {
   font-size: var(--text-caption);
@@ -1157,11 +1168,12 @@ input[aria-invalid="true"]:hover {
 /* Signal application shell and record workspace. */
 :root { scrollbar-color: #aab1bf var(--canvas); }
 button.primary { background: var(--brand); border-color: var(--brand); color: var(--graphite); font-weight: 600; }
-button.primary:hover:not(:disabled), button.primary:active:not(:disabled) { background: #e5c62c; border-color: #e5c62c; }
+button.primary:hover:not(:disabled), button.primary:active:not(:disabled) { background: var(--brand-hover); border-color: var(--brand-hover); }
 .app-header { display: none; }
 .app-layout { grid-template-columns: 224px minmax(0, 1fr); min-height: 100vh; }
 #main-navigation { background: var(--graphite); border: 0; color: #fff; padding: 28px 18px; }
-.nav-brand { margin: 0 0 30px; }
+.nav-brand { margin: 4px 0 27px; }
+.compact-brand { display: flex; align-items: center; gap: var(--space-1); font-weight: var(--weight-heading); }
 .nav-group + .nav-group { margin-top: 24px; }
 #main-navigation .nav-label { color: #adb2c0; font-weight: 400; margin-bottom: 8px; }
 #main-navigation button { color: #d9dce5; padding: 12px 14px; border-radius: 12px; font-size: .9rem; }

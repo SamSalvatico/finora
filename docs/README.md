@@ -1,12 +1,12 @@
-# Finora documentation
+# Vault In Time documentation
 
 ## Get started
 
-- [Run Finora locally](run-locally.md)
+- [Run Vault In Time locally](run-locally.md)
 - [Create your first report with fictional data](first-report.md)
 - [Build the macOS pilot](macos-distribution.md) or [install the Android companion](android-offline.md)
 
-## Use Finora
+## Use Vault In Time
 
 The web and macOS menu groups tasks under **Portfolio**, **Records**, and **Manage**.
 

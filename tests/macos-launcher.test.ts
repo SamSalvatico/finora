@@ -172,11 +172,14 @@ test("the delivered ZIP runs after relocation with bundled Node, persistent data
   assert.equal(built.status, 0, built.stdout + built.stderr);
   const archives = readdirSync(output).filter(name => name.endsWith(".zip"));
   assert.equal(archives.length, 1);
+  assert.match(archives[0]!, /^vault-in-time-.*-macos-arm64\.zip$/);
   const extracted = join(directory, "Extracted with spaces");
   const unpacked = spawnSync("/usr/bin/ditto", ["-x", "-k", join(output, archives[0]), extracted], { encoding: "utf8" });
   assert.equal(unpacked.status, 0, unpacked.stderr);
   assert.ok(existsSync(join(extracted, "Read Me.txt")));
-  let resource = join(extracted, "Financial Life.app/Contents/Resources");
+  let resource = join(extracted, "Vault In Time.app/Contents/Resources");
+  assert.ok(existsSync(join(resource, "vault-in-time.icns")));
+  assert.ok(existsSync(join(resource, "../MacOS/vault-in-time")));
   assert.ok(existsSync(join(resource, "bin/node")));
   assert.ok(existsSync(join(resource, "Node-LICENSE.txt")));
   const packaged = JSON.parse(readFileSync(join(resource, "app/.drive/desktop-client.json"), "utf8"));
@@ -245,7 +248,7 @@ test("the delivered ZIP runs after relocation with bundled Node, persistent data
   assert.equal(restored.status, 200, await restored.text());
   await first.quit();
   const relocated = join(directory, "Updated application.app");
-  renameSync(join(extracted, "Financial Life.app"), relocated);
+  renameSync(join(extracted, "Vault In Time.app"), relocated);
   resource = join(relocated, "Contents/Resources");
   const second = launch(t, resource, data, bound.port, { PATH: "/usr/bin:/bin" });
   const secondAddress = await second.ready();
@@ -262,7 +265,7 @@ test("the delivered ZIP runs after relocation with bundled Node, persistent data
   await second.quit();
   const replacement = join(directory, "Replacement");
   assert.equal(spawnSync("/usr/bin/ditto", ["-x", "-k", join(output, archives[0]), replacement]).status, 0);
-  const third = launch(t, join(replacement, "Financial Life.app/Contents/Resources"), data, bound.port, { PATH: "/usr/bin:/bin" });
+  const third = launch(t, join(replacement, "Vault In Time.app/Contents/Resources"), data, bound.port, { PATH: "/usr/bin:/bin" });
   const thirdAddress = await third.ready();
   assert.equal((await (await fetch(thirdAddress + "/api/accounts",{headers:await unlock(thirdAddress)})).json())[0].name, "Pilot account");
   const thirdAuth=await unlock(thirdAddress);

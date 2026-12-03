@@ -55,6 +55,8 @@ test('chooser completion retains exports for delayed readers and cleanup expires
   // Expo resolves both a cancelled chooser and an accepted handoff without a result.
   await f.exports.share({accounts:[]},'backup');const cancelled=f.handedOff()!;
   await f.exports.share({accounts:[{name:'Synthetic'}]},'sync-recovery');const selected=f.handedOff()!;
+  assert.match(cancelled,/vault-in-time-backup-/);
+  assert.match(selected,/vault-in-time-sync-recovery-/);
   f.advance(f.day-1000);f.exports.prune();
   assert.equal(existsSync(cancelled),true);
   assert.equal(JSON.parse(readFileSync(selected,'utf8')).accounts[0].name,'Synthetic');
@@ -65,12 +67,15 @@ test('chooser completion retains exports for delayed readers and cleanup expires
 });
 test('upgrade cleanup expires old exports in the cache root and preserves other entries',t=>{
   const f=stagedExports(t);
+  const oldStaged=join(f.directory,'financial-life-backup-a1000000-0000-4000-8000-000000000001.json');
+  writeFileSync(oldStaged,'synthetic');utimesSync(oldStaged,0,0);
   const expired=join(f.cache,'financial-life-backup-1767052800000.json');
   const recent=join(f.cache,'financial-life-sync-recovery-1767225600000.json');
   const unrelated=join(f.cache,'financial-life-metadata-1767052800000.json');
   for(const path of [expired,recent,unrelated])writeFileSync(path,'synthetic');
   utimesSync(expired,1767052800,1767052800);utimesSync(recent,1767225600,1767225600);utimesSync(unrelated,0,0);
   f.exports.prune();
+  assert.equal(existsSync(oldStaged),false);
   assert.equal(existsSync(expired),false);
   assert.equal(existsSync(recent),true);
   assert.equal(existsSync(unrelated),true);

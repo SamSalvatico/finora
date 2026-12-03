@@ -8,7 +8,7 @@ android
 
 ## Product Purpose
 
-This workspace provides the native Android companion for the [shared financial product](../../PRODUCT.md).
+This workspace provides the native Android companion for the [Vault In Time](../../PRODUCT.md).
 Shared users, terminology, capabilities, and product principles are recorded there.
 
 ## Operating Context

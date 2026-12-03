@@ -1,12 +1,12 @@
-FINANCIAL LIFE — macOS pilot
+Vault In Time — macOS pilot
 
 Requirements: an Apple Silicon Mac (M1 or newer), macOS 13.5 or later,
 and a web browser. This pilot does not support Intel Macs.
 
 INSTALL
 1. Extract the ZIP file.
-2. Move Financial Life.app to Applications.
-3. Open Financial Life. Your browser opens when the app is ready.
+2. Move Vault In Time.app to Applications.
+3. Open Vault In Time. Your browser opens when the app is ready.
 
 This pilot has no Apple notarization or identified developer signature.
 If macOS blocks first launch, follow Apple's instructions for an app
@@ -16,7 +16,7 @@ You may need System Settings > Privacy & Security > Open Anyway.
 APP PIN
 First launch opens local PIN setup. Enter a six-digit PIN twice.
 If the setup page closes or its link expires, choose Set up app PIN…
-from the Financial Life menu to open a fresh link.
+from the Vault In Time menu to open a fresh link.
 Upgrading from browser-only protection requires fresh local setup.
 Tabs at the same address share a session. The API checks every financial request.
 Choose Settings > App unlock to lock now or change the device PIN.
@@ -27,9 +27,9 @@ Your OS account and disk encryption protect stored financial files.
 
 USE AND QUIT
 Your financial records stay on this Mac. Local use does not need internet.
-Closing the browser tab leaves Financial Life running.
-Choose Open Financial Life from the app menu to reopen the interface.
-Choose Quit Financial Life to stop it. Wait for the app to quit before
+Closing the browser tab leaves Vault In Time running.
+Choose Open Vault In Time from the app menu to reopen the interface.
+Choose Quit Vault In Time to stop it. Wait for the app to quit before
 replacing it or turning off the Mac. An active sync may take time to finish.
 
 GOOGLE DRIVE
@@ -41,7 +41,9 @@ Keep the recovery secret. Google sign-in alone cannot recover encrypted data.
 DATA AND UPDATES
 Your data is in ~/Library/Application Support/Financial Life/.
 Use the app's backup export and restore controls to move financial records.
-Before updating, export a financial backup and quit Financial Life.
+Before updating, export a financial backup and quit the running app.
+If you have Financial Life.app, replace it with Vault In Time.app.
+The new app uses the same local records and PIN.
 Replace the old app with the new app. Your local records stay in place.
 Keep the previous app and backup until you have checked the update.
 An older app may not support a database updated by a newer app.

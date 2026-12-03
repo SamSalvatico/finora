@@ -91,7 +91,7 @@ export function App(){
   window.addEventListener('app-access-resumed',()=>void refresh(),{signal:resume.signal});
   return()=>{resume.abort();window.removeEventListener('dataset-replaced',replaced);window.removeEventListener('dataset-auto-synced',synced);window.removeEventListener('storage',storage);window.removeEventListener('focus',check);clearInterval(timer);};
  },[]);
- if(!epoch)return <main><h1><img className="brand-logo" src="/brand/finora-horizontal-graphite.svg" width="160" height="43" alt="Finora"/></h1>{bootError?<><p role="alert">{bootError}</p><button onClick={()=>void refresh()}>Retry loading data</button></>:<p role="status">Loading saved data…</p>}</main>;
+ if(!epoch)return <main><h1><img className="brand-logo" src="/brand/vault-in-time-horizontal-graphite.svg" width="176" height="25" alt="Vault In Time"/></h1>{bootError?<><p role="alert">{bootError}</p><button onClick={()=>void refresh()}>Retry loading data</button></>:<p role="status">Loading saved data…</p>}</main>;
  return <>
   {message && <p className="notice" role="status">
    {message} {reloadGeneration && <button onClick={reloadSyncedData}>Reload synced data</button>}
@@ -214,14 +214,17 @@ function Workspace({initialView,onViewChange,onDraftChange,syncPaused}:{initialV
         Skip to content
       </a>
       <header className="app-header">
-        <img className="brand-logo" src="/brand/finora-symbol-yellow.svg" width="40" height="40" alt="Finora"/>
+        <div className="compact-brand" role="img" aria-label="Vault In Time">
+          <img className="brand-logo" src="/brand/vault-in-time-symbol-small.svg" width="32" height="32" alt=""/>
+          <span aria-hidden="true">VIT</span>
+        </div>
         <span className="local-label">Local records · EUR</span>
         <button className="navigation-toggle" aria-expanded={navigationOpen} aria-controls="main-navigation" onClick={() => setNavigationOpen(!navigationOpen)}>Menu</button>
       </header>
       <fieldset disabled={pending} className="app-interactions" onChangeCapture={onDraftChange}>
         <div className="app-layout">
           <nav id="main-navigation" aria-label="Main navigation" className={navigationOpen ? "navigation-open" : ""}>
-            <img className="nav-brand brand-logo" src="/brand/finora-horizontal-on-dark.svg" width="160" height="43" alt="Finora"/>
+            <img className="nav-brand brand-logo" src="/brand/vault-in-time-horizontal-on-dark.svg" width="176" height="25" alt="Vault In Time"/>
             {navigation.map(([group, destinations]) => <div className="nav-group" key={group} role="group" aria-labelledby={`nav-${group}`}>
               <p className="nav-label" id={`nav-${group}`}>{group}</p>
               {destinations.map(([key, label]) => <button key={key} aria-current={view === key ? "page" : undefined} onClick={() => {

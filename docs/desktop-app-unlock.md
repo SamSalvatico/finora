@@ -1,6 +1,6 @@
 # Desktop app access
 
-Financial Life works offline with one owner per financial dataset. One six-digit PIN protects each local installation across browser profiles. Google sign-in is optional for Drive sync. It does not unlock the app or recover the app PIN. Mobile keeps its existing operating-system unlock.
+Vault In Time works offline with one owner per financial dataset. One six-digit PIN protects each local installation across browser profiles. Google sign-in is optional for Drive sync. It does not unlock the app or recover the app PIN. Mobile keeps its existing operating-system unlock.
 
 ## First setup and upgrades
 
@@ -8,7 +8,7 @@ Financial Life works offline with one owner per financial dataset. One six-digit
 2. Enter a new six-digit PIN twice.
 3. Select **Create PIN**.
 
-If you close the setup page or the link expires, choose **Set up app PIN…** in the Financial Life menu to open a fresh link. The menu item disappears after you create a PIN.
+If you close the setup page or the link expires, choose **Set up app PIN…** in the Vault In Time menu to open a fresh link. The menu item disappears after you create a PIN.
 
 Previous browser PIN records cannot authenticate the API. After upgrading from browser-only protection, complete local setup again. Clearing browser storage does not reset the device PIN.
 
