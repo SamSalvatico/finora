@@ -7,7 +7,7 @@ Use fictional data to create a report with **780.00 EUR** in tracked financial a
 Use the [local setup requirements](run-locally.md). Clone Vault In Time into a new directory for the fictional records.
 
 ```sh
-git clone https://github.com/SamSalvatico/finora.git vault-in-time-demo
+git clone https://github.com/SamSalvatico/vault-in-time.git vault-in-time-demo
 cd vault-in-time-demo
 ```
 
@@ -44,4 +44,4 @@ Check **Ending value** at the top. In **Asset history**, open **View source data
 
 Stop the server with Ctrl+C in the first terminal. The fictional records stay in `vault-in-time-demo/data/financial-life.sqlite`. Use a separate clone or a [different database path](run-locally.md#find-your-data) for personal records.
 
-If a step is unclear or fails, open a [GitHub issue](https://github.com/SamSalvatico/finora/issues). Include the step, your operating system, and the result. Use fictional data in screenshots and examples.
+If a step is unclear or fails, open a [GitHub issue](https://github.com/SamSalvatico/vault-in-time/issues). Include the step, your operating system, and the result. Use fictional data in screenshots and examples.

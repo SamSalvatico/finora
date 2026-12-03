@@ -1,6 +1,6 @@
 # Contribute to Vault In Time
 
-Try the [first-report tutorial](docs/first-report.md). If a step is unclear or fails, open a [GitHub issue](https://github.com/SamSalvatico/finora/issues).
+Try the [first-report tutorial](docs/first-report.md). If a step is unclear or fails, open a [GitHub issue](https://github.com/SamSalvatico/vault-in-time/issues).
 
 Include the app version or commit, operating system, steps, and expected and actual results. Use fictional data in examples and screenshots. Keep personal records, backups, PINs, and credentials private.
 

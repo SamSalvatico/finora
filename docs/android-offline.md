@@ -28,9 +28,9 @@ Desktop direct dependencies remain unchanged. Mobile owns its separate React ver
 3. Run `pnpm mobile:apk`.
 4. Find `apps/mobile/artifacts/vault-in-time.apk` and its `.sha256` file.
 5. Copy the APK to the phone. Open it in Files and permit installation from that source when Android asks.
-6. Open Vault In Time. It starts with an empty local dataset. To import a complete desktop JSON backup, open **Settings** and choose **Import & export**. To enter records, open **Records**.
+6. Open **Vault In Time** from the Android launcher. On a first install, the app starts with an empty local dataset. To import a complete desktop JSON backup, open **Settings** and choose **Import & export**. To enter records, open **Records**.
 
-With USB debugging enabled, install with `adb install -r apps/mobile/artifacts/vault-in-time.apk`. Choose a device with `adb -s SERIAL` if more than one is connected. Do not uninstall an existing copy to upgrade: uninstalling removes its local records and credentials.
+To upgrade an existing install, open the newly built `vault-in-time.apk` on the phone and select **Update**. The update keeps local records and credentials. With USB debugging enabled, run `adb install -r apps/mobile/artifacts/vault-in-time.apk`. Choose a device with `adb -s SERIAL` if more than one is connected. Uninstalling removes local records and credentials.
 
 The build script generates a personal signing key once. Keep both `apps/mobile/financial-life.keystore` and `apps/mobile/.android-signing.json` in a private backup. These files are ignored by git. Future APK upgrades need the same signing identity. The JSON file contains the signing password. Do not publish either file.
 

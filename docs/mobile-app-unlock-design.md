@@ -77,8 +77,7 @@ All three passed unchanged in the final 422-test run. Their timeouts were not ch
 
 Android prebuild passed twice, and `:app:compileReleaseKotlin` passed. `pnpm mobile:apk` passed. Later fixes used incremental `:app:assembleRelease` with the same release signing and public Google client configuration. The final APK was installed for the native search-dialog regression checks below. Generated Android files remain ignored build artifacts.
 
-Final APK: `apps/mobile/artifacts/financial-life.apk`.
-SHA-256: `df4ab093cab7774552b5d569070f4696c2a8f091ab6ef09e56769aec56459d4b`.
+The APK used for these checks had SHA-256 `df4ab093cab7774552b5d569070f4696c2a8f091ab6ef09e56769aec56459d4b`. See [Build and install](android-offline.md#build-and-install) for the current Vault In Time APK.
 
 Device checks used a temporary, read-only `Medium_Phone` emulator with Android API 36 on 2026-12-02. No financial record was saved. No backup was sent to a sharing destination.
 
@@ -94,7 +93,7 @@ Device checks used a temporary, read-only `Medium_Phone` emulator with Android A
 | Settings | Disable and enable required fresh verification. Saved opt-out survived process restart. |
 | Screenshots | Enabled capture was black. Disabled capture showed the app normally. Native date-dialog windows also had `FLAG_SECURE`. |
 | Screen recording | Enabled recording contained black app content (luminance 16). After verified opt-out, recording showed app content (luminance 202.862). Both samples lasted two seconds. |
-| Recent-app privacy while disabled | The settled preview showed only the generic Finora cover, with no records. |
+| Recent-app privacy while disabled | The settled preview showed only the app's privacy cover, with no records. |
 | Notification shade and native dialogs | Shade dismissal and date-dialog opening resumed without a stuck cover. |
 | Android sharing | After over 31 seconds away, return required verification. The sharing result message remained available after unlock. |
 | Document picker | Cancellation after over 31 seconds returned to required verification. |

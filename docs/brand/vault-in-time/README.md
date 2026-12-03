@@ -10,7 +10,7 @@ The Minted Moment coin retains its engraved clock hands and five rim grooves. Th
 
 ## Name selection
 
-Vault In Time keeps the original phrasing and suggests a private view of how cash and investments change over time. Other personal finance products already used the Finora name.
+Vault In Time describes a private view of how cash and investments change over time. The previous name was already in use by other personal finance products.
 
 On 3 December 2026, the search found no exact match for `vault-in-time` in personal finance. Google Registry returned no registration record for `vault-in-time.app` on that date. Registrar purchase availability and trademark registers were outside the check.
 
@@ -40,4 +40,4 @@ The `-black.svg` and `-white.svg` variants work in one colour. Leave at least on
 - [Android](icons/android/) contains the launcher icon, adaptive foreground, and monochrome foreground. Signal Yellow is the adaptive background. The foreground stays within Android's icon safe area.
 - [macOS](icons/macos/) contains the rounded tile master and the ICNS packaged in the app bundle.
 
-The [Finora identity record](../finora/minted-moment/README.md) preserves the Minted Moment artwork. The [rollout notes](rollout.md) list compatibility identifiers and owner actions.
+The [Minted Moment archive](../minted-moment/README.md) documents the earlier coin artwork. The [rollout notes](rollout.md) list compatibility identifiers and owner actions.

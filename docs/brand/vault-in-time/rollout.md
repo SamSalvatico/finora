@@ -4,8 +4,8 @@
 
 | Surface | Retained names and contracts |
 | --- | --- |
-| Web | The manifest URL, implicit start URL, scope, and install identity. Browser storage keys, cookies, BroadcastChannel and lock names, and the `finoraReportOrigin` browser history field. |
-| Android | `app.financiallife.companion` and its test variants, the existing signing key and alias, Expo slug `financial-life-companion`, URL scheme `financiallife`, and SecureStore identifiers. Upgrade with `adb install -r` or the normal installer. |
+| Web | The manifest URL, implicit start URL, scope, and install identity. Browser storage keys, cookies, BroadcastChannel and lock names, and the browser history field that remembers where Reports was opened from. |
+| Android | `app.financiallife.companion` and its test variants, the existing signing key and alias, Expo slug `financial-life-companion`, URL scheme `financiallife`, and SecureStore identifiers. Follow the [Android upgrade steps](../../android-offline.md#build-and-install). |
 | macOS | Bundle ID `app.financiallife.desktop`, the local launcher notification, Keychain identifiers, and `~/Library/Application Support/Financial Life/financial-life.sqlite`. Replace the old app bundle after quitting it. The launcher and server retain their private `Financial Life: ` readiness prefix. |
 | Backups | Format 1 still uses `application: "Financial Life"` and the existing checksum. Newly exported files use `vault-in-time`. Android can still clean up staged files from the previous release. |
 | Drive sync | Existing OAuth client IDs and redirects, folder name and discovery rules, `financialLifeSync`, `financialLifeDataset`, and protocol identifiers. Existing Drive folders can still appear as **Financial Life**. |
@@ -14,8 +14,8 @@
 ## Owner actions
 
 - In the existing Google Cloud project, update the OAuth consent display name and logo. Review the support and privacy links. Follow Google's verification and publication process for a production branding update. Preserve the client IDs, redirect settings, and grants. [Google branding verification](https://developers.google.com/identity/verification/authentication-verification)
-- Review the release listings and replace old titles, screenshots, and download labels for the next release. Release pages were unavailable in the public check. The repository remote and support links still point to `SamSalvatico/finora`.
-- Confirm the repository and domain decisions before changing the remote, publishing, or purchasing a domain. The [brand guide](README.md#name-selection) records the original registry check.
+- Review release titles, screenshots, and download labels before publishing the next release.
+- Confirm domain availability before purchasing a domain. The [brand guide](README.md#name-selection) records the original registry check.
 
 ## Verification
 

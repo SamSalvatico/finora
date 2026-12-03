@@ -5,7 +5,7 @@ Install Git, Node.js 26.13 or later, and pnpm 12.18.0. Use a terminal that suppo
 ## Get the source
 
 ```sh
-git clone https://github.com/SamSalvatico/finora.git vault-in-time
+git clone https://github.com/SamSalvatico/vault-in-time.git vault-in-time
 cd vault-in-time
 ```
 
