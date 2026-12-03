@@ -43,6 +43,7 @@ import {
 import { downloadSnapshot, publishedBatches, uploadPending } from "./remote.ts";
 import type { Connection, Drive, Snapshot } from "./remote.ts";
 import { discoverDataset } from "./discovery.ts";
+import { TemporarySyncError } from "./network.ts";
 
 export interface KeyStore {
   getKey(datasetId: string): Promise<Uint8Array | null>;
@@ -135,10 +136,20 @@ export function createCoordinator(options: Options) {
   }
   function status() {
     const local = replicaStatus(db),
-      p = progress();
+      p = progress(),
+      automaticSync = property<boolean>(db, "automaticSync") ?? true,
+      automaticSyncError = property<string>(db, "automaticSyncError") ?? null;
     return {
       ...local,
       ...p,
+      automaticSync,
+      automaticSyncError,
+      pendingRevision: (db.prepare("SELECT seq FROM sqlite_sequence WHERE name='sync_journal'").get() as { seq: number } | undefined)?.seq ?? 0,
+      canAutoSync: automaticSync && local.enrolled && !!p.lastSyncAt &&
+        !local.blocked && !automaticSyncError && !operations.has(db) &&
+        !property(db, "pendingJoin") && !property(db, "pendingReplacement") &&
+        !!(local.pendingChanges || local.pendingUploads || property(db, "automaticSyncRetry") ||
+          db.prepare("SELECT 1 FROM sync_documents WHERE uploaded=0 LIMIT 1").get()),
       phase: local.blocked
         ? generationDecision(local.details)
           ? "replacement-required"
@@ -150,6 +161,16 @@ export function createCoordinator(options: Options) {
           : p.phase,
       connection: connection() ?? null,
     };
+  }
+  function setAutomaticSync(enabled: boolean) {
+    putProperty(db, "automaticSync", enabled);
+    return status();
+  }
+  function pauseAutomaticSync(message: string) {
+    putProperty(db, "automaticSyncError", message);
+  }
+  function resumeAutomaticSync() {
+    deleteProperty(db, "automaticSyncError");
   }
   function setProgress(phase: Phase, message: string, lastSyncAt?: string) {
     putProperty(db, "progress", {
@@ -562,7 +583,7 @@ export function createCoordinator(options: Options) {
     setProgress("replacement-required", reason);
     return status();
   }
-  async function performSync() {
+  async function performSync(automatic = false) {
     const c = connection();
     if (!c) throw new Error("Financial sync is not connected");
     const discovered = !!property<string>(db, "googleAccount");
@@ -664,15 +685,12 @@ export function createCoordinator(options: Options) {
         if (
           !financialDataEqual(current.data, result.backup.data) ||
           prior.blocked
-        )
-          applyReplica(
-            db,
-            result.backup,
-            result.frontier,
-            replicaToken(db),
-            validate,
-          );
-        else
+        ) {
+          db.transaction(() => {
+            applyReplica(db, result.backup, result.frontier, replicaToken(db), validate);
+            if (automatic) putProperty(db, "automaticSyncGeneration", datasetGeneration(db));
+          }).immediate();
+        } else
           db.prepare(
             "UPDATE sync_state SET frontier_json=? WHERE singleton=1",
           ).run(canonical(result.frontier));
@@ -691,6 +709,8 @@ export function createCoordinator(options: Options) {
     await uploadPending(db, drive, crypto, key, c);
     if (discovered) await inspectDiscovery(c);
     const local = replicaStatus(db);
+    resumeAutomaticSync();
+    deleteProperty(db, "automaticSyncRetry");
     if (!local.blocked)
       setProgress(
         local.pendingChanges ? "pending" : "up-to-date",
@@ -703,6 +723,21 @@ export function createCoordinator(options: Options) {
   }
   async function syncNow() {
     return run(performSync);
+  }
+  async function syncAutomatically(exchange: (operation: typeof performSync) => ReturnType<typeof performSync>) {
+    if (!status().canAutoSync) return status();
+    await run(async () => {
+      try {
+        await exchange(() => performSync(true));
+      } catch (error) {
+        if (error instanceof TemporarySyncError)
+          putProperty(db, "automaticSyncRetry", true);
+        else
+          pauseAutomaticSync(error instanceof Error ? error.message : "Open Sync to review the last exchange.");
+        throw error;
+      }
+    });
+    return status();
   }
   function resolution() {
     const s = replicaStatus(db),
@@ -940,6 +975,7 @@ export function createCoordinator(options: Options) {
       if (!expected || expected !== sha256(hex(key)))
         throw new Error("The recovery secret does not match this dataset");
       await keys.setKey(c.datasetId, key);
+      resumeAutomaticSync();
       const s = replicaStatus(db);
       setProgress(
         s.blocked
@@ -970,6 +1006,11 @@ export function createCoordinator(options: Options) {
     previewJoin,
     confirmJoin,
     syncNow,
+    syncAutomatically,
+    setAutomaticSync,
+    isAutomaticSyncGeneration: (generation: string) => property(db, "automaticSyncGeneration") === generation,
+    pauseAutomaticSync,
+    resumeAutomaticSync,
     resolution,
     resolve,
     prepareReplacement,

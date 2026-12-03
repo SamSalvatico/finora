@@ -7,6 +7,7 @@ import type {
   Tokens,
 } from "../../../../scripts/lib/drive-oauth.mjs";
 import { verifyDriveToken } from "@financial-life/sync/scopes";
+import { TemporarySyncError } from "@financial-life/sync/network";
 export type SecureStorage = {
   get(id: string): Promise<string | null>;
   set(id: string, value: string): Promise<void>;
@@ -67,7 +68,7 @@ export function createDesktopAuthorization({
       try {
         exchangeToken = await accessToken();
       } catch (error) {
-        onAccessFailure?.();
+        if (!(error instanceof TemporarySyncError)) onAccessFailure?.();
         throw error;
       }
       return await operation();

@@ -1,4 +1,5 @@
 import { assertDriveScopes } from "../../packages/sync/src/scopes.ts";
+import { isTemporaryStatus, readSyncJson, syncFetch, TemporarySyncError } from "../../packages/sync/src/network.ts";
 import { createServer } from "node:http";
 import { randomBytes, createHash, timingSafeEqual } from "node:crypto";
 import { spawn } from "node:child_process";
@@ -34,7 +35,7 @@ async function exchange(config, parameters, fetcher) {
       client_id: config.clientId,
       ...(config.clientSecret ? { client_secret: config.clientSecret } : {}),
     });
-    const response = await fetcher(tokenEndpoint, {
+    const response = await syncFetch(fetcher, tokenEndpoint, {
       method: "POST",
       headers: { "Content-Type": "application/x-www-form-urlencoded" },
       body,
@@ -72,11 +73,12 @@ async function exchange(config, parameters, fetcher) {
             ? "Ask the app distributor to correct the Google sign-in configuration."
             : "Check the Desktop OAuth client ID and its matching secret. Re-run bash scripts/setup-google-drive.sh to correct them."
           : "Retry authorization and check the OAuth client configuration.";
-      throw new Error(
+      const ExchangeError = isTemporaryStatus(response.status) ? TemporarySyncError : Error;
+      throw new ExchangeError(
         `Google ${stage} exchange failed (HTTP ${response.status}; ${code}). ${action}`,
       );
     }
-    const value = await response.json();
+    const value = await readSyncJson(response);
     if (typeof value.access_token !== "string" || !value.access_token)
       throw new Error("Google did not return an access token");
     if (value.scope !== undefined) assertDriveScopes(value.scope);

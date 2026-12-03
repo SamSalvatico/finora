@@ -48,8 +48,14 @@ export function Overview({ db, revision, active, onOpenRecords, ...actions }: Po
       <Text selectable variant="headlineLarge" style={[styles.amount, { color: theme.colors.onPrimaryContainer, fontWeight: '700' }]}>{money(report.complete ? report.total : report.knownSubtotal)}</Text>
       {!report.complete && <Text style={{ color: theme.colors.onPrimaryContainer }}>Known subtotal · Total unknown</Text>}
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 20 }}>
-        <View style={{ gap: 2 }}><Text variant="bodySmall" style={{ color: theme.colors.onPrimaryContainer }}>Investments</Text><Text selectable style={[styles.amount, { color: theme.colors.onPrimaryContainer }]}>{money(report.investmentValue)}</Text></View>
-        <View style={{ gap: 2 }}><Text variant="bodySmall" style={{ color: theme.colors.onPrimaryContainer }}>Cash</Text><Text selectable style={[styles.amount, { color: theme.colors.onPrimaryContainer }]}>{money(report.cashValue)}</Text></View>
+        <View style={{ gap: 2 }}>
+          <Text variant="bodySmall" style={{ color: theme.colors.onPrimaryContainer }}>Investments</Text>
+          <Text selectable numberOfLines={1} adjustsFontSizeToFit style={[styles.amount, { color: theme.colors.onPrimaryContainer }]}>{money(report.investmentValue)}</Text>
+        </View>
+        <View style={{ gap: 2 }}>
+          <Text variant="bodySmall" style={{ color: theme.colors.onPrimaryContainer }}>Cash</Text>
+          <Text selectable numberOfLines={1} adjustsFontSizeToFit style={[styles.amount, { color: theme.colors.onPrimaryContainer }]}>{money(report.cashValue)}</Text>
+        </View>
       </View>
     </View>
     {!report.complete && <View style={{ padding: 12, borderRadius: 10, gap: 4, backgroundColor: theme.colors.errorContainer }}>

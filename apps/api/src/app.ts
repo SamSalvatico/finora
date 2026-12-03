@@ -42,7 +42,7 @@ export function buildApp({
     dir: fileURLToPath(new URL("plugins", base)),
     encapsulate: false,
     forceESM: true,
-    options: { db, access, allowedHosts, developmentOrigins },
+    options: { db, sync, access, allowedHosts, developmentOrigins },
   });
   app.register(autoload, {
     dir: fileURLToPath(new URL("routes", base)),

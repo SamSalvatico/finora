@@ -1,3 +1,5 @@
+import { isTemporaryStatus, readSyncJson, syncFetch, TemporarySyncError } from "./network.ts";
+
 const drive = "https://www.googleapis.com/auth/drive.file";
 const allowed = new Set([
   drive,
@@ -23,7 +25,7 @@ export async function verifyDriveToken(
   const controller = new AbortController(),
     timeout = setTimeout(() => controller.abort(), 15000);
   try {
-    const response = await fetcher("https://oauth2.googleapis.com/tokeninfo", {
+    const response = await syncFetch(fetcher, "https://oauth2.googleapis.com/tokeninfo", {
       method: "POST",
       headers: {
         "Content-Type": "application/x-www-form-urlencoded;charset=UTF-8",
@@ -31,9 +33,11 @@ export async function verifyDriveToken(
       },
       signal: controller.signal,
     });
+    if (isTemporaryStatus(response.status))
+      throw new TemporarySyncError("Google could not verify access. Pending changes were retained.");
     if (!response.ok)
       throw new Error("Google could not verify this access token");
-    assertDriveScopes((await response.json()).scope);
+    assertDriveScopes((await readSyncJson(response)).scope);
   } finally {
     clearTimeout(timeout);
   }

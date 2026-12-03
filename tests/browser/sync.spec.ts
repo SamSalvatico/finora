@@ -1,6 +1,13 @@
 import { openApp, reloadApp, confirmPin } from "./helpers.ts";
 import { test, expect, type Page } from "./fixtures.ts";
+import { randomUUID } from "node:crypto";
+import { openDatabase } from "@financial-life/data/node/db";
+import { putProperty } from "../../packages/sync/src/replica-support.ts";
 const base = {
+  automaticSync: true,
+  canAutoSync: false,
+  pendingRevision: 0,
+  automaticSyncError: null,
   enrolled: false,
   blocked: false,
   phase: "not-connected",
@@ -78,6 +85,63 @@ async function setup(
   if (await menu.isVisible()) await menu.click();
   await page.getByRole("button", { name: "Sync", exact: true }).click();
 }
+test("the web Sync setting persists and pending changes exchange from another page", async ({ page }) => {
+  const state = { ...base, enrolled: true, connection };
+  let exchanges = 0;
+  await setup(page, state, (action, body) => {
+    if (action === "automatic-setting") state.automaticSync = body.enabled;
+    if (action === "automatic-exchange") {
+      exchanges++;
+      state.canAutoSync = false;
+      state.pendingChanges = 0;
+    }
+    return state;
+  });
+  const automatic = page.getByRole("checkbox", { name: "Automatic sync" });
+  await expect(automatic).toBeChecked();
+  await automatic.uncheck();
+  await expect(automatic).toBeEnabled();
+  await reloadApp(page);
+  await page.getByRole("button", { name: "Sync", exact: true }).click();
+  await expect(automatic).not.toBeChecked();
+  await automatic.check();
+  await expect(automatic).toBeEnabled();
+  await page.getByRole("button", { name: "Reports", exact: true }).click();
+  state.pendingChanges = 1;
+  state.canAutoSync = true;
+  await expect.poll(() => exchanges, { timeout: 12000 }).toBe(1);
+});
+test("an automatic merge retains a blurred draft in another browser tab and prevents stale saves", async ({ page, context }) => {
+  await openApp(page);
+  const other = await context.newPage();
+  try {
+    await openApp(other);
+    await other.getByRole("button", { name: "Accounts & instruments" }).click();
+    await other.getByRole("button", { name: "Add account", exact: true }).click();
+    const name = other.getByLabel("Account name");
+    await name.fill("Unsaved bank");
+    await other.getByRole("textbox", { name: "Institution", exact: true }).fill("Unsaved institution");
+    await other.evaluate(() => (document.activeElement as HTMLElement)?.blur());
+
+    const db = openDatabase(process.env.FINANCIAL_LIFE_TEST_DB!);
+    try {
+      const generation = randomUUID();
+      db.transaction(() => {
+        db.prepare("UPDATE dataset_generation SET generation=?").run(generation);
+        putProperty(db, "automaticSyncGeneration", generation);
+      }).immediate();
+    } finally { db.close(); }
+    await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+    const reload = other.getByRole("button", { name: "Reload synced data", exact: true });
+    await expect(reload).toBeVisible();
+    await expect(name).toHaveValue("Unsaved bank");
+    await other.getByRole("button", { name: "Save account", exact: true }).click();
+    await expect(other.getByText("Reload the synced data before saving. Your draft is still open.")).toBeVisible();
+    await expect(name).toHaveValue("Unsaved bank");
+    await reload.click();
+    await expect(reload).toHaveCount(0);
+  } finally { await other.close(); }
+});
 test("Google sign-in stays separate from manual creation and secret retention", async ({ page }) => {
   const state = { ...base };
   const calls: string[] = [];

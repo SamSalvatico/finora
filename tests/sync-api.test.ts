@@ -165,6 +165,21 @@ test("sync status works offline and control routes enforce local origin, schema 
   }
 });
 
+test("the automatic sync setting is local and an automatic request cannot start first setup", async () => {
+  const db = openDatabase(":memory:"), { app, inject } = await createAuthenticatedApi({ db });
+  const post = (url: string, payload: object) => inject({ method: "POST", url, payload });
+  try {
+    assert.equal((await inject("/api/sync/status")).json().automaticSync, true);
+    const idle = await post("/api/sync/automatic-exchange", {});
+    assert.equal(idle.statusCode, 200, idle.body);
+    assert.equal(idle.json().phase, "not-connected");
+    const disabled = await post("/api/sync/automatic-setting", { enabled: false });
+    assert.equal(disabled.statusCode, 200, disabled.body);
+    assert.equal((await inject("/api/sync/status")).json().automaticSync, false);
+    assert.equal((await post("/api/sync/automatic-setting", { enabled: "false" })).statusCode, 400);
+  } finally { await app.close(); db.close(); }
+});
+
 test("cached quote review remains readable on a blocked populated replica", async () => {
   const { readFileSync } = await import("node:fs");
   const { previewRestore, restoreBackup } =

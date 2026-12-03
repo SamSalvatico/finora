@@ -8,6 +8,7 @@ import {
   writeFileSync,
   mkdirSync,
   copyFileSync,
+  rmSync,
 } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { resolve } from "node:path";
@@ -101,6 +102,8 @@ if (!gradle.includes("FL_KEYSTORE")) {
 }
 gradle = configureVariants(gradle);
 writeFileSync(gradlePath, gradle);
+// React Native's cache in this checkout does not track the workspace lockfile.
+rmSync(resolve(app, "android/build/generated/autolinking/autolinking.json"), { force: true });
 run(
   "./gradlew",
   [

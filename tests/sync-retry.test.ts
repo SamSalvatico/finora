@@ -3,12 +3,25 @@ import assert from "node:assert/strict";
 import { nodeCrypto } from "../packages/sync/src/node-crypto.ts";
 import { makeBatch } from "../packages/sync/src/protocol.ts";
 import { freezeEnvelope } from "../packages/sync/src/pending.ts";
+import { createDrive } from "../packages/sync/src/drive.ts";
+import { TemporarySyncError } from "../packages/sync/src/network.ts";
 import {
   assertDriveScopes,
   verifyDriveToken,
 } from "../packages/sync/src/scopes.ts";
 const key = new Uint8Array(32).fill(1),
   identity = { datasetId: "dataset", generationId: "generation" };
+
+test("Drive throttling and interrupted token verification can be retried", async () => {
+  const drive = (reason: string) => createDrive(async () => "test-token", async () =>
+    Response.json({ error: { errors: [{ reason }] } }, { status: 403 }));
+  await assert.rejects(() => drive("userRateLimitExceeded").accountId(), TemporarySyncError);
+  await assert.rejects(() => drive("appNotAuthorizedToFile").accountId(), /Sign in and grant Drive access/);
+  const interrupted = new Response(new ReadableStream({
+    start(controller) { controller.error(new TypeError("Disconnected")); },
+  }));
+  await assert.rejects(() => verifyDriveToken("test-token", async () => interrupted), TemporarySyncError);
+});
 test("pending replies retain exact encrypted bytes when switching A to B to A or retrying after interruption", async () => {
   const files = new Map<string, string>(),
     store = {

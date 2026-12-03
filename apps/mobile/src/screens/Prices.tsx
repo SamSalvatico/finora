@@ -6,6 +6,7 @@ import * as SecureStore from 'expo-secure-store';
 import * as Crypto from 'expo-crypto';
 import type { Database } from '@financial-life/data/database';
 import type { BackupConfiguration } from '@financial-life/data/backups';
+import { datasetGeneration } from '@financial-life/data/portable/backups';
 import { listRecords, mutateRecord, saveBatch } from '@financial-life/data/portable/records';
 import { fetchPrices, reviewPrices, commitPrices, eodhdProvider } from '@financial-life/data/portable/prices';
 import type { FetchRow } from '@financial-life/data/portable/prices';
@@ -20,6 +21,13 @@ export function Prices({db,config,onChanged,initialInstrument,initialDate}:{db:D
   const [manualInstrument,setManualInstrument]=useState(initialInstrument??''),[quote,setQuote]=useState('');
   const instruments=listRecords(db,'instruments'),readOnly=replicaStatus(db).blocked;
   async function run(action:()=>Promise<void>|void,financial=true){if(busy)return;setBusy(true);setError('');setMessage('');try{if(financial)await withFinancialWrite(db,action);else await action();}catch(e){setError(ErrorMessage(e));}finally{setBusy(false);}}
+  function runForGeneration(generation: string, action: () => void) {
+    return run(() => {
+      if (datasetGeneration(db) !== generation)
+        throw new Error('Prices changed during synchronization. Review the current quote and try again.');
+      action();
+    });
+  }
   function invalidate(){setReview(null);setRows([]);}
   const prices=listRecords(db,'prices').filter(p=>p.instrumentId===manualInstrument).slice().reverse();
   return <Page>
@@ -56,10 +64,14 @@ export function Prices({db,config,onChanged,initialInstrument,initialDate}:{db:D
       <Notice>The price date above applies. Replacing a saved price requires confirmation.</Notice>
       <Button mode="outlined" disabled={busy||readOnly||!manualInstrument} onPress={()=>{
         const existing=prices.find(p=>p.date===date);
-        const save=()=>run(()=>{if(existing)mutateRecord(db,'prices',[manualInstrument,date],{quote});else saveBatch(db,{kind:'prices',rows:[{instrumentId:manualInstrument,date,quote}]});invalidate();setMessage('Price observation saved.');onChanged();});
+        const generation=datasetGeneration(db);
+        const save=()=>runForGeneration(generation,()=>{if(existing)mutateRecord(db,'prices',[manualInstrument,date],{quote});else saveBatch(db,{kind:'prices',rows:[{instrumentId:manualInstrument,date,quote}]});invalidate();setMessage('Price observation saved.');onChanged();});
         if(existing)confirm('Replace saved price?',`Existing ${existing.quote}; new ${quote} for ${date}.`,save);else save();
       }} contentStyle={{minHeight:48}}>Save manual price</Button>
-      {prices.slice(0,20).map(p=><Row key={p.date} title={p.date} detail={`Saved quote: ${p.quote}`}><Button disabled={busy||readOnly} onPress={()=>confirm('Delete price observation?',`Delete the saved quote for ${p.date}?`,()=>run(()=>{mutateRecord(db,'prices',[p.instrumentId,p.date]);invalidate();onChanged();}),true)} contentStyle={{minHeight:48}}>Delete price</Button></Row>)}
+      {prices.slice(0,20).map(p=><Row key={p.date} title={p.date} detail={`Saved quote: ${p.quote}`}><Button disabled={busy||readOnly} onPress={()=>{
+        const generation=datasetGeneration(db);
+        confirm('Delete price observation?',`Delete the saved quote for ${p.date}?`,()=>runForGeneration(generation,()=>{mutateRecord(db,'prices',[p.instrumentId,p.date]);invalidate();onChanged();}),true);
+      }} contentStyle={{minHeight:48}}>Delete price</Button></Row>)}
     </Section>
     <Section title="Provider credentials">
       <Field label="EODHD API key" value={key} onChange={setKey} secret/>

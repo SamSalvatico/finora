@@ -3,7 +3,7 @@ import { Calendar } from "./Calendar.tsx";
 import { Income } from "./Income.tsx";
 import { useEffect, useState, useRef, lazy, Suspense } from "react";
 import type { Account, Instrument, EntryKind } from "@financial-life/domain/contracts";
-import { request, setDatasetGeneration } from "./api.ts";
+import { pauseDatasetWrites, request, setDatasetGeneration, write } from "./api.ts";
 import { Entry, type EntryState } from "./Entry.tsx";
 import { Metadata } from "./Metadata.tsx";
 import { Planning } from "./Planning.tsx";
@@ -19,6 +19,7 @@ import { flushSync } from 'react-dom';
 import { Sync } from "./Sync.tsx";
 import { FinancialAccess } from "./financial-access.tsx";
 import type { SyncStatus } from "@financial-life/sync/presentation";
+import { scheduleAutomaticSync } from "@financial-life/sync/automatic";
 import { Settings,retainedRestoreOperation } from './Settings.tsx';
 import { appUnlock } from './app-unlock.ts';
 type View = EntryKind | 'review' | 'calendar' | 'income' | 'reports' | 'metadata' | 'import' | 'eodhd' | 'planning' | 'settings' | 'sync';
@@ -37,21 +38,74 @@ function initialDestination(): View {
 export function App(){
  const [activeView,setActiveView]=useState<View>(initialDestination);
  const [epoch,setEpoch]=useState<string|null>(null),[message,setMessage]=useState(''),[bootError,setBootError]=useState('');
- async function refresh(){try{const status=await request<{generation:string}>('/api/backups/status');setDatasetGeneration(status.generation);setEpoch(status.generation);setBootError('');}catch(e){setBootError((e as Error).message);}}
+ const draftTouched = useRef(false);
+ const deferredSync = useRef<string | null>(null);
+ const [reloadGeneration, setReloadGeneration] = useState<string | null>(null);
+ async function refresh() {
+  try {
+   const status = await request<{generation: string}>('/api/backups/status');
+   setDatasetGeneration(status.generation);
+   if (!deferredSync.current) setEpoch(status.generation);
+   setBootError('');
+  } catch (error) {
+   setBootError((error as Error).message);
+  }
+ }
+ function reloadSyncedData() {
+  if (!deferredSync.current) return;
+  setEpoch(deferredSync.current);
+  draftTouched.current = false;
+  deferredSync.current = null;
+  pauseDatasetWrites(false);
+  setReloadGeneration(null);
+  setMessage('Data from Google Drive has been loaded.');
+ }
  useEffect(()=>{
   const resume=new AbortController();
-  const replaced=(event:Event)=>{const value=(event as CustomEvent<string>).detail;setDatasetGeneration(value);flushSync(()=>{setEpoch(value);setMessage('The dataset was replaced. Current data has been reloaded. Old unsaved forms and previews were cleared.');});};
-  const storage=(event:StorageEvent)=>{if(event.key==='financial-life-dataset-generation'&&event.newValue)replaced(new CustomEvent('dataset-replaced',{detail:event.newValue}));};
-  window.addEventListener('dataset-replaced',replaced);window.addEventListener('storage',storage);
+  function applyGeneration(value: string, automatic: boolean) {
+   setDatasetGeneration(value);
+   const keepDraft = automatic && draftTouched.current;
+   deferredSync.current = keepDraft ? value : null;
+   pauseDatasetWrites(keepDraft);
+   flushSync(() => {
+    setReloadGeneration(deferredSync.current);
+    if (!keepDraft) {
+     draftTouched.current = false;
+     setEpoch(value);
+    }
+    if (keepDraft) setMessage('Google Drive updated your data. Copy any unsaved entries before reloading. Saving is paused.');
+    else if (automatic) setMessage('Data from Google Drive has been loaded.');
+    else setMessage('The dataset was replaced. Current data has been reloaded. Old unsaved forms and previews were cleared.');
+   });
+  }
+  const replaced = (event: Event) => applyGeneration((event as CustomEvent<string>).detail, false);
+  const synced = (event: Event) => applyGeneration((event as CustomEvent<string>).detail, true);
+  const storage = (event: StorageEvent) => {
+   if (!event.newValue) return;
+   if (event.key === 'financial-life-dataset-generation') applyGeneration(event.newValue, false);
+   if (event.key === 'financial-life-automatic-sync-generation') applyGeneration(event.newValue, true);
+  };
+  window.addEventListener('dataset-replaced',replaced);window.addEventListener('dataset-auto-synced',synced);window.addEventListener('storage',storage);
   const check=()=>{if(appUnlock.requestEpoch()!==null)void request('/api/backups/status').catch(()=>{});};
   window.addEventListener('focus',check);const timer=window.setInterval(check,5000);void refresh();
   window.addEventListener('app-access-resumed',()=>void refresh(),{signal:resume.signal});
-  return()=>{resume.abort();window.removeEventListener('dataset-replaced',replaced);window.removeEventListener('storage',storage);window.removeEventListener('focus',check);clearInterval(timer);};
+  return()=>{resume.abort();window.removeEventListener('dataset-replaced',replaced);window.removeEventListener('dataset-auto-synced',synced);window.removeEventListener('storage',storage);window.removeEventListener('focus',check);clearInterval(timer);};
  },[]);
  if(!epoch)return <main><h1><img className="brand-logo" src="/brand/finora-horizontal-graphite.svg" width="160" height="43" alt="Finora"/></h1>{bootError?<><p role="alert">{bootError}</p><button onClick={()=>void refresh()}>Retry loading data</button></>:<p role="status">Loading saved data…</p>}</main>;
- return <>{message&&<p className="notice" role="status">{message}</p>}<Workspace key={epoch} initialView={activeView} onViewChange={setActiveView}/></>;
+ return <>
+  {message && <p className="notice" role="status">
+   {message} {reloadGeneration && <button onClick={reloadSyncedData}>Reload synced data</button>}
+  </p>}
+  <Workspace
+   key={epoch}
+   initialView={activeView}
+   onViewChange={setActiveView}
+   onDraftChange={() => { draftTouched.current = true; }}
+   syncPaused={!!reloadGeneration}
+  />
+ </>;
 }
-function Workspace({initialView,onViewChange}:{initialView:View;onViewChange:(v:View)=>void}) {
+function Workspace({initialView,onViewChange,onDraftChange,syncPaused}:{initialView:View;onViewChange:(v:View)=>void;onDraftChange:()=>void;syncPaused:boolean}) {
   const [view, setView] = useState<EntryKind | "review" | "calendar" | "income" | "reports" | "metadata" | "import" | "eodhd" | "planning" | "settings" | "sync">(
       initialView,
     ),
@@ -83,7 +137,6 @@ function Workspace({initialView,onViewChange}:{initialView:View;onViewChange:(v:
   }, [revision]);
   useEffect(()=>onViewChange(view),[view]);
   const [syncStatus,setSyncStatus]=useState<SyncStatus|null>(null);
-  useEffect(()=>{const check=()=>{if(appUnlock.requestEpoch()!==null)void request<SyncStatus>("/api/sync/status").then(setSyncStatus).catch(()=>{});};check();const timer=setInterval(check,3000);return()=>clearInterval(timer);},[revision]);
   useEffect(()=>{const resumed=()=>setRevision(n=>n+1);window.addEventListener('app-access-resumed',resumed);return()=>window.removeEventListener('app-access-resumed',resumed);},[]);
   const [pastes, setPastes] = useState<
     Partial<Record<EntryKind, Record<string, string>>>
@@ -94,6 +147,38 @@ function Workspace({initialView,onViewChange}:{initialView:View;onViewChange:(v:
   const focusDestination = useRef(false);
   const drafts = useRef<Partial<Record<EntryKind, EntryState>>>({});
   const changed = () => setRevision((n) => n + 1);
+  const pendingWrite = useRef(pending);
+  pendingWrite.current = pending;
+  useEffect(() => {
+    const active = () => !syncPaused && document.visibilityState === "visible" && appUnlock.requestEpoch() !== null;
+    let mounted = true;
+    async function readStatus() {
+      const status = await request<SyncStatus>("/api/sync/status");
+      if (mounted) setSyncStatus(status);
+      return status;
+    }
+    if (active()) void readStatus().catch(() => {});
+    const stop = scheduleAutomaticSync({
+      active,
+      ready: async () => {
+        const status = await readStatus();
+        if (!status.canAutoSync || pendingWrite.current) return null;
+        // Defer an incoming refresh while a visible form is being edited.
+        const editor = main.current?.querySelectorAll("[role='dialog'], input:focus:not([type='checkbox']), textarea:focus, select:focus");
+        return Array.from(editor ?? []).some((element) => element.getClientRects().length > 0) ? null : status.pendingRevision;
+      },
+      exchange: async () => {
+        try {
+          const status = await write<SyncStatus>("/api/sync/automatic-exchange", {});
+          if (mounted) setSyncStatus(status);
+        } catch (error) {
+          if (mounted && active()) await readStatus().catch(() => {});
+          throw error;
+        }
+      },
+    });
+    return () => { mounted = false; stop(); };
+  }, [syncPaused]);
   useEffect(() => {
     function openReportFromHistory() {
       if (new URLSearchParams(location.search).get("view") === "reports") setView("reports");
@@ -133,7 +218,7 @@ function Workspace({initialView,onViewChange}:{initialView:View;onViewChange:(v:
         <span className="local-label">Local records · EUR</span>
         <button className="navigation-toggle" aria-expanded={navigationOpen} aria-controls="main-navigation" onClick={() => setNavigationOpen(!navigationOpen)}>Menu</button>
       </header>
-      <fieldset disabled={pending} className="app-interactions">
+      <fieldset disabled={pending} className="app-interactions" onChangeCapture={onDraftChange}>
         <div className="app-layout">
           <nav id="main-navigation" aria-label="Main navigation" className={navigationOpen ? "navigation-open" : ""}>
             <img className="nav-brand brand-logo" src="/brand/finora-horizontal-on-dark.svg" width="160" height="43" alt="Finora"/>

@@ -2,7 +2,9 @@ import { fetch as nativeFetch } from "expo/fetch";
 import * as SecureStore from "expo-secure-store";
 import {
   GoogleOneTapSignIn,
+  isErrorWithCode,
   isSuccessResponse,
+  statusCodes,
 } from "react-native-nitro-google-signin";
 import type { Database } from "@financial-life/data/database";
 import { createCoordinator } from "@financial-life/sync/coordinator";
@@ -10,6 +12,7 @@ import { createDrive } from "@financial-life/sync/drive";
 import { createSecureKeys } from "@financial-life/sync/secure-keys";
 import { verifyDriveToken } from "@financial-life/sync/scopes";
 import { withSyncExchange } from "@financial-life/sync/access";
+import { TemporarySyncError } from "@financial-life/sync/network";
 import { nativeCrypto } from "../drive-crypto";
 import { backups, readConfiguration, openLocalDatabase } from "../storage";
 import { createMobileAuthorization } from "./authorization";
@@ -66,8 +69,16 @@ function buildMobileSync(db: Database) {
       },
       requestAccess: async () =>
         (await GoogleOneTapSignIn.requestScopes([scope])).accessToken ?? null,
-      accessToken: async () =>
-        (await GoogleOneTapSignIn.getTokens()).accessToken,
+      hasSession: () => GoogleOneTapSignIn.getCurrentUser()?.scopes.includes(scope) ?? false,
+      accessToken: async () => {
+        try {
+          return (await GoogleOneTapSignIn.getTokens()).accessToken;
+        } catch (error) {
+          if (isErrorWithCode(error) && error.code === statusCodes.NETWORK_ERROR)
+            throw new TemporarySyncError("Could not reach Google. Pending changes were retained.");
+          throw error;
+        }
+      },
       signOut: async () => {
         await GoogleOneTapSignIn.signOut();
       },
@@ -88,10 +99,15 @@ function buildMobileSync(db: Database) {
     withSyncExchange(db, () => auth.withAccess(webClientId, operation));
   return {
     ...core,
-    signIn: () => auth.signIn(webClientId),
+    signIn: async () => {
+      const result = await auth.signIn(webClientId);
+      if (result.connected) core.resumeAutomaticSync();
+      return result;
+    },
     signOut: async () => {
       const result = await auth.signOut();
       if (!core.status().enrolled) await core.cancelSetup();
+      else core.pauseAutomaticSync("Sign in to Google Drive to resume automatic sync.");
       return result;
     },
     isSignedIn: auth.isSignedIn,
@@ -106,6 +122,9 @@ function buildMobileSync(db: Database) {
     confirmJoin: (token: string, confirmed: boolean) =>
       exchange(() => core.confirmJoin(token, confirmed)),
     syncNow: () => exchange(core.syncNow),
+    syncAutomatically: () => withSyncExchange(db, () =>
+      core.syncAutomatically((operation) => auth.withAccess(webClientId, operation, true))
+    ),
     prepareReplacement: (source: string) =>
       exchange(() => core.prepareReplacement(source)),
     publishReplacement: (token: string, confirmed: boolean) =>

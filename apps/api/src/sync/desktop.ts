@@ -69,10 +69,15 @@ export function createDesktopSync(db: Database) {
   });
   return {
     ...core,
-    signIn: auth.signIn,
+    signIn: async () => {
+      const result = await auth.signIn();
+      if (result.connected) core.resumeAutomaticSync();
+      return result;
+    },
     signOut: async () => {
       const result = await auth.signOut();
       if (!core.status().enrolled) await core.cancelSetup();
+      else core.pauseAutomaticSync("Sign in to Google Drive to resume automatic sync.");
       return result;
     },
     startSync: (beforeCreate?:()=>Promise<void>) => auth.withAccess(()=>core.startSync(beforeCreate)),
@@ -86,6 +91,7 @@ export function createDesktopSync(db: Database) {
     confirmJoin: (token: string, confirmed: boolean) =>
       auth.withAccess(() => core.confirmJoin(token, confirmed)),
     syncNow: () => auth.withAccess(core.syncNow),
+    syncAutomatically: () => core.syncAutomatically(auth.withAccess),
     prepareReplacement: (source: string) =>
       auth.withAccess(() => core.prepareReplacement(source)),
     publishReplacement: (token: string, confirmed: boolean) =>

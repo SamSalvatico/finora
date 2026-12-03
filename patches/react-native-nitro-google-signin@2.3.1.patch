@@ -1,0 +1,80 @@
+diff --git a/android/src/main/java/com/nitrogooglesignin/GoogleSignInAuthorizationHelper.kt b/android/src/main/java/com/nitrogooglesignin/GoogleSignInAuthorizationHelper.kt
+index 6fd4861d665765f8a42c17af33fb8a523c074b63..3642966dbe016298587fcfe01a0392112a5e0cf7 100644
+--- a/android/src/main/java/com/nitrogooglesignin/GoogleSignInAuthorizationHelper.kt
++++ b/android/src/main/java/com/nitrogooglesignin/GoogleSignInAuthorizationHelper.kt
+@@ -254,6 +254,9 @@ internal object GoogleSignInAuthorizationHelper : ActivityEventListener {
+             "$message Check the Android OAuth client package name and SHA-1 fingerprints " +
+               "(debug, release upload key, and Play App Signing certificate).",
+         )
++      apiException?.statusCode == CommonStatusCodes.NETWORK_ERROR ||
++        apiException?.statusCode == CommonStatusCodes.TIMEOUT ->
++        GoogleSignInException(code = "NETWORK_ERROR", message = message)
+       apiException?.statusCode == CommonStatusCodes.CANCELED ->
+         GoogleSignInException(
+           code = "SIGN_IN_CANCELLED",
+diff --git a/android/src/main/java/com/nitrogooglesignin/GoogleSignInController.kt b/android/src/main/java/com/nitrogooglesignin/GoogleSignInController.kt
+index 7dae931fd3fdb0bc7db5557a09f9b8727704be3c..6a17f70a433796ad45b795840174bbaa1629a640 100644
+--- a/android/src/main/java/com/nitrogooglesignin/GoogleSignInController.kt
++++ b/android/src/main/java/com/nitrogooglesignin/GoogleSignInController.kt
+@@ -295,11 +295,10 @@ internal object GoogleSignInController {
+       }
+ 
+     val accountEmail = getEmailFromStorage(context, lastUserId)
+-    // No Activity is needed when the scopes are already granted (e.g. a background task); the
+-    // helper only needs one to show consent.
++    // Token refresh is silent. Explicit requestScopes handles any user consent.
+     val authResult =
+       GoogleSignInAuthorizationHelper.authorize(
+-        activity = context.currentActivity,
++        activity = null,
+         context = context,
+         serverClientId = webClientId!!,
+         scopes = scopes,
+diff --git a/lib/commonjs/types.js b/lib/commonjs/types.js
+index 21b3e32f2e849e3754eaeb1ef593cdb10888eac3..3eecd048bf41a4b33f8f1152f90cb6496e56f0b9 100644
+--- a/lib/commonjs/types.js
++++ b/lib/commonjs/types.js
+@@ -28,6 +28,7 @@ const OneTapResponseTypes = exports.OneTapResponseTypes = {
+ const statusCodes = exports.statusCodes = {
+   /** Credential Manager / Google Sign-In request failed (not user cancel). */
+   ONE_TAP_START_FAILED: 'ONE_TAP_START_FAILED',
++  NETWORK_ERROR: 'NETWORK_ERROR',
+   /** Android — Play Services missing or outdated. */
+   PLAY_SERVICES_NOT_AVAILABLE: 'PLAY_SERVICES_NOT_AVAILABLE',
+   /** No Activity / view controller, or sign-in called before `configure()`. */
+diff --git a/lib/module/types.js b/lib/module/types.js
+index 71f8bd3e48c81dba981e9452a250418681b2fdd3..fb64e20c0738f5eef49b40917d0f43e6c0edfd69 100644
+--- a/lib/module/types.js
++++ b/lib/module/types.js
+@@ -17,6 +17,7 @@ export const OneTapResponseTypes = {
+ export const statusCodes = {
+   /** Credential Manager / Google Sign-In request failed (not user cancel). */
+   ONE_TAP_START_FAILED: 'ONE_TAP_START_FAILED',
++  NETWORK_ERROR: 'NETWORK_ERROR',
+   /** Android — Play Services missing or outdated. */
+   PLAY_SERVICES_NOT_AVAILABLE: 'PLAY_SERVICES_NOT_AVAILABLE',
+   /** No Activity / view controller, or sign-in called before `configure()`. */
+diff --git a/lib/typescript/src/types.d.ts b/lib/typescript/src/types.d.ts
+index 386e457a527528e7404817d9e237439483021f35..66711c58c8c61bf6eb4255634416f6d5aa69fa5d 100644
+--- a/lib/typescript/src/types.d.ts
++++ b/lib/typescript/src/types.d.ts
+@@ -15,6 +15,7 @@ export type OneTapExplicitSignInParams = Record<string, never>;
+ export declare const statusCodes: {
+     /** Credential Manager / Google Sign-In request failed (not user cancel). */
+     readonly ONE_TAP_START_FAILED: "ONE_TAP_START_FAILED";
++    readonly NETWORK_ERROR: "NETWORK_ERROR";
+     /** Android — Play Services missing or outdated. */
+     readonly PLAY_SERVICES_NOT_AVAILABLE: "PLAY_SERVICES_NOT_AVAILABLE";
+     /** No Activity / view controller, or sign-in called before `configure()`. */
+diff --git a/src/types.ts b/src/types.ts
+index 042f5a2783b8310361586d0489ec91a15cb7cee8..2303eab25178b1bcd0f8eb4fc724bc3ca94a56ab 100644
+--- a/src/types.ts
++++ b/src/types.ts
+@@ -28,6 +28,7 @@ export type OneTapExplicitSignInParams = Record<string, never>
+ export const statusCodes = {
+   /** Credential Manager / Google Sign-In request failed (not user cancel). */
+   ONE_TAP_START_FAILED: 'ONE_TAP_START_FAILED',
++  NETWORK_ERROR: 'NETWORK_ERROR',
+   /** Android — Play Services missing or outdated. */
+   PLAY_SERVICES_NOT_AVAILABLE: 'PLAY_SERVICES_NOT_AVAILABLE',
+   /** No Activity / view controller, or sign-in called before `configure()`. */

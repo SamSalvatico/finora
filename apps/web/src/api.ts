@@ -11,17 +11,23 @@ export class RequestError extends Error {
   }
 }
 let generation:string|null=null;
+let writesPaused = false;
 export const setDatasetGeneration=(value:string)=>{generation=value;};
-export function announceDatasetReplacement(value:string){
+export const pauseDatasetWrites = (paused: boolean) => { writesPaused = paused; };
+export function announceDatasetReplacement(value:string, automatic = false){
   if(typeof window==='undefined')return;
-  try{localStorage.setItem('financial-life-dataset-generation',value);}catch{/* Storage can be unavailable; response and focus checks still protect writes. */}
-  window.dispatchEvent(new CustomEvent('dataset-replaced',{detail:value}));
+  const event = automatic ? 'dataset-auto-synced' : 'dataset-replaced';
+  const key = automatic ? 'financial-life-automatic-sync-generation' : 'financial-life-dataset-generation';
+  try{localStorage.setItem(key,value);}catch{/* Storage can be unavailable; response and focus checks still protect writes. */}
+  window.dispatchEvent(new CustomEvent(event,{detail:value}));
 }
 function replaced(){return new RequestError({code:'dataset_replaced',errors:[{message:'The dataset was replaced. Start a new form or preview using the restored data.'}]});}
 export async function request<T>(path: string, init?: RequestInit): Promise<T> {
   if (!path.startsWith('/api/') || !new URL(path, 'http://localhost').pathname.startsWith('/api/'))
     throw new Error('Use a local API path');
   const read = ['GET', 'HEAD'].includes((init?.method ?? 'GET').toUpperCase());
+  if (!read && writesPaused && path !== '/api/sync/automatic-setting' && path !== '/api/sync/sign-out')
+    throw new RequestError({code:'dataset_replaced',errors:[{message:'Reload the synced data before saving. Your draft is still open.'}]});
   const paused = () => new RequestError({code:'app_locked',errors:[{message:'App access paused. Your draft is intact. Check the result before retrying a save.'}]});
   if (read) await appUnlock.waitForAccess(init?.signal ?? undefined);
   const access = appUnlock.requestEpoch();
@@ -55,7 +61,7 @@ export async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const observed=response.headers.get('x-dataset-generation');
   if(expectedGeneration!==generation)throw replaced();
   if(observed&&generation&&observed!==generation){
-    announceDatasetReplacement(observed);
+    announceDatasetReplacement(observed, response.headers.get('x-dataset-change') === 'automatic-sync');
     if(!path.startsWith('/api/backups/restore')&&!path.startsWith('/api/sync/'))throw replaced();
   }else if(observed&&!generation)generation=observed;
   if (!response.ok) {

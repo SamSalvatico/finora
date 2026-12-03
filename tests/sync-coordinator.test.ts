@@ -11,6 +11,8 @@ import {
   restoreBackup,
 } from "@financial-life/data/node/backups";
 import { createCoordinator } from "../packages/sync/src/coordinator.ts";
+import { blockReplica } from "../packages/sync/src/local.ts";
+import { TemporarySyncError } from "../packages/sync/src/network.ts";
 import { nodeCrypto } from "../packages/sync/src/node-crypto.ts";
 import { replicaStatus } from "../packages/sync/src/local.ts";
 import {
@@ -332,6 +334,62 @@ async function pair(cloud: Cloud) {
   await phone.sync.confirmJoin(preview.token, true);
   return { desktop, phone, connection: p.connection, secret: p.secret };
 }
+test("automatic sync exchanges only pending changes on an enabled, connected device", async () => {
+  const cloud = new Cloud(), unconnected = device(cloud);
+  const { desktop, phone } = await pair(cloud);
+  let exchanges = 0;
+  const exchange = (operation: typeof desktop.sync.syncNow) => {
+    exchanges++;
+    return operation();
+  };
+  try {
+    assert.equal(unconnected.sync.status().automaticSync, true);
+    await unconnected.sync.syncAutomatically(exchange);
+    await desktop.sync.syncAutomatically(exchange);
+    assert.equal(exchanges, 0);
+
+    desktop.db.exec("INSERT INTO accounts(id,name,institution,kind,holds_cash) VALUES('auto','Automatic','Bank','bank',1)");
+    assert.equal(desktop.sync.status().canAutoSync, true);
+    desktop.sync.setAutomaticSync(false);
+    const restarted = desktop.restart();
+    assert.equal(restarted.status().automaticSync, false);
+    assert.equal(phone.sync.status().automaticSync, true);
+    await restarted.syncAutomatically(exchange);
+    assert.equal(exchanges, 0);
+    assert.equal(restarted.status().pendingChanges, 1);
+
+    restarted.setAutomaticSync(true);
+    await assert.rejects(() => restarted.syncAutomatically(async () => { throw new TemporarySyncError("Offline"); }), /Offline/);
+    assert.equal(restarted.status().canAutoSync, true);
+    phone.db.exec("INSERT INTO accounts(id,name,institution,kind,holds_cash) VALUES('remote-auto','Remote','Bank','bank',1)");
+    await phone.sync.syncNow();
+    await assert.rejects(() => restarted.syncAutomatically(async (operation) => {
+      await operation();
+      throw new TemporarySyncError("Could not finish verification");
+    }), /finish verification/);
+    assert.ok(desktop.db.prepare("SELECT id FROM accounts WHERE id='remote-auto'").get());
+    assert.equal(restarted.status().pendingChanges + restarted.status().pendingUploads, 0);
+    assert.equal(desktop.restart().status().canAutoSync, true);
+    await restarted.syncAutomatically(exchange);
+    assert.equal(exchanges, 1);
+    assert.equal(restarted.status().canAutoSync, false);
+    await phone.sync.syncNow();
+    assert.ok(phone.db.prepare("SELECT id FROM accounts WHERE id='auto'").get());
+
+    desktop.db.exec("DELETE FROM accounts WHERE id='auto'");
+    await assert.rejects(() => restarted.syncAutomatically(async () => { throw new Error("Sign in again"); }), /Sign in again/);
+    assert.equal(restarted.status().canAutoSync, false);
+    assert.equal(restarted.status().pendingChanges, 1);
+    await restarted.syncNow();
+    await phone.sync.syncNow();
+    assert.equal(phone.db.prepare("SELECT id FROM accounts WHERE id='auto'").get(), undefined);
+
+    desktop.db.exec("INSERT INTO accounts(id,name,institution,kind,holds_cash) VALUES('blocked','Blocked','Bank','bank',1)");
+    blockReplica(desktop.db, "Conflict discovered", { kind: "records" }, []);
+    await restarted.syncAutomatically(exchange);
+    assert.equal(exchanges, 1);
+  } finally { unconnected.db.close(); desktop.db.close(); phone.db.close(); }
+});
 test("desktop-first enrollment confirms secret retention; existing phone records require a recovery copy", async () => {
   const cloud = new Cloud(),
     desktop = device(cloud, true),

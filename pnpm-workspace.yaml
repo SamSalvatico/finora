@@ -7,3 +7,6 @@ minimumReleaseAgeExclude:
 
 overrides:
   '@expo/fingerprint@0.22.0>minimatch': 11.0.9
+
+patchedDependencies:
+  react-native-nitro-google-signin@2.3.1: patches/react-native-nitro-google-signin@2.3.1.patch

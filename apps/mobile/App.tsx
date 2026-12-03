@@ -1,10 +1,11 @@
-import { useEffect, useState } from 'react';
-import { BackHandler, Image, StatusBar, useColorScheme, useWindowDimensions, View } from 'react-native';
+import { useEffect, useRef, useState } from 'react';
+import { AppState, BackHandler, Image, StatusBar, useColorScheme, useWindowDimensions, View } from 'react-native';
 import { Appbar, BottomNavigation, Drawer, PaperProvider, Text, Button, useTheme } from 'react-native-paper';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import type { Database } from '@financial-life/data/database';
+import { scheduleAutomaticSync } from '@financial-life/sync/automatic';
 import { readConfiguration } from './src/storage';
 import {Sync} from './src/screens/Sync';
 import {mobileSync,openCompanionDatabase} from './src/sync/runtime';
@@ -17,7 +18,7 @@ import { Prices } from './src/screens/Prices';
 import { Transfer } from './src/screens/Transfer';
 import { Settings, settingsTitles, type SettingsPage } from './src/screens/Settings';
 import { ErrorMessage, styles } from './src/components';
-import { AppUnlock } from './src/AppUnlock';
+import { AppUnlock, useAppUnlock } from './src/AppUnlock';
 import { pruneStagedExports } from './src/transfer';
 type Tab = 'overview' | 'records' | 'prices' | 'settings';
 type Screen = Tab | SettingsPage;
@@ -49,6 +50,26 @@ function Companion(){
     return () => subscription.remove();
   }, [screen, isSettingsPage, edit]);
   const db=startup.db;
+  const { covered } = useAppUnlock();
+  const available = useRef(false);
+  available.current = !covered && !edit;
+  useEffect(() => {
+    if (!db) return;
+    const sync = mobileSync(db);
+    let mounted = true;
+    const stop = scheduleAutomaticSync({
+      active: () => AppState.currentState === 'active' && available.current,
+      ready: () => {
+        const status = sync.status();
+        return status.canAutoSync ? status.pendingRevision : null;
+      },
+      exchange: async () => {
+        try { await sync.syncAutomatically(); }
+        finally { if (mounted) setRevision((value) => value + 1); }
+      },
+    });
+    return () => { mounted = false; stop(); };
+  }, [db]);
   if(!db)return <View style={[styles.page,styles.grow,{paddingTop:insets.top+24,backgroundColor:theme.colors.background}]}><View style={{flexDirection:'row',alignItems:'center',gap:12}}><Image source={brandSymbol} accessible={false} style={{width:32,height:32}} resizeMode="contain"/><Text variant="headlineMedium" accessibilityRole="header">Finora</Text></View><Text accessibilityRole="alert">{startup.error??'Opening local records…'}</Text>{startup.error&&<Button onPress={()=>{try{setStartup({db:openCompanionDatabase()});}catch(e){setStartup({error:ErrorMessage(e)});}}}>Retry opening database</Button>}</View>;
   const changed=()=>setRevision(v=>v+1),config=readConfiguration(db);
   const syncBlocked = mobileSync(db).status().blocked;

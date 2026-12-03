@@ -19,6 +19,11 @@ const actions = {
     run: (s: Sync, b: any) => s.confirmJoin(b.token, b.confirmed),
   },
   now: { properties: {}, run: (s: Sync) => s.startSync() },
+  "automatic-exchange": { properties: {}, run: (s: Sync) => s.syncAutomatically() },
+  "automatic-setting": {
+    properties: { enabled: confirmation },
+    run: (s: Sync, body: unknown) => s.setAutomaticSync((body as { enabled: boolean }).enabled),
+  },
   resolve: {
     properties: {
       token: text,
@@ -48,6 +53,7 @@ const actions = {
 type Sync = NonNullable<RouteOptions["sync"]>;
 export type Action = keyof typeof actions;
 const localOnly = new Set<Action>([
+  "automatic-setting",
   "cancel",
   "restore-key",
   "sign-in",

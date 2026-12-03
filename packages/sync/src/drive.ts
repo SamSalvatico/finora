@@ -1,4 +1,5 @@
 import { canonical, MAX_BYTES } from "./protocol.ts";
+import { isTemporaryStatus, syncFetch, TemporarySyncError } from "./network.ts";
 export const DRIVE_SCOPE = "https://www.googleapis.com/auth/drive.file";
 export const MAX_FOLDER_FILES = 10_000;
 export type DriveFile = {
@@ -35,28 +36,29 @@ export function createDrive(
     try {
       const headers = new Headers(init.headers);
       headers.set("Authorization", "Bearer " + token);
-      const response = await fetcher(
+      const response = await syncFetch(
+        fetcher,
         path.startsWith("https://") ? path : root + path,
         { ...init, headers, signal: controller.signal },
       );
-      if (response.status === 401 || response.status === 403)
-        throw new Error(
-          "Drive authorization failed. Sign in and grant Drive access again.",
-        );
+      const forbidden = response.status === 403;
+      const authorizationError = () => new Error("Drive authorization failed. Sign in and grant Drive access again.");
+      if (response.status === 401) throw authorizationError();
       if (response.status === 409 && conflict)
         return { conflict: true, text: "" };
-      if (!response.ok)
+      if (isTemporaryStatus(response.status))
+        throw new TemporarySyncError(`Drive request failed (HTTP ${response.status}). Pending changes were retained.`);
+      if (!response.ok && !forbidden)
         throw Object.assign(
           new Error(
             `Drive request failed (HTTP ${response.status}); retry without discarding local changes`,
           ),
           { status: response.status },
         );
-      if (
-        Number(response.headers.get("Content-Length")) >
-        2 * MAX_BYTES + 10000
-      )
+      const limit = forbidden ? 16_384 : 2 * MAX_BYTES + 10000;
+      if (Number(response.headers.get("Content-Length")) > limit)
         throw new Error("Drive content is too large");
+      if (forbidden && !response.body?.getReader) throw authorizationError();
       if (!response.body?.getReader)
         throw new Error(
           "Drive requires streaming responses. Use the native verification build.",
@@ -68,10 +70,12 @@ export function createDrive(
         text = "";
       try {
         while (true) {
-          const { done, value } = await reader.read();
+          const { done, value } = await reader.read().catch((error) => {
+            throw new TemporarySyncError("The Drive download was interrupted. Pending changes were retained.", { cause: error });
+          });
           if (done) break;
           length += value.byteLength;
-          if (length > 2 * MAX_BYTES + 10000) {
+          if (length > limit) {
             await reader.cancel();
             throw new Error("Drive content is too large");
           }
@@ -83,10 +87,18 @@ export function createDrive(
       for (const chunk of chunks)
         text += decoder.decode(chunk, { stream: true });
       text += decoder.decode();
+      if (forbidden) {
+        let errors: unknown;
+        try { errors = JSON.parse(text)?.error?.errors; } catch { throw authorizationError(); }
+        if (Array.isArray(errors) && errors.some((item) =>
+          item?.reason === "rateLimitExceeded" || item?.reason === "userRateLimitExceeded"))
+          throw new TemporarySyncError("Google Drive is limiting requests. Pending changes were retained.");
+        throw authorizationError();
+      }
       return { conflict: false, text };
     } catch (error) {
       if (controller.signal.aborted)
-        throw new Error("Drive request timed out; retry the same operation");
+        throw new TemporarySyncError("Drive request timed out; retry the same operation");
       throw error;
     } finally {
       clearTimeout(timeout);

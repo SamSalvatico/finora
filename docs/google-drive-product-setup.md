@@ -40,7 +40,7 @@ No personal financial dataset has been enrolled by development or tests. Either 
 3. If no dataset exists and this device is not connected, save the generated recovery secret in a private password manager or another private location. Confirm separate retention and enter the last eight characters. Confirm publication to finish the first sync.
 4. On another device, sign in to the same Google account and choose **Sync now**. Enter the saved recovery secret once.
 5. If that device has local records, review all incoming table counts. Confirm retention of a recovery copy and replacement. Existing local edits are retained in that copy; they are not merged during initial connection. An empty device connects after key validation without this replacement prompt.
-6. Choose **Sync now** after edits on either device. There is no scheduled sync. Later sync operations use the saved connection and secure local key.
+6. After setup, **Automatic sync** exchanges saved changes while the app is open and unlocked. Turn it off or back on from the Sync page on each device. If a connection fails temporarily, pending changes are retried while the app is open or when it next opens. Choose **Sync now** any time you want to check for incoming changes.
 
 Default sale tax rates and instrument overrides travel with the dataset. Use a Finora build that supports sale tax settings on each synced device. Set the rates and view estimates in the web or macOS app.
 

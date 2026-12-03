@@ -75,6 +75,9 @@ _Avoid_: Account, Google account
 The financial records, retained evidence, portable settings, and operational history shared across a person's connected Financial Life devices.
 _Avoid_: Financial backup, report export, sync file
 
+**Automatic sync**:
+A device setting that starts an exchange of the synchronized dataset when that device has saved changes to share.
+
 **Google account**:
 The Google identity used to authorize access to the synchronized dataset in Google Drive. It is separate from a tracked bank or broker account.
 

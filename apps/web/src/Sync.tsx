@@ -37,6 +37,7 @@ export function Sync({
     [busy, setBusy] = useState(false),
     [error, setError] = useState(""),
     [message, setMessage] = useState("");
+  const [savingAutomatic, setSavingAutomatic] = useState<boolean | null>(null);
   const [enrollment, setEnrollment] = useState<EnrollmentPreview | null>(null),
     [suffix, setSuffix] = useState(""),
     [saved, setSaved] = useState(false);
@@ -111,9 +112,28 @@ export function Sync({
       <h1>Sync</h1>
       {pinConfirmation.dialog}
       <p>
-        Exchange encrypted financial data with your connected devices when you
-        choose Sync now.
+        Exchange encrypted financial data with your connected devices. Choose
+        Sync now to set up this device or check for incoming changes.
       </p>
+      <label>
+        <input
+          type="checkbox"
+          checked={savingAutomatic ?? status?.automaticSync ?? true}
+          disabled={!status || busy}
+          aria-describedby="automatic-sync-help"
+          onChange={(event) => {
+            const enabled = event.currentTarget.checked;
+            setSavingAutomatic(enabled);
+            void run(async () => {
+              await action<SyncStatus>("automatic-setting", { enabled });
+            }).finally(() => setSavingAutomatic(null));
+          }}
+        />{" "}Automatic sync
+      </label>
+      <p className="field-help" id="automatic-sync-help">Sync saved changes while Finora is open and unlocked.</p>
+      {status?.automaticSync && status.automaticSyncError && status.automaticSyncError !== status.message && (
+        <p className="notice" role="status">{status.automaticSyncError}</p>
+      )}
       <section aria-labelledby="sync-status">
         <h2 id="sync-status">
           {status ? syncPhaseLabel(status.phase) : "Loading sync status…"}

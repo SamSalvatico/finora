@@ -165,6 +165,9 @@ settings:
 overrides:
   '@expo/fingerprint@0.22.0>minimatch': 11.0.9
 
+patchedDependencies:
+  react-native-nitro-google-signin@2.3.1: 9de789a540cb2530ae86313081a758ee96a4e93987473efb7f3709a7a55caa27
+
 importers:
 
   .:
@@ -292,7 +295,7 @@ importers:
         version: 3.3.0(react-native@0.88.1(@babel/core@7.29.16(supports-color@8.1.1))(@react-native/metro-config@0.88.1(@babel/core@7.29.16(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.3.3)(react@19.3.0)(supports-color@8.1.1))(react@19.3.0)
       react-native-nitro-google-signin:
         specifier: 2.3.1
-        version: 2.3.1(c7b5141cbc58d31fe81d8de438bd31c8)
+        version: 2.3.1(patch_hash=9de789a540cb2530ae86313081a758ee96a4e93987473efb7f3709a7a55caa27)(c7b5141cbc58d31fe81d8de438bd31c8)
       react-native-nitro-modules:
         specifier: 0.37.2
         version: 0.37.2(react-native@0.88.1(@babel/core@7.29.16(supports-color@8.1.1))(@react-native/metro-config@0.88.1(@babel/core@7.29.16(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.3.3)(react@19.3.0)(supports-color@8.1.1))(react@19.3.0)
@@ -6499,7 +6502,7 @@ snapshots:
       react: 19.3.0
       react-native: 0.88.1(@babel/core@7.29.16(supports-color@8.1.1))(@react-native/metro-config@0.88.1(@babel/core@7.29.16(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.3.3)(react@19.3.0)(supports-color@8.1.1)
 
-  react-native-nitro-google-signin@2.3.1(c7b5141cbc58d31fe81d8de438bd31c8):
+  react-native-nitro-google-signin@2.3.1(patch_hash=9de789a540cb2530ae86313081a758ee96a4e93987473efb7f3709a7a55caa27)(c7b5141cbc58d31fe81d8de438bd31c8):
     dependencies:
       '@expo/config-plugins': 58.0.14(supports-color@8.1.1)(typescript@7.0.2)
       react: 19.3.0

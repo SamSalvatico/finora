@@ -128,6 +128,6 @@ export function resetReplicaState(db: Database) {
     "UPDATE sync_state SET enrolled=0,dataset_id=NULL,generation_id=NULL,baseline_json=NULL,frontier_json='[]',blocked=0,reason=NULL,details_json=NULL,suppress=0 WHERE singleton=1",
   ).run();
   db.exec(
-    "DELETE FROM sync_journal; DELETE FROM sync_batches; DELETE FROM sync_documents; DELETE FROM sync_properties",
+    "DELETE FROM sync_journal; DELETE FROM sync_batches; DELETE FROM sync_documents; DELETE FROM sync_properties WHERE name <> 'automaticSync'",
   );
 }

@@ -10,7 +10,7 @@ declare module "fastify" {
     financialReadOnly?: boolean;
   }
 }
-export default async function (app: FastifyInstance, { db }: RouteOptions) {
+export default async function (app: FastifyInstance, { db, sync }: RouteOptions) {
   const generations = new WeakMap<FastifyRequest, string>(),
     active = new Set<FastifyRequest>(),
     exchanges = new Set<FastifyRequest>();
@@ -61,14 +61,14 @@ export default async function (app: FastifyInstance, { db }: RouteOptions) {
     }
   });
   app.addHook("onSend", async (request, reply, payload) => {
-    if (request.url.startsWith("/api/") && !excluded(request) && reply.statusCode < 400)
-      reply.header(
-        "x-dataset-generation",
-        request.routeOptions.url === "/api/backups/restore" ||
-          request.routeOptions.config.syncExchange
-          ? datasetGeneration(db)
-          : (generations.get(request) ?? datasetGeneration(db)),
-      );
+    if (request.url.startsWith("/api/") && !excluded(request) && reply.statusCode < 400) {
+      const observed = request.routeOptions.url === "/api/backups/restore" || request.routeOptions.config.syncExchange
+        ? datasetGeneration(db)
+        : (generations.get(request) ?? datasetGeneration(db));
+      reply.header("x-dataset-generation", observed);
+      if (sync?.isAutomaticSyncGeneration?.(observed))
+        reply.header("x-dataset-change", "automatic-sync");
+    }
     return payload;
   });
   app.addHook("onResponse", async (request) => {

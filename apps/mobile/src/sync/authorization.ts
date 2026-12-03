@@ -1,8 +1,11 @@
+import { TemporarySyncError } from "@financial-life/sync/network";
+
 type Provider = {
   configure(webClientId: string): void;
   signIn(): Promise<boolean>;
   requestAccess(): Promise<string | null>;
   accessToken(): Promise<string>;
+  hasSession?(): boolean;
   signOut(): Promise<void>;
 };
 export function createMobileAuthorization({
@@ -16,7 +19,8 @@ export function createMobileAuthorization({
 }) {
   let token: string | null = null,
     busy = false,
-    connected = false;
+    connected: boolean | undefined;
+  const isSignedIn = () => connected ?? provider.hasSession?.() ?? false;
   function configure(id: string) {
     if (!/^\d+-[a-zA-Z0-9_-]+\.apps\.googleusercontent\.com$/.test(id))
       throw new Error(
@@ -46,22 +50,25 @@ export function createMobileAuthorization({
     }
   }
   async function accessToken() {
-    if (!token)
-      throw new Error("Google access requires an explicit sync operation");
+    if (!token) throw new Error("Google access requires a sync operation");
     return token;
   }
   async function withAccess<T>(
     webClientId: string,
     operation: () => Promise<T>,
+    automatic = false,
   ): Promise<T> {
     if (busy) throw new Error("Wait for the current Google operation");
     busy = true;
     try {
       configure(webClientId);
       try {
+        if (automatic && !isSignedIn()) throw new Error("Sign in to Google Drive");
         token = await provider.accessToken();
         await verify(token);
-      } catch {
+        connected = true;
+      } catch (error) {
+        if (error instanceof TemporarySyncError) throw error;
         connected = false;
         onAccessFailure?.();
         throw new Error(
@@ -85,6 +92,6 @@ export function createMobileAuthorization({
     signOut,
     accessToken,
     withAccess,
-    isSignedIn: () => connected,
+    isSignedIn,
   };
 }

@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { View } from "react-native";
-import { Button, Checkbox, Text, List } from "react-native-paper";
+import { Button, Checkbox, Text, List, Switch } from "react-native-paper";
 import type { Database } from "@financial-life/data/database";
 import { mobileSync } from "../sync/runtime";
 import {
@@ -29,8 +29,8 @@ export function Sync({
   const [busy, setBusy] = useState(false),
     [error, setError] = useState(""),
     [message, setMessage] = useState("");
+  const signedIn = sync.isSignedIn();
   const [secret, setSecret] = useState(""),
-    [signedIn, setSignedIn] = useState(sync.isSignedIn()),
     [setup, setSetup] = useState<Exclude<
       SyncStart,
       { action: "synced" }
@@ -55,7 +55,6 @@ export function Sync({
       // Initial publication can fail after enrollment is saved locally.
       if (setup?.action === "create" && sync.status().enrolled) clearPreview();
       setBusy(false);
-      setSignedIn(sync.isSignedIn());
       onChanged();
     }
   }
@@ -73,8 +72,8 @@ export function Sync({
   return (
     <Page>
       <Notice>
-        Sign in to Google, then choose Sync now to exchange encrypted financial
-        data. Signing in does not synchronize records.
+        Sign in to Google, then choose Sync now to set up this phone or check for
+        incoming changes.
       </Notice>
       <Section title="Google account">
         <Notice>
@@ -113,6 +112,22 @@ export function Sync({
           >
             Sign out of Google
           </Button>
+        )}
+      </Section>
+      <Section title="Sync settings">
+        <List.Item
+          title="Automatic sync"
+          description="Sync saved changes while Finora is open and unlocked."
+          descriptionNumberOfLines={2}
+          right={() => <Switch
+            accessibilityLabel="Automatic sync"
+            disabled={busy}
+            value={status.automaticSync}
+            onValueChange={(enabled) => void run(() => { sync.setAutomaticSync(enabled); })}
+          />}
+        />
+        {status.automaticSync && status.automaticSyncError && status.automaticSyncError !== status.message && (
+          <Notice>{status.automaticSyncError}</Notice>
         )}
       </Section>
       <Section title={syncPhaseLabel(status.phase)}>
