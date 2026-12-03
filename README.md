@@ -1,16 +1,16 @@
-# Financial Life
+# Finora
 
-A local, single-user tracker for manually recorded investment history and independent bank/broker cash snapshots. All amounts are EUR.
+Finora is a local investment tracker for people who record EUR trades and cash balances across banks and brokers. Use it to see your holdings, portfolio value, and investment return over time.
 
-See [Planned features](docs/planned-features.md) for the feature tracker and questions for future discovery sessions.
+This early preview runs from source in your desktop browser. Your records stay in a local SQLite database. You can enter records by hand or import CSV files. Manual entry and reports work offline after installation.
 
-## macOS pilot app
+[Try the first-report tutorial](docs/first-report.md) with a fictional ETF purchase and cash balance.
 
-The local API requires a device PIN session before it permits financial requests. The six-digit PIN works offline; Google sign-in remains optional for Drive sync. Read the [desktop app unlock guide](docs/desktop-app-unlock.md) for setup, lock timing, and forgotten-PIN recovery.
+![Finora Reports showing 780 EUR in tracked financial assets and a two-day asset history](docs/images/first-report.png)
 
-Build an unsigned Apple Silicon macOS app with `pnpm desktop:package`. Recipients extract the ZIP, move the app to Applications, and open it. The app includes Node and starts the local server automatically. The interface opens in the normal browser. Data stays in `~/Library/Application Support/Financial Life/`, outside the app bundle.
+If you try the tutorial, tell us where you got stuck in [GitHub Issues](https://github.com/SamSalvatico/finora/issues). See [Contributing](CONTRIBUTING.md) and [Security](SECURITY.md) for reporting and contribution guidelines.
 
-Use `pnpm desktop:package -- --oauth-config /path/to/desktop-client.json` to explicitly include Google Drive application configuration. A build without this option supports local use. The pilot has no Developer ID signature or Apple notarization. Read the [macOS distribution guide](docs/macos-distribution.md) for build requirements, first launch, Google test users, updates, and verification limits.
+Finora is available under the [MIT License](LICENSE).
 
 ## Run locally
 
@@ -32,6 +32,14 @@ After setup, open **http://127.0.0.1:3000**. Stop with Ctrl+C; closing the brows
 
 The SQLite database is **`data/financial-life.sqlite`**, resolved from the repository root, including when starting from `apps/api`, outside build output and ignored by Git. `FINANCIAL_LIFE_DB=/absolute/path/history.sqlite pnpm start` selects another file. Rebuilding never replaces the database. Incremental SQL migrations run transactionally at startup.
 
+The device PIN controls access to the local app. The SQLite database and JSON backup files are unencrypted. See [local storage and PIN recovery](docs/desktop-app-unlock.md#storage-boundary) and [backup and restore](#backup-and-restore) before entering personal records.
+
+## macOS pilot app
+
+Build an unsigned Apple Silicon macOS app with `pnpm desktop:package`. The current pilot appears as **Financial Life**. Recipients extract the ZIP, move the app to Applications, and open it. The app includes Node and starts the local server automatically. The interface opens in the normal browser. Data stays in `~/Library/Application Support/Financial Life/`, outside the app bundle.
+
+Use `pnpm desktop:package -- --oauth-config /path/to/desktop-client.json` to explicitly include Google Drive application configuration. A build without this option supports local use. The pilot has no Developer ID signature or Apple notarization. Read the [macOS distribution guide](docs/macos-distribution.md) for build requirements, first launch, Google test users, updates, and verification limits.
+
 ## Workspace structure
 
 | Path | Purpose |
@@ -49,6 +57,8 @@ Use `@financial-life/domain/<module>`, `@financial-life/data/backups`, and `@fin
 Run commands from the repository root. `pnpm --filter @financial-life/api start` and `pnpm --filter @financial-life/web build` also work directly. Relative `FINANCIAL_LIFE_DB` paths resolve from the repository root. The UI still loads root `.env` settings and builds into `dist/client`.
 
 The [Android setup guide](docs/android-offline.md) covers the offline app. The [Drive setup guide](docs/drive-sync-setup.md) covers Google Cloud configuration and the separate authorization probe. The cross-client probe is complete. Use the [financial sync setup guide](docs/google-drive-product-setup.md) for manual Sync now, normal-package Android registration, recovery controls, and remaining owner checks.
+
+See [Planned features](docs/planned-features.md) for the feature tracker and questions for future discovery sessions.
 
 ## Enter history
 
@@ -212,4 +222,4 @@ On Fetch prices, select a date and instruments, fetch their exact-date daily clo
 
 The Expo companion in `apps/mobile` stores financial records in local SQLite. It reads and edits offline, imports and exports complete JSON backups, and fetches EODHD quotes directly with a separate device-local credential.
 
-Run `pnpm mobile:start` for development or `pnpm mobile:apk` for a signed ARM64 APK. The APK contains its JavaScript and needs no desktop server. See [build, installation, verification and Pixel checks](docs/android-offline.md). Open **Sync** for encrypted, owner-triggered synchronization with desktop. See [sync verification and delivery](docs/superpowers/reports/2026-11-30-drive-product.md).
+Run `pnpm mobile:start` for development or `pnpm mobile:apk` for a signed ARM64 APK. The APK contains its JavaScript and needs no desktop server. See [build, installation, verification and Pixel checks](docs/android-offline.md). Open **Settings → Google Drive sync** for encrypted, owner-triggered synchronization with desktop. See [sync verification and delivery](docs/superpowers/reports/2026-11-30-drive-product.md).

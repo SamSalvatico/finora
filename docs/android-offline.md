@@ -1,6 +1,6 @@
 # Offline Android companion
 
-The companion runs independently of the desktop API. Financial reads and edits use local SQLite. Internet access is needed only to fetch prices.
+The companion runs independently of the desktop API. Financial reads and edits use local SQLite. Price fetching and optional Google Drive sync require internet access.
 
 ## Build and install
 
@@ -91,7 +91,7 @@ These checks require the phone and its owner. Emulator evidence cannot replace t
 - Check the keyboard, Back gesture, display cutout, navigation bar, dark theme and large font settings.
 - Install a rebuilt APK with the same signing key using an upgrade. Confirm records and the local provider credential remain.
 
-Encrypted Google Drive synchronization is not implemented. Its later conflict behavior remains read-only financial access until validated conflict resolution.
+For optional encrypted Google Drive sync, see the [setup guide and remaining device checks](google-drive-product-setup.md).
 
 ## Verification results — 2026-11-30
 
