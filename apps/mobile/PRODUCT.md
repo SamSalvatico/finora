@@ -19,7 +19,8 @@ Google sign-in is optional for Drive sync. It does not replace app unlock or the
 
 ## Capabilities and Constraints
 
-The current destinations are Overview, Records, Prices, Transfer, and Sync.
+The main destinations are Overview, Records, Prices, and Settings.
+Settings gives access to Google Drive sync, backup import and export, and App unlock.
 Keep the existing OS-based app unlock and covered drafts. Desktop API PIN sessions do not protect this separate database.
 Sync connects configured replicas. Conflicts can require an owner decision.
 Preserve the current financial calculations, date meaning, and recovery workflows.

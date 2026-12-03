@@ -72,14 +72,11 @@ export function Sync({
   const setupPending = !!setup || !!join || !!replacement;
   return (
     <Page>
-      <Text variant="headlineSmall" accessibilityRole="header">
-        Sync
-      </Text>
       <Notice>
         Sign in to Google, then choose Sync now to exchange encrypted financial
         data. Signing in does not synchronize records.
       </Notice>
-      <Section title="Google Drive">
+      <Section title="Google account">
         <Notice>
           Devices signed in to the same Google account find the shared dataset
           automatically. A new device needs the recovery secret once.

@@ -28,7 +28,7 @@ Desktop direct dependencies remain unchanged. Mobile owns its separate React ver
 3. Run `pnpm mobile:apk`.
 4. Find `apps/mobile/artifacts/financial-life.apk` and its `.sha256` file.
 5. Copy the APK to the phone. Open it in Files and permit installation from that source when Android asks.
-6. Open Financial Life. It starts with an empty local dataset. Import a complete desktop JSON backup through Transfer, or enter records in Records.
+6. Open Financial Life. It starts with an empty local dataset. To import a complete desktop JSON backup, open **Settings** and choose **Import & export**. To enter records, open **Records**.
 
 With USB debugging enabled, install with `adb install -r apps/mobile/artifacts/financial-life.apk`. Choose a device with `adb -s SERIAL` if more than one is connected. Do not uninstall an existing copy to upgrade: uninstalling removes its local records and credentials.
 
@@ -41,7 +41,7 @@ The build script generates a personal signing key once. Keep both `apps/mobile/f
 - **Overview:** choose a valuation date. Read total tracked assets, an exposure donut, asset history, and unrealized profit/loss. History defaults to 3M; choose 1M, 3M, 6M, 1Y, or All. Tap a slice or label to open filtered Portfolio details. Details retain all holdings, cash accounts, and observation dates. Missing inputs show a known subtotal and a Review missing data action. Repair actions open the relevant price or cash-entry task.
 - **Records:** create, edit and delete accounts, instruments, cash snapshots and investment transactions. Search by visible fields or record ID. Transaction history and dependency checks apply before a write commits.
 - **Prices:** configure the device-local EODHD key, pricing listing and quotation convention. Select instruments and a price date. Fetch, inspect the existing and incoming quotes, then save explicitly. Cached quotes can be reviewed offline. Manual price observations are also available.
-- **Transfer:** export the complete dataset through Android sharing, or select a JSON backup for validated replacement. Review all counts and warnings. Confirm replacement explicitly. The previous dataset becomes the recovery copy.
+- **Settings** gives access to Google Drive sync, backup files, and App unlock. Open **Import & export** to export the complete dataset through Android sharing or select a JSON backup. Review all counts and warnings before you confirm replacement. The previous dataset becomes the recovery copy.
 
 Date fields support typed YYYY-MM-DD entry and a calendar button. Set date applies the selected day; Cancel keeps the current value.
 Today beside each date field applies the device's current local calendar date as YYYY-MM-DD.
@@ -53,7 +53,7 @@ The phone includes asset history in Overview. Other historical reports, monthly 
 
 JSON exports contain unencrypted financial data. Provider credentials stay in Android SecureStore and never enter financial backups. Destination day settings remain unchanged during import. The phone accepts JSON files up to 64 MiB; malformed, corrupt or incompatible files cannot replace the dataset.
 
-A successful replacement rotates the recovery copy once. A repeated operation with the same identity returns its saved result. If the process stops before commit, SQLite rolls back the replacement and retains the previous dataset and recovery copy. Transfer shows the latest committed or not-applied result after restart.
+A successful replacement rotates the recovery copy once. A repeated operation with the same identity returns its saved result. If the process stops before commit, SQLite rolls back the replacement and retains the previous dataset and recovery copy. **Import & export** shows the last replacement result after restart.
 
 ## Native verification
 

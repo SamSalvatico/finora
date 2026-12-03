@@ -35,7 +35,7 @@ To verify the public certificate locally:
 
 No personal financial dataset has been enrolled by development or tests. Either desktop or Android can create a dataset. Google sign-in does not start synchronization.
 
-1. On either device, open **Sync** and choose **Sign in to Google**.
+1. On Android, open **Settings** and choose **Google Drive sync**. On desktop, open **Sync**. Choose **Sign in to Google**.
 2. Choose **Sync now**. The app finds the existing synchronized dataset automatically.
 3. If no dataset exists and this device is not connected, save the generated recovery secret in a private password manager or another private location. Confirm separate retention and enter the last eight characters. Confirm publication to finish the first sync.
 4. On another device, sign in to the same Google account and choose **Sync now**. Enter the saved recovery secret once.
