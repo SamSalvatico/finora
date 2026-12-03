@@ -31,7 +31,7 @@ const navigation = [
 function initialDestination(): View {
   if (retainedRestoreOperation()) return 'settings';
   const view = new URLSearchParams(location.search).get('view');
-  return view === 'planning' || view === 'review' ? view : 'transactions';
+  return view === 'planning' || view === 'review' || view === 'reports' ? view : 'transactions';
 }
 
 export function App(){
@@ -94,6 +94,13 @@ function Workspace({initialView,onViewChange}:{initialView:View;onViewChange:(v:
   const focusDestination = useRef(false);
   const drafts = useRef<Partial<Record<EntryKind, EntryState>>>({});
   const changed = () => setRevision((n) => n + 1);
+  useEffect(() => {
+    function openReportFromHistory() {
+      if (new URLSearchParams(location.search).get("view") === "reports") setView("reports");
+    }
+    window.addEventListener("popstate", openReportFromHistory);
+    return () => window.removeEventListener("popstate", openReportFromHistory);
+  }, []);
   function openSaleTaxRates() {
     setView("settings");
     requestAnimationFrame(() => document.getElementById("sale-tax-rates")?.focus());
@@ -134,6 +141,11 @@ function Workspace({initialView,onViewChange}:{initialView:View;onViewChange:(v:
               <p className="nav-label" id={`nav-${group}`}>{group}</p>
               {destinations.map(([key, label]) => <button key={key} aria-current={view === key ? "page" : undefined} onClick={() => {
                 focusDestination.current = navigationOpen;
+                const query = new URLSearchParams(location.search);
+                if (view === "reports" && query.get("view") === "reports" && (key !== "reports" || query.has("instrument"))) {
+                  window.history.replaceState(null, "", key === "reports" ? "?view=reports" : location.pathname);
+                  window.dispatchEvent(new PopStateEvent("popstate"));
+                }
                 setView(key);
                 setNavigationOpen(false);
               }}>{label}</button>)}

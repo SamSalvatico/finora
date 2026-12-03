@@ -31,10 +31,9 @@ test("realized report shows verified settlements, fixed totals and responsive st
   await expect(section.getByTestId("realized-profit-loss-percentage")).toHaveText("11.78%");
   await expect(section.getByRole("table", { name: "Realized disposal details" })).toContainText("475.00 EUR");
   await expect(section.getByRole("table", { name: "Realized disposal details" })).toContainText("17.57%");
-  await expect(section.getByRole("table", { name: "Realized results by instrument" })).toContainText("119.00 EUR");
-  await expect(section.getByRole("table", { name: "Realized results by account" })).toContainText(a.name);
-  await expect(section).toContainText("not annualized");
-  await expect(section).toContainText("embedded");
+  await expect(section.getByRole("table")).toHaveCount(1);
+  await page.getByText("How reports are calculated", { exact: true }).click();
+  await expect(page.getByText(/subtracts weighted-average purchase cost/)).toBeVisible();
   await page.locator('details[data-report="history"] > summary').click();
   await section.scrollIntoViewIfNeeded();
   await section.screenshot({ path: test.info().outputPath("f01-desktop.png") });

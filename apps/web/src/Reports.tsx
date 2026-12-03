@@ -3,8 +3,8 @@ import { InvestmentReturnReport } from "./InvestmentReturnReport.tsx";
 import type { RealizedReport as RealizedReportData } from "@financial-life/domain/realized";
 import { RealizedReport } from "./RealizedReport.tsx";
 import { DateInput } from "./DateInput.tsx";
-import { useDesktop } from "./useDesktop.ts";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { InstrumentDetails, type InstrumentSelection } from "./InstrumentDetails.tsx";
+import { useEffect, useRef, useState, type MouseEvent, type ReactNode } from "react";
 import type {
   Account,
   HoldingsReport,
@@ -19,12 +19,30 @@ import { reportRange, type RangePreset } from "./report-data.ts";
 import { holdingsTable, cashValuationsTable, wealthTable } from "./report-tables.ts";
 import { TableControls, SortHeader, useTableView } from "./TableControls.tsx";
 
+type ReportPeriod = { from: string; to: string };
+type ReportSettings = ReportPeriod & { accountId: string; asset: string; cash: boolean };
+type ReportOrigin = { draft: ReportSettings; applied: ReportSettings; openSections: string[] };
+type ReportLoad = {
+  preset?: RangePreset | "history";
+  settings?: ReportSettings;
+  periodBeforeDrag?: ReportPeriod;
+  refresh?: boolean;
+};
+
+function selectedInstrument(): InstrumentSelection | null {
+  const query = new URLSearchParams(location.search);
+  const id = query.get("instrument");
+  if (query.get("view") !== "reports" || !id) return null;
+  const dates = reportRange("12months", new Date());
+  return { id, from: query.get("from") || dates.from, to: query.get("to") || dates.to, accountId: query.get("accountId") ?? "" };
+}
+
 function ReportSection({ id, title, context, initialOpen = false, children }: {
-  id: string; title: string; context: string; initialOpen?: boolean; children: ReactNode;
+  id: string; title: string; context?: string; initialOpen?: boolean; children: ReactNode;
 }) {
   const [open, setOpen] = useState(initialOpen);
   return <details className="report-section" data-report={id} open={open} onToggle={event => setOpen(event.currentTarget.open)}>
-    <summary><h2>{title}</h2><span className="report-section-context">{context}</span></summary>
+    <summary><h2>{title}</h2>{context && <span className="report-section-context">{context}</span>}</summary>
     <div className="report-section-content">{children}</div>
   </details>;
 }
@@ -36,13 +54,30 @@ export function Reports({
   accounts: Account[];
   revision: number;
 }) {
-  const desktop = useDesktop();
-  const [initialRange] = useState(() => reportRange("12months", new Date()));
-  const [from, setFrom] = useState(displayDate(initialRange.from)),
-    [to, setTo] = useState(displayDate(initialRange.to)),
-    [account, setAccount] = useState(""),
-    [asset, setAsset] = useState(""),
-    [cash, setCash] = useState(true);
+  const [instrument, setInstrument] = useState(selectedInstrument);
+  const [initialRange] = useState(() => instrument ?? reportRange("12months", new Date()));
+  const [origin] = useState<ReportOrigin | undefined>(() => instrument ? window.history.state?.finoraReportOrigin : undefined);
+  const previousLink = useRef<HTMLAnchorElement>(null);
+  const heading = useRef<HTMLHeadingElement>(null);
+  const reports = useRef<HTMLElement>(null);
+  const focusOnReturn = useRef(false);
+  useEffect(() => {
+    const update = () => setInstrument(selectedInstrument());
+    window.addEventListener("popstate", update);
+    return () => window.removeEventListener("popstate", update);
+  }, []);
+  useEffect(() => {
+    if (!instrument && focusOnReturn.current) {
+      focusOnReturn.current = false;
+      (previousLink.current?.isConnected ? previousLink.current : heading.current)?.focus();
+    }
+  }, [instrument]);
+  const [from, setFrom] = useState(origin?.draft.from ?? displayDate(initialRange.from)),
+    [to, setTo] = useState(origin?.draft.to ?? displayDate(initialRange.to)),
+    [account, setAccount] = useState(origin?.draft.accountId ?? instrument?.accountId ?? ""),
+    [asset, setAsset] = useState(origin?.draft.asset ?? ""),
+    [cash, setCash] = useState(origin?.draft.cash ?? true),
+    [sourceOpen, setSourceOpen] = useState(origin?.openSections.includes("holdings") ?? false);
   const [report, setReport] = useState<HoldingsReport | null>(null),
     [series, setSeries] = useState<WealthPoint[]>([]),
     [comparison, setComparison] = useState<PeriodComparison | null>(null),
@@ -51,15 +86,17 @@ export function Reports({
     [error, setError] = useState(""),
     [loading, setLoading] = useState(false);
   const serial = useRef(0);
-  const [appliedScope, setAppliedScope] = useState("");
-  async function load(preset?: RangePreset | "history") {
+  const [applied, setApplied] = useState<ReportSettings>();
+  const [previousPeriod, setPreviousPeriod] = useState<ReportPeriod>();
+  async function load({ preset, settings, periodBeforeDrag, refresh = false }: ReportLoad = {}) {
     const sequence = ++serial.current;
     setLoading(true);
     setError("");
     try {
-      const filter = new URLSearchParams({ includeCash: String(cash) });
-      if (account) filter.set("accountIds", account);
-      if (asset) filter.set("assetTypes", asset);
+      const scope = settings ?? { accountId: account, asset, cash };
+      const filter = new URLSearchParams({ includeCash: String(scope.cash) });
+      if (scope.accountId) filter.set("accountIds", scope.accountId);
+      if (scope.asset) filter.set("assetTypes", scope.asset);
       let start: string, end: string;
       if (preset === "history") {
         const history = await request<{ from: string | null; to: string | null }>(
@@ -80,8 +117,8 @@ export function Reports({
         setFrom(displayDate(start));
         setTo(displayDate(end));
       } else {
-        start = parseDate(from);
-        end = parseDate(to);
+        start = settings?.from ?? parseDate(from);
+        end = settings?.to ?? parseDate(to);
       }
       const range = new URLSearchParams(filter);
       range.set("from", start);
@@ -101,7 +138,9 @@ export function Reports({
         setComparison(c);
         setRealized(realizedResult);
         setReturns(returnResult);
-        setAppliedScope(`${account ? accounts.find(a => a.id === account)?.name ?? account : "All accounts"} · ${asset ? asset.toUpperCase() : "All investments"} · ${cash ? "Cash included" : "Cash excluded"}`);
+        setApplied({ ...scope, from: start, to: end });
+        const periodChanged = applied?.from !== start || applied?.to !== end;
+        if (periodChanged || (!refresh && !periodBeforeDrag)) setPreviousPeriod(periodBeforeDrag);
       }
     } catch (e) {
       if (sequence === serial.current) setError((e as Error).message);
@@ -109,8 +148,13 @@ export function Reports({
       if (sequence === serial.current) setLoading(false);
     }
   }
+  function applyChartPeriod(settings: ReportSettings, periodBeforeDrag?: ReportPeriod) {
+    setFrom(displayDate(settings.from));
+    setTo(displayDate(settings.to));
+    void load({ settings, periodBeforeDrag });
+  }
   useEffect(() => {
-    void load();
+    void load({ settings: applied ? undefined : origin?.applied, refresh: true });
     return () => {
       serial.current++;
     };
@@ -121,68 +165,41 @@ export function Reports({
   const holdingsView = useTableView(holdingsDefinition, report?.holdings ?? []);
   const cashView = useTableView(cashDefinition, report?.cash ?? []);
   const wealthView = useTableView(wealthDefinition, series);
-  const sourceDates = report ? report.sources.map(source => source.date).filter((date): date is string => !!date).sort() : [];
-  const periodComparison = (comparison && (
-  <>
-    <h2>Period comparison</h2>
-    <p>
-      Wealth change includes new savings; it is not investment return.
-    </p>
-    <dl className="comparison">
-      <div>
-        <dt>Starting value · {displayDate(comparison.from)}</dt>
-        <dd>{money(comparison.startingValue)}</dd>
-      </div>
-      <div>
-        <dt>Ending value · {displayDate(comparison.to)}</dt>
-        <dd>{money(comparison.endingValue)}</dd>
-      </div>
-      <div>
-        <dt>Absolute wealth change</dt>
-        <dd>{money(comparison.absoluteChange)}</dd>
-      </div>
-      <div>
-        <dt>Percentage wealth change</dt>
-        <dd>
-          {comparison.percentageChange === null
-            ? "Unavailable"
-            : formatNumber(comparison.percentageChange) + "%"}
-        </dd>
-      </div>
-    </dl>
-    {comparison.reason && (
-      <div className="notice">
-        <p>
-          {comparison.absoluteChange === null
-            ? "Full wealth change is unavailable. Required observations are missing at the dates below."
-            : `${comparison.reason}. Percentage change is unavailable.`}
-        </p>
-        {[
-          { label: "Start date", date: comparison.from, id: "comparison-start" },
-          { label: "End date", date: comparison.to, id: "comparison-end" },
-        ].map(({ label, date, id }) => {
-          const point = series.find((point) => point.date === date);
-          return point && point.missing.length > 0 ? (
-            <section key={id} aria-labelledby={id}>
-              <h3 id={id}>{label} · {displayDate(date)}</h3>
-              <ul>
-                {point.missing.map((reason) => <li key={reason}>{reason}</li>)}
-              </ul>
-              <p>Add observations dated on or before {displayDate(date)}.</p>
-            </section>
-          ) : null;
-        })}
-      </div>
-    )}
-  </>
-));
-  return (
-    <section>
-      <h1>Reports</h1>
-      <p>
-        Review changes in recorded financial assets. Allocation, holdings, and
-        unrealized profit/loss use the To date.
-      </p>
+  const missingDates = series.filter(point => point.missing.length && (point.date === comparison?.from || point.date === report?.date));
+  const incompleteHistory = series.some(point => !point.complete);
+  const initiallyOpen = (id: string) => origin?.openSections.includes(id) ?? id === "history";
+
+  function instrumentLink(id: string, name: string) {
+    if (!applied) return name;
+    const selection = { id, from: applied.from, to: applied.to, accountId: applied.accountId };
+    const href = "?" + new URLSearchParams({ view: "reports", instrument: id, from: selection.from, to: selection.to, accountId: selection.accountId });
+    return <a href={href} onClick={event => {
+      if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey || event.button !== 0) return;
+      event.preventDefault();
+      previousLink.current = event.currentTarget;
+      focusOnReturn.current = true;
+      const openSections = Array.from(reports.current?.querySelectorAll<HTMLDetailsElement>("details[data-report][open]") ?? [], node => node.dataset.report!);
+      const finoraReportOrigin: ReportOrigin = { draft: { from, to, accountId: account, asset, cash }, applied, openSections };
+      window.history.pushState({ finoraReportOrigin }, "", href);
+      setInstrument(selection);
+    }}>{name}</a>;
+  }
+
+  function backToReports(event: MouseEvent<HTMLAnchorElement>) {
+    if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey || event.button !== 0) return;
+    event.preventDefault();
+    focusOnReturn.current = true;
+    if (window.history.state?.finoraReportOrigin) window.history.back();
+    else {
+      window.history.replaceState(null, "", "?view=reports");
+      setInstrument(null);
+    }
+  }
+
+  return <>
+    {instrument && <InstrumentDetails key={instrument.id} selection={instrument} accounts={accounts} revision={revision} onBack={backToReports} />}
+    <section ref={reports} hidden={!!instrument}>
+      <h1 ref={heading} tabIndex={-1}>Reports</h1>
       <form
         className="report-filters"
         onSubmit={(e) => {
@@ -192,11 +209,11 @@ export function Reports({
       >
         <label className="field-date">
           From date
-          <DateInput label="From date" aria-describedby="report-date-help" value={from} onChange={setFrom} />
+          <DateInput label="From date" value={from} onChange={setFrom} />
         </label>
         <label className="field-date">
           To date
-          <DateInput label="To date" aria-describedby="report-date-help" value={to} onChange={setTo} />
+          <DateInput label="To date" value={to} onChange={setTo} />
         </label>
         <label>
           Report account
@@ -233,12 +250,12 @@ export function Reports({
         </button>
       </form>
       <div className="report-shortcuts" role="group" aria-label="Report date shortcuts">
-        <button type="button" disabled={loading} onClick={() => void load("12months")}>Last 12 months</button>
-        <button type="button" disabled={loading} onClick={() => void load("month")}>This month</button>
-        <button type="button" disabled={loading} onClick={() => void load("year")}>This year</button>
-        <button type="button" disabled={loading} onClick={() => void load("history")}>All recorded history</button>
+        <button type="button" disabled={loading} onClick={() => void load({ preset: "6months" })}>Last 6 months</button>
+        <button type="button" disabled={loading} onClick={() => void load({ preset: "12months" })}>Last 12 months</button>
+        <button type="button" disabled={loading} onClick={() => void load({ preset: "month" })}>This month</button>
+        <button type="button" disabled={loading} onClick={() => void load({ preset: "year" })}>This year</button>
+        <button type="button" disabled={loading} onClick={() => void load({ preset: "history" })}>All recorded history</button>
       </div>
-      <p id="report-date-help" className="field-help">Update reports to apply the selected filters.</p>
       {error && (
         <p className="error-list" role="alert">
           {error}
@@ -254,87 +271,52 @@ export function Reports({
       )}
       {report && (
         <div aria-busy={loading} className={loading ? "report-pending" : ""}>
-          {desktop ? <div className="report-summary">
-            <div className="section-heading">
-              <h2>Holdings at {displayDate(report.date)}</h2>
-              <p data-testid="valuation-status" className={report.complete ? "complete" : "incomplete"}>
-                {report.complete ? "Complete recorded valuation" : "Incomplete recorded valuation"}
-              </p>
+          {applied && <p className="field-help">{displayDate(applied.from)} – {displayDate(applied.to)} · {applied.accountId ? accounts.find(account => account.id === applied.accountId)?.name ?? applied.accountId : "All accounts"} · {applied.asset ? applied.asset.toUpperCase() : "All investments"} · {applied.cash ? "Cash included" : "Cash excluded"}</p>}
+          <dl className="comparison">
+            <div>
+              <dt>Starting value</dt>
+              <dd>{money(comparison?.startingValue)}</dd>
             </div>
-            <p className="field-help">Applied filters: {appliedScope}</p>
-            <p className="field-help"><strong>Observation dates:</strong> {sourceDates.length
-              ? `${displayDate(sourceDates[0])}${sourceDates[0] !== sourceDates.at(-1) ? ` – ${displayDate(sourceDates.at(-1)!)}` : ""}`
-              : "No price or cash observations in this selection."} · Source dates appear in the tables below.</p>
-            <p className="field-help">Completeness means required recorded values are available. It does not measure observation age.</p>
-          </div> : <>
-          <div className="section-heading">
-            <h2>Holdings at {displayDate(report.date)}</h2>
-            <p
-              data-testid="valuation-status"
-              className={report.complete ? "complete" : "incomplete"}
-            >
-              {report.complete
-                ? "Complete recorded valuation"
-                : "Incomplete recorded valuation"}
-            </p>
-          </div>
-          <p className="field-help">Applied filters: {appliedScope}</p>
-          <div className="observation-context">
-            <p><strong>Observation dates:</strong> {sourceDates.length
-              ? `${displayDate(sourceDates[0])}${sourceDates[0] !== sourceDates.at(-1) ? ` – ${displayDate(sourceDates.at(-1)!)}` : ""}`
-              : "No price or cash observations in this selection."}</p>
-            <p className="field-help">Completeness means the required recorded values are available. It does not measure observation age. Source dates appear in the tables below.</p>
-          </div>
-          </>}
-          <div className="totals">
-            <p>
-              <span>
-                {report.complete
-                  ? "Tracked financial assets"
-                  : "Known subtotal · incomplete"}
-              </span>
-              <strong>
-                {money(report.complete ? report.total : report.knownSubtotal)}
-              </strong>
-            </p>
-            <p>
-              <span>Remaining purchase cost</span>
-              <strong>{money(report.purchaseCost)}</strong>
-            </p>
-            <p>
-              <span>Unrealized profit / loss</span>
-              <strong>{money(report.unrealizedProfitLoss)}</strong>
-              <small>Before sale fees and taxes</small>
-            </p>
-          </div>
-          {report.missing.length > 0 && (
-            <div className="notice">
-              {report.missing.map((reason) => (
-                <p key={reason}>{reason}</p>
-              ))}
+            <div>
+              <dt>{report.complete ? "Ending value" : "Ending value · known subtotal"}</dt>
+              <dd data-testid="report-ending-value">{money(report.complete ? report.total : report.knownSubtotal)}</dd>
             </div>
-          )}
-          {desktop && comparison?.reason && <p className="notice">
-            {comparison.absoluteChange === null ? "Period wealth change is unavailable because required observations are missing." : `${comparison.reason}. Percentage wealth change is unavailable.`} See Period comparison below for details.
-          </p>}
-          {!desktop && periodComparison}
-          <ReportSection id="history" title="Asset history" initialOpen context={`${comparison ? displayDate(comparison.from) : ""} – ${displayDate(report.date)} · ${series.filter(point => point.complete).length}/${series.length} complete dates`}>
-            {!desktop && <h3>Financial assets over time</h3>}
-            {desktop ? <p>End-of-day step values. Gaps mean a required observation is missing. Cash uses the latest end-of-day snapshot plus selected later transaction adjustments.</p> : <><p>End-of-day step values. Gaps mean a required observation is missing. Source dates appear in Holdings and source observations.</p><p>Cash uses the latest end-of-day snapshot plus selected later transaction adjustments.</p></>}
-            <HistoryChart series={series} />
-          </ReportSection>
-          {desktop && periodComparison}
-          <ReportSection id="allocation" title="Allocation and concentration" context={`${displayDate(report.date)} · ${report.complete ? money(report.total) : "Incomplete valuation"}`}>
-            <AllocationReport report={report} />
-          </ReportSection>
-          <ReportSection id="profit-loss" title="Unrealized profit/loss" context={`${displayDate(report.date)} · ${money(report.unrealizedProfitLoss)}`}>
-            <ProfitLossReport report={report} />
-          </ReportSection>
-          {returns && <ReportSection id="investment-return" title="Investment return" context={`${displayDate(returns.from)} – ${displayDate(returns.to)} · ${money(returns.total.gain)}`}><InvestmentReturnReport report={returns}/></ReportSection>}
-          {realized && <ReportSection id="realized-profit-loss" title="Realized profit/loss" context={`${displayDate(realized.from)} – ${displayDate(realized.to)} · ${money(realized.total.profitLoss)}`}>
-            <RealizedReport report={realized} />
-          </ReportSection>}
-          <ReportSection id="holdings" title="Holdings and source observations" context={`${displayDate(report.date)} · ${report.holdings.length} holdings · ${report.cash.length} cash balances · ${report.complete ? "Complete" : "Incomplete"}`}>
+            <div>
+              <dt>Wealth change</dt>
+              <dd data-testid="report-wealth-change">{money(comparison?.absoluteChange)}{comparison?.percentageChange != null && <> · {formatNumber(comparison.percentageChange)}%</>}</dd>
+            </div>
+          </dl>
+          {incompleteHistory && <div className="notice" data-testid="valuation-status">
+            <p>{!report.complete ? "Incomplete valuation." : "Some dates have missing observations."}{comparison?.absoluteChange === null && " Wealth change is unavailable."}</p>
+            {!!missingDates.length && <details className="record-details">
+              <summary>Missing observations</summary>
+              {missingDates.map(point => <section key={point.date} aria-label={`${point.date === report.date ? "End" : "Start"} date · ${displayDate(point.date)}`}>
+                <h3>{displayDate(point.date)}</h3>
+                <ul>{point.missing.map(reason => <li key={reason}>{reason}</li>)}</ul>
+              </section>)}
+            </details>}
+          </div>}
+          {comparison?.percentageChange === null && comparison.absoluteChange !== null && <p className="field-help">Starting value is zero. Percentage change is unavailable.</p>}
+          <ReportSection id="history" title="Asset history" initialOpen={initiallyOpen("history")}>
+            {series.length > 1 && <div className="history-chart-controls">
+              <span className="field-help history-chart-hint">Drag across the chart to select dates.</span>
+              {applied && previousPeriod && <button type="button" disabled={loading}
+                onClick={event => {
+                  if (document.activeElement === event.currentTarget) {
+                    event.currentTarget.closest("details")?.querySelector("summary")?.focus();
+                  }
+                  applyChartPeriod({ ...applied, ...previousPeriod });
+                }}>
+                Restore previous period
+              </button>}
+            </div>}
+            <HistoryChart series={series} onSelect={applied && !loading ? (from, to) => applyChartPeriod(
+              { from, to, accountId: account, asset, cash },
+              { from: applied.from, to: applied.to },
+            ) : undefined} />
+            <details className="report-detail-disclosure" data-report="holdings" open={sourceOpen} onToggle={event => setSourceOpen(event.currentTarget.open)}>
+              <summary>View source data</summary>
+              <h3>Dated holdings</h3>
           <TableControls definition={holdingsDefinition} view={holdingsView} reportOnly />
           <div className="table-scroll">
             <table aria-label="Dated holdings">
@@ -387,13 +369,12 @@ export function Reports({
           </div>
           {!report.holdings.length && (
             <p className="empty">
-              No investment holdings in this date and filter selection. Choose another date or account, then update reports.
+              No holdings in this selection.
             </p>
           )}
           <h3>Cash balances and source snapshots</h3>
-          <p className="field-help">Calculated balances include selected transaction adjustments after the snapshot date. Other cash movements can be missing. Snapshot dates remain the original observation dates.</p>
           <TableControls definition={cashDefinition} view={cashView} reportOnly />
-          {!report.cash.length && <p className="empty">No cash balances in this report selection. Change report settings to include cash.</p>}
+          {!report.cash.length && <p className="empty">No cash balances in this selection.</p>}
           {report.cash.length > 0 && (
             <>
               <div className="table-scroll">
@@ -458,9 +439,35 @@ export function Reports({
                 </tbody>
               </table>
             </div>
+            </details>
           </ReportSection>
+          <ReportSection id="allocation" title="Allocation and concentration" initialOpen={initiallyOpen("allocation")}>
+            <AllocationReport report={report} />
+          </ReportSection>
+          <ReportSection id="profit-loss" title="Unrealized profit/loss" initialOpen={initiallyOpen("profit-loss")} context={money(report.unrealizedProfitLoss)}>
+            <ProfitLossReport report={report} />
+          </ReportSection>
+          {returns && <ReportSection id="investment-return" title="Investment return" initialOpen={initiallyOpen("investment-return")} context={money(returns.total.gain)}>
+            <InvestmentReturnReport report={returns} instrumentLink={instrumentLink} />
+          </ReportSection>}
+          {realized && <ReportSection id="realized-profit-loss" title="Realized profit/loss" initialOpen={initiallyOpen("realized-profit-loss")} context={money(realized.total.profitLoss)}>
+            <RealizedReport report={realized} />
+          </ReportSection>}
+          <details className="report-detail-disclosure">
+            <summary>How reports are calculated</summary>
+            <dl className="report-methodology">
+              <dt>Asset history and wealth change</dt>
+              <dd>Finora uses end-of-day values. It carries forward the latest recorded prices and cash snapshots, with selected later cash adjustments. Gaps indicate missing values. Wealth change includes new savings.</dd>
+              <dt>Allocation and unrealized profit/loss</dt>
+              <dd>Both use holdings at the end of the period. Allocation uses current exposure classifications. Percentages require known values, nonnegative balances, and a positive total. Unrealized profit/loss compares value with remaining purchase cost.</dd>
+              <dt>Investment return</dt>
+              <dd>Opening value uses the day before the period. Period investment gain is closing value less opening value and purchases, plus disposal proceeds and separately recorded dividends and coupons.</dd>
+              <dt>Realized profit/loss</dt>
+              <dd>Finora subtracts weighted-average purchase cost from disposal proceeds. Broker settlements can include fees, taxes, and income. When settlement is blank, Finora uses the quote less the disposal fee.</dd>
+            </dl>
+          </details>
         </div>
       )}
     </section>
-  );
+  </>;
 }

@@ -19,6 +19,37 @@ async function setup(t: TestContext) {
   return { db, app, trade, report , inject};
 }
 
+test("instrument details use earlier cost, settlement proceeds, and the selected account", async t => {
+  const { db, trade, inject } = await setup(t);
+  trade({ instrumentId: "bond", quantity: "5000", quote: "100" });
+  trade({ instrumentId: "bond", date: "2026-06-01", action: "sell", quantity: "5000", quote: "110", fee: "15", actualTotal: "5420" });
+  trade({ instrumentId: "bond", accountId: "b", date: "2023-01-01", quantity: "1000", quote: "100" });
+  trade({ instrumentId: "bond", date: "2026-06-02", quantity: "1000", actualTotal: "0" });
+  trade({ instrumentId: "bond", date: "2026-06-03", action: "redemption", quantity: "1000", quote: "100", actualTotal: "0" });
+  trade({ date: "2026-06-04" });
+  db.exec("INSERT INTO sale_tax_default_rates VALUES('bond','20'); INSERT INTO sale_tax_instrument_overrides VALUES('bond','26');");
+
+  const response = await inject("/api/reports/instruments/bond?from=2026-01-01&to=2026-08-31&accountIds=a");
+  assert.equal(response.statusCode, 200, response.body);
+  const result = response.json();
+  assert.equal(result.instrument.id, "bond");
+  assert.deepEqual(result.holdings.map((row: any) => row.accountId), ["a"]);
+  assert.deepEqual(result.purchases.map((row: any) => row.date), ["2026-06-02"]);
+  assert.deepEqual(result.disposals.map((row: any) => [row.allocatedCost, row.gainBeforeSaleFees, row.gainBeforeSaleFeesPercentage, row.profitLoss, row.percentage]), [
+    ["5000", "500", "10", "420", "8.4"],
+    ["0", "1000", null, "0", null],
+  ]);
+  assert.deepEqual(result.disposals.map((row: any) => row.estimatedAfterTaxGain), ["358.9", null]);
+  assert.equal(result.disposals[0].estimatedAfterTaxGainPercentage, "7.178");
+
+  const history = await inject("/api/reports/instruments/bond?history=true&to=2026-08-31&accountIds=a");
+  assert.equal(history.statusCode, 200, history.body);
+  assert.equal(history.json().from, "2024-01-01");
+  db.exec("DELETE FROM sale_tax_instrument_overrides; DELETE FROM sale_tax_default_rates;");
+  const withoutRates = await inject("/api/reports/instruments/bond?from=2026-01-01&to=2026-08-31&accountIds=a");
+  assert.equal(withoutRates.json().disposals[0].estimatedAfterTaxGain, null);
+});
+
 test("realized disposals allocate purchase fees, retain full precision and include both period boundaries", async t => {
   const { db, trade, report } = await setup(t);
   trade({ fee: "10" });

@@ -1,5 +1,5 @@
 import { listIncome } from "./income.ts";
-import type { RealizedAmounts, RealizedDisposal, RealizedGroup, RealizedReport } from "@financial-life/domain/realized";
+import type { InstrumentReport, RealizedAmounts, RealizedDisposal, RealizedGroup, RealizedReport } from "@financial-life/domain/realized";
 import type { Database } from "../database.ts";
 import type {
   ReportFilter,
@@ -11,12 +11,15 @@ import type {
 } from "@financial-life/domain/contracts";
 import { DomainError } from "@financial-life/domain/contracts";
 import { parseDate } from "@financial-life/domain/input";
+import { estimateSaleTaxForGain } from "@financial-life/domain/sale-tax";
 import { listRecords } from "./records.ts";
+import { saleTaxRates, saleTaxRateOverrides } from "./sale-tax.ts";
 import {
   Decimal,
   advanceHolding,
   emptyHolding,
   disposalAmounts,
+  settlementTotal,
   type HoldingState,
 } from "@financial-life/domain/finance";
 import { calculatedCash, listCashAdjustments } from "./cash.ts";
@@ -31,13 +34,16 @@ function range(from: string, to: string) {
   if (from > to)
     throw new DomainError("The end date must be on or after the start date");
 }
-function reportSources(db: Database, filter: ReportFilter) {
+type HoldingsFilter = ReportFilter & { instrumentId?: string };
+
+function reportSources(db: Database, filter: HoldingsFilter) {
   const accounts = listRecords(db, "accounts").filter(
     (a) => !filter.accountIds?.length || filter.accountIds.includes(a.id),
   );
   const instruments = listRecords(db, "instruments").filter(
     (i) =>
-      !filter.assetTypes?.length || filter.assetTypes.includes(i.assetType),
+      (filter.instrumentId === undefined || i.id === filter.instrumentId) &&
+      (!filter.assetTypes?.length || filter.assetTypes.includes(i.assetType)),
   );
   const accountIds = new Set(accounts.map((a) => a.id));
   const instrumentById = new Map(instruments.map((i) => [i.id, i]));
@@ -71,7 +77,7 @@ export function historyRange(db: Database, filter: ReportFilter) {
 }
 
 // A request owns its timeline; source records are read once and never cached across requests.
-function timeline(db: Database, filter: ReportFilter) {
+function timeline(db: Database, filter: HoldingsFilter) {
   const { accounts, instruments, instrumentById, transactions, prices, snapshots, adjustments } =
     reportSources(db, filter);
   const states = new Map<string, HoldingState>();
@@ -204,7 +210,7 @@ function timeline(db: Database, filter: ReportFilter) {
 export function holdingsAt(
   db: Database,
   date: string,
-  filter: ReportFilter,
+  filter: HoldingsFilter,
 ): HoldingsReport {
   reportDate(date);
   return timeline(db, filter)(date);
@@ -274,7 +280,7 @@ function realizedAmounts(rows: readonly RealizedAmounts[]): RealizedAmounts {
   };
 }
 
-export function realizedProfitLoss(db: Database, from: string, to: string, filter: ReportFilter): RealizedReport {
+export function realizedProfitLoss(db: Database, from: string, to: string, filter: HoldingsFilter): RealizedReport {
   range(from, to);
   const { accounts, instrumentById, transactions } = reportSources(db, filter);
   const accountById = new Map(accounts.map(account => [account.id, account]));
@@ -308,4 +314,53 @@ export function realizedProfitLoss(db: Database, from: string, to: string, filte
       .sort((a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id));
   };
   return { from, to, total: realizedAmounts(disposals), byInstrument: groups("instrumentId", "instrumentName"), byAccount: groups("accountId", "accountName"), disposals };
+}
+
+export function instrumentReport(
+  db: Database,
+  instrumentId: string,
+  accountIds: string[],
+  from: string | null,
+  to: string,
+): InstrumentReport {
+  reportDate(to);
+  const filter = { instrumentId, accountIds, includeCash: false };
+  const { instruments: [instrument], accounts, transactions } = reportSources(db, filter);
+  if (!instrument) throw new DomainError("Instrument not found", 404);
+
+  const selectedAccounts = new Set(accounts.map(account => account.id));
+  const income = listIncome(db).filter(row => row.instrumentId === instrumentId && selectedAccounts.has(row.accountId));
+  if (from === null) {
+    const dates = [...transactions, ...income].map(row => row.date).sort();
+    from = dates[0] ?? to;
+    const lastDate = dates.at(-1);
+    if (lastDate && lastDate > to) to = lastDate;
+  }
+  const realized = realizedProfitLoss(db, from, to, filter);
+  const transactionsById = new Map(transactions.map(row => [row.id, row]));
+  const rate = saleTaxRateOverrides(db).get(instrumentId) ?? saleTaxRates(db)[instrument.assetType];
+  const disposals = realized.disposals.map(row => {
+    const transaction = transactionsById.get(row.transactionId)!;
+    const quoted = settlementTotal({ ...transaction, fee: "0", actualTotal: null }, instrument.quotation);
+    const cost = new Decimal(row.allocatedCost);
+    const gain = new Decimal(quoted).minus(cost);
+    const gainAfterFees = gain.minus(transaction.fee);
+    // The quote-based gain avoids applying estimated tax to a settlement that may include withholding.
+    const gainAfterTax = rate === undefined || row.action !== "sell" ? null
+      : gainAfterFees.minus(estimateSaleTaxForGain(gainAfterFees.toString(), rate));
+    return {
+      ...row,
+      quote: transaction.quote,
+      gainBeforeSaleFees: gain.toString(),
+      gainBeforeSaleFeesPercentage: cost.isZero() ? null : gain.div(cost).times(100).toString(),
+      estimatedAfterTaxGain: gainAfterTax?.toString() ?? null,
+      estimatedAfterTaxGainPercentage: gainAfterTax && !cost.isZero() ? gainAfterTax.div(cost).times(100).toString() : null,
+    };
+  });
+  return {
+    instrument, from, to, disposals,
+    holdings: holdingsAt(db, to, filter).holdings,
+    purchases: transactions.filter(row => row.action === "buy" && row.date >= from && row.date <= to),
+    income: income.filter(row => row.date >= from && row.date <= to),
+  };
 }

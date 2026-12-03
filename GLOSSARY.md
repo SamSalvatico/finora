@@ -165,6 +165,9 @@ The difference between net disposal proceeds and the purchase cost allocated to 
 Separate income payments are excluded, but embedded interest and tax effects remain; this measure is not a tax calculation.
 _Avoid_: Unrealized profit/loss, total return, taxable gain
 
+**Gain before sale fees**:
+The difference between the quoted proceeds of a sale or redemption before disposal fees and its allocated purchase cost. The allocated purchase cost includes purchase fees.
+
 **Net disposal proceeds**:
 The signed settlement value of a sale or redemption after disposal fees, before deducting the allocated purchase cost.
 _Avoid_: Realized profit/loss, gross proceeds
@@ -175,6 +178,9 @@ _Avoid_: Sale value, net disposal proceeds
 
 **Estimated sale tax**:
 A projection of the tax on a recorded sale. It uses net disposal proceeds, the allocated purchase cost, and the current sale tax rate.
+
+**Estimated gain after tax**:
+The quote-based gain on a sale after deducting the recorded sale fee and estimated tax. Tax uses the current sale tax rate and the positive portion of the gain after the fee.
 
 **Realized profit/loss percentage**:
 Realized profit/loss expressed as a percentage of the purchase cost allocated to the included disposals.
@@ -189,6 +195,10 @@ _Avoid_: Wealth change, realized profit/loss percentage
 A recorded dividend or coupon receipt attributed to an instrument and the investment account that earned it, dated when received.
 Its amount is the net EUR cash received.
 _Avoid_: Sale proceeds, expected coupon payment
+
+**Reporting period**:
+The shared range of calendar dates for Reports, including both the From date and the To date.
+Reports that show an end-of-period snapshot use the To date.
 
 **Period investment gain**:
 The EUR gain or loss from selected investments during a reporting period, after accounting for purchases, disposals, and income payments.

@@ -124,10 +124,10 @@ test('reports show calculated cash, preserve snapshot source dates, and keep tab
   const table = page.getByRole('table', { name: 'Cash valuations', exact: true });
   await expect(table).toContainText('895.00 EUR'); await expect(table).toContainText('Calculated');
   await expect(table).toContainText('01/11/2026');
-  await expect(page.locator('.totals strong').first()).toHaveText('995.00 EUR');
+  await expect(page.getByTestId('report-ending-value')).toHaveText('995.00 EUR');
   await page.getByLabel('Search cash valuations').fill('no matching account');
   await expect(table).not.toContainText(a.name);
-  await expect(page.locator('.totals strong').first()).toHaveText('995.00 EUR');
+  await expect(page.getByTestId('report-ending-value')).toHaveText('995.00 EUR');
   await page.getByLabel('Search cash valuations').fill('');
   await table.scrollIntoViewIfNeeded();
   await page.screenshot({ path: testInfo.outputPath('f02-desktop-report.png'), fullPage: true });

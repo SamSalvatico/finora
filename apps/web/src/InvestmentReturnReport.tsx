@@ -1,25 +1,75 @@
-import type { ReturnFlow,ReturnGroup,ReturnReport } from '@financial-life/domain/returns';
-import { displayDate } from '@financial-life/domain/input';
-import { money,formatNumber } from './api.ts';
-import { TableControls,SortHeader,useTableView } from './TableControls.tsx';
-import type { TableDefinition,TableField } from './table-query.ts';
-import { staleAfterDays } from '@financial-life/domain/freshness';
-const percentage=(v:string|null)=>v===null?'Not available':formatNumber(v)+'%';
-function Groups({rows,group}:{rows:ReturnGroup[];group:'instrument'|'account'}){
- const fields:TableField<ReturnGroup>[]=[{id:'name',label:group==='instrument'?'Instrument':'Account',type:'text',value:r=>r.name},...(['opening','closing','purchases','disposals','income','gain','xirr'] as const).map(id=>({id,label:({opening:'Opening value',closing:'Closing value',purchases:'Purchase payments',disposals:'Disposal proceeds',income:'Recorded income',gain:'Period gain',xirr:'Annualized XIRR'})[id],type:'decimal' as const,nullable:true,value:(r:ReturnGroup)=>r[id]}))];
- const definition:TableDefinition<ReturnGroup>={id:'return-'+group,label:'Return results by '+group,search:r=>[r.id,r.name],fields},view=useTableView(definition,rows);
- return <><h3>By {group}</h3><TableControls definition={definition} view={view} reportOnly/><div className="table-scroll"><table aria-label={definition.label}><thead><tr>{fields.map(f=><SortHeader key={f.id} field={f} view={view}>{f.label}</SortHeader>)}</tr></thead><tbody>{view.rows.map(r=><tr key={r.id}><td>{r.name}{r.reason&&<small>{r.reason}</small>}{r.shortDuration&&<small>Cash-flow span is less than one year.</small>}</td>{(['opening','closing','purchases','disposals','income','gain','xirr'] as const).map(id=><td key={id} className="numeric">{id==='xirr'?percentage(r[id]):money(r[id])}</td>)}</tr>)}</tbody></table></div></>;
-}
-export function InvestmentReturnReport({report}:{report:ReturnReport}){
- const definition:TableDefinition<ReturnFlow>={id:'return-audit',label:'Return cash-flow audit',search:r=>[r.accountName,r.instrumentName,r.source,r.sourceId??''],fields:[{id:'date',label:'Cash-flow date',type:'date',value:r=>r.date},{id:'accountName',label:'Account',type:'text',value:r=>r.accountName},{id:'instrumentName',label:'Instrument',type:'text',value:r=>r.instrumentName},{id:'source',label:'Source',type:'text',value:r=>r.source},{id:'amount',label:'Signed amount',type:'decimal',unit:'EUR',nullable:true,value:r=>r.amount},{id:'priceDate',label:'Price observation date',type:'date',nullable:true,value:r=>r.priceDate}]};
- const view=useTableView(definition,report.flows),total=report.total,cutoff=staleAfterDays(import.meta.env.VITE_STALE_AFTER_DAYS);
- const carried=report.flows.filter(f=>f.priceDate&&f.priceDate<f.date);
- return <><p>Invested holdings only, from {displayDate(report.from)} through {displayDate(report.to)}. Opening value uses {displayDate(report.openingDate)}. Bank balances and broker cash are excluded.</p>
- <dl className="comparison"><div><dt>Annualized money-weighted return · XIRR</dt><dd data-testid="return-xirr">{percentage(total.xirr)}</dd></div><div><dt>Period investment gain</dt><dd data-testid="return-gain">{money(total.gain)}</dd></div><div><dt>Opening market value</dt><dd>{money(total.opening)}</dd></div><div><dt>Closing market value</dt><dd>{money(total.closing)}</dd></div><div><dt>Purchase payments</dt><dd>{money(total.purchases)}</dd></div><div><dt>Signed disposal proceeds</dt><dd>{money(total.disposals)}</dd></div><div><dt>Recorded income</dt><dd>{money(total.income)}</dd></div></dl>
- {total.reason&&<div className="notice"><p>Annualized XIRR: Not available. {total.reason}</p>{!total.complete&&<p>Partial known opening value: {money(total.knownOpening)}. Partial known closing value: {money(total.knownClosing)}. Add the missing boundary prices.</p>}</div>}
- {total.shortDuration&&<div className="notice"><p>Short duration: nonzero cash flows span {total.spanDays} days, less than one year.</p></div>}
- {carried.length>0&&<div className="notice"><p>Boundary values use carried-forward price observations. Source dates are shown in the audit.</p>{carried.map((f,index)=><p key={index}>{f.accountName} · {f.instrumentName}: {displayDate(f.date)} uses {displayDate(f.priceDate!)}{(Date.parse(f.date)-Date.parse(f.priceDate!))/86400000>cutoff?` · older than the ${cutoff}-day observation cutoff`:''}.</p>)}</div>}
- <p className="field-help">Results depend on recorded trades, income payments, and unadjusted market prices. Missing income and unsupported transfers can make history incomplete. Recorded income of EUR 0 does not mean no income was earned.</p><p className="field-help">Settlement totals include embedded income and tax effects. Do not record an embedded receipt again. Aggregate XIRR uses combined cash flows, rather than averaging rates. Include cash and cash adjustment choices do not affect returns.</p>
- {report.empty?<p className="empty">No selected holdings, income payments, or trades in this period. Choose another period, account, or asset type.</p>:<><Groups rows={report.byInstrument} group="instrument"/><Groups rows={report.byAccount} group="account"/><h3>Cash-flow audit</h3><p className="field-help">Opening value is negative; closing value is positive. Same-day flows are combined only for XIRR. Individual source records stay below.</p><TableControls definition={definition} view={view} reportOnly/><div className="table-scroll"><table aria-label={definition.label}><thead><tr>{definition.fields.map(f=><SortHeader key={f.id} field={f} view={view}>{f.label}</SortHeader>)}</tr></thead><tbody>{view.rows.map((f,index)=><tr key={index}><td>{displayDate(f.date)}{f.sourceId&&<details className="record-details"><summary>Record details</summary><p>Source ID: {f.sourceId}</p></details>}</td><td>{f.accountName}</td><td>{f.instrumentName}</td><td>{f.source}</td><td className="numeric">{f.amount===null?'Missing boundary price':money(f.amount)}</td><td>{f.priceDate?displayDate(f.priceDate):['opening','closing'].includes(f.source)?f.amount===null?'Missing':'Not needed for zero holdings':'Not applicable'}</td></tr>)}</tbody></table></div></>}
- </>;
+import type { ReturnFlow, ReturnGroup, ReturnReport } from "@financial-life/domain/returns";
+import { Decimal } from "@financial-life/domain/finance";
+import { displayDate } from "@financial-life/domain/input";
+import { money } from "./api.ts";
+import { TableControls, SortHeader, useTableView } from "./TableControls.tsx";
+import type { TableDefinition, TableField } from "./table-query.ts";
+import type { ReactNode } from "react";
+
+const amounts = [
+  ["opening", "Opening value"],
+  ["closing", "Closing value"],
+  ["purchases", "Purchase payments"],
+  ["disposals", "Disposal proceeds"],
+  ["income", "Dividends and coupons"],
+  ["gain", "Period investment gain"],
+] as const;
+
+const instruments: TableDefinition<ReturnGroup> = {
+  id: "return-instrument", label: "Return results by instrument",
+  search: row => [row.id, row.name],
+  fields: [
+    { id: "name", label: "Instrument", type: "text", value: row => row.name },
+    ...amounts.map(([id, label]): TableField<ReturnGroup> => ({
+      id, label, type: "decimal", unit: "EUR", nullable: true, value: row => row[id],
+    })),
+  ],
+};
+
+const audit: TableDefinition<ReturnFlow> = {
+  id: "return-audit", label: "Return cash-flow audit",
+  search: row => [row.accountName, row.instrumentName, row.source, row.sourceId ?? ""],
+  fields: [
+    { id: "date", label: "Cash-flow date", type: "date", value: row => row.date },
+    { id: "account", label: "Account", type: "text", value: row => row.accountName },
+    { id: "instrument", label: "Instrument", type: "text", value: row => row.instrumentName },
+    { id: "source", label: "Source", type: "text", value: row => row.source },
+    { id: "amount", label: "Signed amount", type: "decimal", unit: "EUR", nullable: true, value: row => row.amount },
+    { id: "priceDate", label: "Price observation date", type: "date", nullable: true, value: row => row.priceDate },
+  ],
+};
+
+export function InvestmentReturnReport({ report, instrumentLink }: {
+  report: ReturnReport;
+  instrumentLink: (id: string, name: string) => ReactNode;
+}) {
+  const instrumentView = useTableView(instruments, report.byInstrument);
+  const auditView = useTableView(audit, report.flows);
+  if (report.empty) return <p className="empty">No investment activity or holdings in this period.</p>;
+
+  return <>
+    <TableControls definition={instruments} view={instrumentView} reportOnly />
+    <div className="table-scroll"><table aria-label={instruments.label}>
+      <thead><tr>{instruments.fields.map(field => <SortHeader key={field.id} field={field} view={instrumentView}>{field.label}</SortHeader>)}</tr></thead>
+      <tbody>{instrumentView.rows.map(row => <tr key={row.id}>
+        <td>{instrumentLink(row.id, row.name)}</td>
+        {amounts.map(([field]) => <td key={field} className={field === "disposals" && new Decimal(row.disposals).gt(0) ? "numeric positive-proceeds" : "numeric"}>
+          {money(row[field])}
+        </td>)}
+      </tr>)}</tbody>
+    </table></div>
+    <details className="record-details report-detail-disclosure">
+      <summary>Cash-flow audit</summary>
+      <TableControls definition={audit} view={auditView} reportOnly />
+      <div className="table-scroll"><table aria-label={audit.label}>
+        <thead><tr>{audit.fields.map(field => <SortHeader key={field.id} field={field} view={auditView}>{field.label}</SortHeader>)}</tr></thead>
+        <tbody>{auditView.rows.map((row, index) => <tr key={index}>
+          <td>{displayDate(row.date)}{row.sourceId && <details className="record-details"><summary>Record details</summary><p>Source ID: {row.sourceId}</p></details>}</td>
+          <td>{row.accountName}</td><td>{row.instrumentName}</td><td>{row.source}</td>
+          <td className="numeric">{row.amount === null ? "Missing price" : money(row.amount)}</td>
+          <td>{row.priceDate ? displayDate(row.priceDate) : row.amount === null ? "Missing" : "—"}</td>
+        </tr>)}</tbody>
+      </table></div>
+    </details>
+  </>;
 }

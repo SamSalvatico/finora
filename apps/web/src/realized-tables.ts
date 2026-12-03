@@ -1,4 +1,4 @@
-import type { RealizedAmounts, RealizedDisposal, RealizedGroup } from "@financial-life/domain/realized";
+import type { RealizedAmounts, RealizedDisposal } from "@financial-life/domain/realized";
 import type { TableDefinition, TableField } from "./table-query.ts";
 
 export function realizedAmountFields<Row extends RealizedAmounts>(): TableField<Row>[] {
@@ -6,14 +6,6 @@ export function realizedAmountFields<Row extends RealizedAmounts>(): TableField<
     ["netProceeds", "Net proceeds", "EUR"], ["allocatedCost", "Allocated purchase cost", "EUR"],
     ["fees", "Disposal fees", "EUR"], ["profitLoss", "Realized profit/loss", "EUR"], ["percentage", "Profit/loss percentage", "%"],
   ] as const).map(([id, label, unit]) => ({ id, label, unit, type: "decimal", value: row => row[id], nullable: id === "percentage" }));
-}
-export function realizedGroupTable(rows: readonly RealizedGroup[], grouping: "instrument" | "account"): TableDefinition<RealizedGroup> {
-  return { id: "report-realized-" + grouping, label: "Realized results by " + grouping,
-    search: row => [row.id, row.name], fields: [
-      { id: "name", label: grouping === "instrument" ? "Instrument" : "Account", type: "choice", value: row => row.id,
-        sortValue: row => row.name, options: rows.map(row => ({ value: row.id, label: row.name })) },
-      ...realizedAmountFields<RealizedGroup>(),
-    ] };
 }
 export function realizedDisposalsTable(rows: readonly RealizedDisposal[]): TableDefinition<RealizedDisposal> {
   const choices = (field: "account" | "instrument") => [...new Map(rows.map(row => [row[`${field}Id`], row[`${field}Name`]])).entries()].map(([value, label]) => ({ value, label }));

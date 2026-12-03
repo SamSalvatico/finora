@@ -252,5 +252,5 @@ test("instrument exposure options follow asset type and survive saving and editi
   await page.getByRole("button", { name: "Update reports", exact: true }).click();
   await page.locator('details[data-report="holdings"] > summary').click();
   await expect(page.getByRole("table", { name: "Dated holdings" })).toContainText("Classified stock");
-  await expect(page.locator(".totals strong").first()).toHaveText("8.00 EUR");
+  await expect(page.getByTestId("report-ending-value")).toHaveText("8.00 EUR");
 });

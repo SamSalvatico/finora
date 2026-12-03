@@ -572,6 +572,24 @@ label.checkbox {
   padding: var(--space-4) 0;
   margin: var(--space-5) 0;
 }
+.history-chart-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+}
+.history-chart-controls + .chart {
+  margin-top: 0;
+}
+.history-chart-drag {
+  cursor: crosshair;
+  user-select: none;
+}
+@media (any-pointer: coarse) and (not (any-pointer: fine)) {
+  .history-chart-hint {
+    display: none;
+  }
+}
 .chart-tooltip {
   background: var(--surface);
   padding: 0.8rem;
@@ -619,6 +637,40 @@ summary {
 }
 .report-shortcuts button {
   font-size: var(--text-label);
+}
+.report-detail-disclosure > summary {
+  color: var(--ink);
+  text-decoration: underline;
+  text-underline-offset: 0.18em;
+}
+.report-methodology dd {
+  margin: 0 0 var(--space-3);
+  max-width: 70ch;
+}
+.report-methodology dt {
+  font-weight: var(--weight-label);
+}
+td.positive-proceeds {
+  background: color-mix(in srgb, var(--success) 12%, var(--surface));
+}
+.instrument-sales th, .instrument-sales td.numeric {
+  text-align: right;
+  white-space: normal;
+}
+.instrument-sales th:first-child {
+  text-align: left;
+}
+.instrument-sales .record-details dl {
+  margin: 0 0 var(--space-2);
+}
+.instrument-sales .record-details dd {
+  margin-left: 0;
+  margin-bottom: var(--space-1);
+}
+@media (max-width: 600px) {
+  .instrument-sales th, .instrument-sales td {
+    padding-inline: var(--space-2);
+  }
 }
 .report-section {
   border-top: 1px solid var(--border);

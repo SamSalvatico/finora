@@ -79,6 +79,7 @@ test("exposure groups retain Mixed and Unspecified instead of inferring look-thr
 });
 
 test("date shortcuts use local calendar dates and clamp the previous leap day", () => {
+  assert.deepEqual(reportRange("6months", new Date(2026, 7, 31, 12)), { from: "2026-02-28", to: "2026-08-31" });
   const today = new Date(2024, 1, 29, 12);
   assert.deepEqual(reportRange("12months", today), { from: "2023-02-28", to: "2024-02-29" });
   assert.deepEqual(reportRange("month", today), { from: "2024-02-01", to: "2024-02-29" });

@@ -1,4 +1,5 @@
-import type { Action, AssetType } from "./contracts.ts";
+import type { Action, AssetType, Holding, Instrument, Transaction } from "./contracts.ts";
+import type { Income } from "./income.ts";
 
 export type RealizedAmounts = {
   netProceeds: string;
@@ -28,4 +29,20 @@ export type RealizedReport = {
   byInstrument: RealizedGroup[];
   byAccount: RealizedGroup[];
   disposals: RealizedDisposal[];
+};
+
+export type InstrumentReport = {
+  instrument: Instrument;
+  from: string;
+  to: string;
+  holdings: Holding[];
+  purchases: Transaction[];
+  income: Income[];
+  disposals: (RealizedDisposal & {
+    quote: string;
+    gainBeforeSaleFees: string;
+    gainBeforeSaleFeesPercentage: string | null;
+    estimatedAfterTaxGain: string | null;
+    estimatedAfterTaxGainPercentage: string | null;
+  })[];
 };

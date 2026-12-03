@@ -1,6 +1,6 @@
 import { DomainError, type Quotation } from "@financial-life/domain/contracts";
-import { advanceHolding, Decimal, disposalAmounts, emptyHolding } from "@financial-life/domain/finance";
-import type { SaleTaxEstimate } from "@financial-life/domain/sale-tax";
+import { advanceHolding, disposalAmounts, emptyHolding } from "@financial-life/domain/finance";
+import { estimateSaleTaxForGain, type SaleTaxEstimate } from "@financial-life/domain/sale-tax";
 import type { Database } from "../database.ts";
 import { transactionHistoryThroughSale } from "./records.ts";
 
@@ -27,7 +27,7 @@ export function saleTaxEstimate(db: Database, id: string): SaleTaxEstimate {
       proceedsSource: sale.actualTotal === null ? "quote" : "settlement",
       rate,
       rateSource: overrideRate !== null ? "instrument" : defaultRate !== null ? "asset-type" : null,
-      estimatedTax: rate === null ? null : Decimal.max(amounts.profitLoss, 0).times(rate).div(100).toFixed(2),
+      estimatedTax: rate === null ? null : estimateSaleTaxForGain(amounts.profitLoss, rate),
     };
   })();
 }

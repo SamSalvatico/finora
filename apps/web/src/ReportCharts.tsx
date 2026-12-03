@@ -1,18 +1,64 @@
+import { useState, type PointerEvent } from "react";
 import { useDesktop } from "./useDesktop.ts";
-import { useState } from "react";
 import {
   ResponsiveContainer, LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip,
-  Legend, BarChart, Bar, Cell, ReferenceLine, Text,
+  Legend, BarChart, Bar, Cell, ReferenceArea, ReferenceLine, Text,
+  getRelativeCoordinate, usePlotArea, useXAxisInverseDataSnapScale,
 } from "recharts";
 import type { HoldingsReport, WealthPoint } from "@financial-life/domain/contracts";
 import { displayDate } from "@financial-life/domain/input";
 import { formatNumber, money } from "./api.ts";
 import { allocationGroups, instrumentProfitLoss } from "./report-data.ts";
-import type { AllocationGrouping } from "./report-data.ts";
 import { allocationTable, profitLossTable } from "./report-tables.ts";
 import { TableControls, SortHeader, useTableView } from "./TableControls.tsx";
 
-export function HistoryChart({ series }: { series: WealthPoint[] }) {
+type SelectPeriod = (from: string, to: string) => void;
+
+function HistoryRangeSelection({ onSelect }: { onSelect: SelectPeriod }) {
+  const plot = usePlotArea();
+  const dateAtX = useXAxisInverseDataSnapScale();
+  const [drag, setDrag] = useState<{ start: string; end: string } | null>(null);
+  if (!plot || !dateAtX || plot.width <= 0 || plot.height <= 0) return null;
+
+  const dateAtPointer = (event: PointerEvent<SVGRectElement>) => {
+    const { relativeX } = getRelativeCoordinate(event);
+    const date = dateAtX(plot.x + Math.max(0, Math.min(relativeX, plot.width)));
+    return typeof date === "string" ? date : undefined;
+  };
+
+  return <>
+    {drag && drag.start !== drag.end && <ReferenceArea
+      x1={drag.start} x2={drag.end}
+      fill="var(--accent)" fillOpacity={0.14} stroke="var(--accent)" strokeOpacity={0.5}
+      pointerEvents="none"
+    />}
+    <rect {...plot} className="history-chart-drag" fill="transparent" aria-hidden="true"
+      onPointerDown={event => {
+        if (event.pointerType !== "mouse" || event.button !== 0) return;
+        const date = dateAtPointer(event);
+        if (!date) return;
+        event.currentTarget.setPointerCapture(event.pointerId);
+        setDrag({ start: date, end: date });
+      }}
+      onPointerMove={event => {
+        if (!drag || !event.currentTarget.hasPointerCapture(event.pointerId)) return;
+        const date = dateAtPointer(event);
+        if (date && date !== drag.end) setDrag({ start: drag.start, end: date });
+      }}
+      onPointerUp={event => {
+        if (!drag || !event.currentTarget.hasPointerCapture(event.pointerId)) return;
+        const date = dateAtPointer(event);
+        setDrag(null);
+        if (!date || date === drag.start) return;
+        if (drag.start < date) onSelect(drag.start, date);
+        else onSelect(date, drag.start);
+      }}
+      onLostPointerCapture={() => setDrag(null)}
+    />
+  </>;
+}
+
+export function HistoryChart({ series, onSelect }: { series: WealthPoint[]; onSelect?: SelectPeriod }) {
   const chart = series.map(point => ({
     ...point,
     totalPlot: point.total === null ? null : Number(point.total),
@@ -39,6 +85,7 @@ export function HistoryChart({ series }: { series: WealthPoint[] }) {
         <Line type="stepAfter" dataKey="totalPlot" name="Total (EUR)" stroke="var(--accent)" strokeWidth={2.5} dot={false} connectNulls={false} isAnimationActive={false} />
         <Line type="stepAfter" dataKey="investmentPlot" name="Investments (EUR)" stroke="var(--ink)" strokeDasharray="7 4" strokeWidth={2} dot={false} connectNulls={false} isAnimationActive={false} />
         <Line type="stepAfter" dataKey="cashPlot" name="Cash (EUR)" stroke="var(--warning)" strokeDasharray="2 4" strokeWidth={2} dot={false} connectNulls={false} isAnimationActive={false} />
+        {onSelect && series.length > 1 && <HistoryRangeSelection onSelect={onSelect} />}
       </LineChart>
     </ResponsiveContainer>
   </div>;
@@ -77,24 +124,14 @@ function SignedBars({ rows, profitLoss = false }: {
 }
 
 export function AllocationReport({ report }: { report: HoldingsReport }) {
-  const [grouping, setGrouping] = useState<AllocationGrouping>("exposure");
-  const groups = allocationGroups(report, grouping);
+  const groups = allocationGroups(report, "exposure");
   const definition = allocationTable(groups);
   const view = useTableView(definition, groups);
   const percentages = groups.length > 0 && groups.every(group => group.percentage !== null);
   return <>
-    <label className="field field-short">Allocation grouping
-      <select value={grouping} onChange={event => setGrouping(event.target.value as AllocationGrouping)}>
-        <option value="exposure">Exposure</option><option value="assetType">Asset type</option>
-        <option value="account">Account</option><option value="instrument">Instrument</option>
-      </select>
-    </label>
-    <p className="field-help">Recorded values at {displayDate(report.date)}. Instrument values combine selected accounts. Exposure uses current classifications, without a look-through breakdown.</p>
-    {!percentages && <p className="field-help">Percentages are unavailable when selected values are missing, any selected balance is negative, or the total is zero.</p>}
     {groups.length ? <>
-      {groups.some(group => group.value === null) && <p className="incomplete">Partial bars show known subtotals. Missing amounts are not zero.</p>}
+      {!percentages && <p className="field-help">Allocation percentages are unavailable.</p>}
       <SignedBars rows={groups.map(group => ({ id: group.id, label: group.label, amount: group.value ?? group.knownSubtotal, partial: group.value === null }))} />
-      <TableControls definition={definition} view={view} reportOnly />
       <div className="table-scroll"><table aria-label="Allocation values">
         <thead><tr>{definition.fields.map((field, index) => <SortHeader key={field.id} field={field} view={view} className={index ? "numeric" : undefined}>{field.label}</SortHeader>)}</tr></thead>
         <tbody>{view.rows.map(group => <tr key={group.id}>
@@ -103,7 +140,7 @@ export function AllocationReport({ report }: { report: HoldingsReport }) {
           <td className="numeric">{group.percentage === null ? "Unavailable" : formatNumber(group.percentage) + "%"}</td>
         </tr>)}</tbody>
       </table></div>
-    </> : <><TableControls definition={definition} view={view} reportOnly /><p className="empty">No assets in this selection. Change the date or filters, then update reports.</p></>}
+    </> : <p className="empty">No assets in this selection.</p>}
   </>;
 }
 
@@ -112,10 +149,9 @@ export function ProfitLossReport({ report }: { report: HoldingsReport }) {
   const definition = profitLossTable(groups);
   const view = useTableView(definition, groups);
   return <>
-    <p>Accumulated unrealized profit/loss at {displayDate(report.date)}, including purchases before the From date. Before sale fees and taxes; excludes dividends and coupons.</p>
-    <p className="field-help">This is not profit/loss earned within the selected period or total investment return. Fully sold holdings remain in the detailed records.</p>
+    <p className="field-help">Before sale fees and taxes.</p>
     {groups.length ? <>
-      {groups.some(group => group.unrealizedProfitLoss === null) && <p className="incomplete">Full investment profit/loss is unavailable. Partial bars show only the known profit/loss of priced holdings.</p>}
+      {groups.some(group => group.unrealizedProfitLoss === null) && <p className="incomplete">Some holdings are missing prices.</p>}
       <SignedBars profitLoss rows={groups.map(group => ({ id: group.instrumentId, label: group.instrumentName, amount: group.unrealizedProfitLoss ?? group.knownProfitLoss, partial: group.unrealizedProfitLoss === null }))} />
       <TableControls definition={definition} view={view} reportOnly />
       <div className="table-scroll"><table aria-label="Instrument unrealized profit/loss">
@@ -125,6 +161,6 @@ export function ProfitLossReport({ report }: { report: HoldingsReport }) {
           <td className="numeric">{money(group.unrealizedProfitLoss)}{group.unrealizedProfitLoss === null && <small>Known profit/loss: {money(group.knownProfitLoss)} · incomplete</small>}</td>
         </tr>)}</tbody>
       </table></div>
-    </> : <><TableControls definition={definition} view={view} reportOnly /><p className="empty">No open investment holdings at this date. Choose another date or account, then update reports.</p></>}
+    </> : <p className="empty">No open holdings at this date.</p>}
   </>;
 }

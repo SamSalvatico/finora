@@ -33,12 +33,13 @@ export function instrumentProfitLoss(report: HoldingsReport): InstrumentProfitLo
   return [...groups.values()].sort((a, b) => new Decimal(b.knownProfitLoss).abs().comparedTo(new Decimal(a.knownProfitLoss).abs()) || a.instrumentName.localeCompare(b.instrumentName));
 }
 
-export type RangePreset = "12months" | "month" | "year";
+export type RangePreset = "6months" | "12months" | "month" | "year";
 export function reportRange(preset: RangePreset, today: Date): { from: string; to: string } {
   const year = today.getFullYear(), month = today.getMonth(), day = today.getDate();
   const iso = (date: Date) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+  const priorMonth = month - (preset === "6months" ? 6 : 12);
   const start = preset === "month" ? new Date(year, month, 1)
     : preset === "year" ? new Date(year, 0, 1)
-    : new Date(year - 1, month, Math.min(day, new Date(year - 1, month + 1, 0).getDate()));
+    : new Date(year, priorMonth, Math.min(day, new Date(year, priorMonth + 1, 0).getDate()));
   return { from: iso(start), to: iso(today) };
 }

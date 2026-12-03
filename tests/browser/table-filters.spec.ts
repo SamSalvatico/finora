@@ -65,7 +65,7 @@ test("three thousand prices remain queryable with keyboard sorting and narrow co
   await expect(controls.getByRole("button", { name: "Reset filters", exact: true })).toBeInViewport();
 });
 
-test("allocation and profit/loss row queries preserve percentages and chart bars", async ({ page, request }) => {
+test("allocation is fixed to exposure and profit/loss row queries preserve chart bars", async ({ page, request }) => {
   const { a, i } = await seed(request, "allocation-filters");
   const other = await (await request.post("/api/instruments", { data: { name: "Other allocation instrument", assetType: "bond", quotation: "per-unit" } })).json();
   for (const instrument of [i, other]) {
@@ -79,25 +79,21 @@ test("allocation and profit/loss row queries preserve percentages and chart bars
   await page.getByLabel("From date", { exact: true }).fill("01/01/2024");
   await page.getByLabel("To date", { exact: true }).fill("03/01/2024");
   await page.getByRole("button", { name: "Update reports", exact: true }).click();
-  await expect(page.locator(".totals strong").first()).toHaveText("30.00 EUR");
+  await expect(page.getByTestId("report-ending-value")).toHaveText("30.00 EUR");
   const allocationSection = page.locator('details[data-report="allocation"]');
   const pnlSection = page.locator('details[data-report="profit-loss"]');
   await allocationSection.locator(":scope > summary").click();
   await pnlSection.locator(":scope > summary").click();
-  await page.getByRole("combobox", { name: "Allocation grouping", exact: true }).selectOption("instrument");
-  const allocation = page.getByRole("group", { name: "Allocation values table controls", exact: true });
+  const allocation = page.getByRole("table", { name: "Allocation values", exact: true });
   const pnl = page.getByRole("group", { name: "Instrument unrealized profit/loss table controls", exact: true });
-  const bars = allocationSection.locator(".recharts-bar-rectangle");
-  await expect(bars).toHaveCount(3);
-  await expect(allocation.getByRole("searchbox", { name: "Search allocation values", exact: true })).toBeVisible();
-  await allocation.getByRole("searchbox", { name: "Search allocation values", exact: true }).fill(i.name);
-  await expect(page.getByRole("table", { name: "Allocation values", exact: true }).locator("tbody tr")).toHaveCount(1);
-  await expect(page.getByRole("table", { name: "Allocation values", exact: true })).toContainText("40.00%");
-  await expect(bars).toHaveCount(3);
+  await expect(allocationSection.getByRole("searchbox")).toHaveCount(0);
+  await expect(allocationSection.getByRole("combobox")).toHaveCount(0);
+  await expect(allocation).toContainText("Unspecified");
+  await expect(allocation).toContainText("80.00%");
   await pnl.getByRole("searchbox", { name: "Search instrument unrealized profit/loss", exact: true }).fill(i.name);
   await expect(page.getByRole("table", { name: "Instrument unrealized profit/loss", exact: true }).locator("tbody tr")).toHaveCount(1);
   await expect(pnlSection.locator(".recharts-bar-rectangle")).toHaveCount(2);
-  await expect(page.locator(".totals strong").first()).toHaveText("30.00 EUR");
+  await expect(page.getByTestId("report-ending-value")).toHaveText("30.00 EUR");
 });
 
 test("report table queries preserve calculations and selected choices across scope changes", async ({ page, request }) => {
@@ -112,7 +108,7 @@ test("report table queries preserve calculations and selected choices across sco
   await page.getByLabel("To date", { exact: true }).fill("03/01/2024");
   await page.getByRole("combobox", { name: "Report account", exact: true }).selectOption(first.a.id);
   await page.getByRole("button", { name: "Update reports", exact: true }).click();
-  await expect(page.locator(".totals strong").first()).toHaveText("15.00 EUR");
+  await expect(page.getByTestId("report-ending-value")).toHaveText("15.00 EUR");
   await page.locator('details[data-report="holdings"] > summary').click();
   const holdings = page.getByRole("group", { name: "Dated holdings table controls", exact: true });
   const cash = page.getByRole("group", { name: "Cash valuations table controls", exact: true });
@@ -120,7 +116,7 @@ test("report table queries preserve calculations and selected choices across sco
   const chartBefore = await page.locator(".recharts-line-curve").evaluateAll(paths => paths.map(path => path.getAttribute("d")));
   await holdings.getByRole("searchbox", { name: "Search dated holdings", exact: true }).fill("hidden-holding");
   await expect(holdings.getByText("No matching records", { exact: true })).toBeVisible();
-  await expect(page.locator(".totals strong").first()).toHaveText("15.00 EUR");
+  await expect(page.getByTestId("report-ending-value")).toHaveText("15.00 EUR");
   expect(await page.locator(".recharts-line-curve").evaluateAll(paths => paths.map(path => path.getAttribute("d")))).toEqual(chartBefore);
   await cash.getByRole("searchbox", { name: "Search cash valuations", exact: true }).fill("hidden-cash");
   await wealth.getByText("Filters", { exact: true }).click();
