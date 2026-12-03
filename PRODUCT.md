@@ -43,6 +43,6 @@ The native companion keeps records available offline. Sync connects configured r
 
 ## Evidence on Hand
 
-The current implementation and [README.md](README.md) document existing capabilities. [DESIGN.md](DESIGN.md) records the current interface patterns.
+The current implementation and [Finora guides](docs/README.md) describe existing capabilities. [DESIGN.md](DESIGN.md) records the current interface patterns.
 
 The audience and table consistency goals were confirmed during the filtering and sorting design interview on 2026-11-29. Other product facts above describe the existing repository.

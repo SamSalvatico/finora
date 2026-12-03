@@ -1,15 +1,44 @@
-# CSV imports
+# Import CSV files
 
-The design interview is complete. The [CSV import specification](superpowers/specs/2026-11-27-csv-imports-design.md) consolidates the agreed five templates, 300-data-row limit, per-column UI explanations, identity and duplicate rules, atomic save workflow, and retry guarantees. The specification is approved. The [implementation plan](superpowers/plans/2026-11-27-csv-imports.md) awaits review and an execution-method choice.
+Open **Import** to download a template and see the column guide for each record type. Each file can contain up to 300 data rows.
 
-Related domain documentation:
+Import these record types in order.
 
-- [Glossary](../GLOSSARY.md)
-- [Optional transaction references](adr/0004-optional-transaction-references-for-csv-imports.md)
-- [Independent cash snapshots](adr/0001-transactions-and-independent-cash-snapshots.md)
+1. Accounts
+2. Instruments
+3. Transactions
+4. Investment income
+5. Cash snapshots
+6. Prices
 
+Import the record types that you need. Accounts and instruments must exist before you import records that refer to them.
 
-Instrument CSVs accept optional `market`, `eodhd_ticker`, and `eodhd_exchange` columns. Ticker and exchange must both be present after resolving existing values. Blank or omitted fields preserve existing values. Confirm the listing’s quotation convention in the instrument form before fetching EODHD prices.
+## Import a file
 
+1. Select the **CSV type**.
+2. Select **Download template**.
+3. Fill in the template. Use dates in `YYYY-MM-DD` format.
+4. Use a dot as the decimal separator. Omit thousands separators.
+5. If the template has a currency column, enter `EUR` or leave the field blank.
+6. Select the file under **CSV file**.
+7. Select **Preview**.
+8. Correct any errors. Choose **Keep** or **Skip** for each duplicate that needs a decision.
+9. Select **Save import**.
 
-Investment income CSVs use `date,account,instrument,payment_type,amount,note,currency`. Payment type is `dividend` or `coupon`. The net EUR amount must be nonnegative, including zero. Note and currency are optional. Record only receipts paid separately from trade settlement totals. Matching receipts require an explicit Keep or Skip decision. Keep preserves legitimate identical payments. The existing preview, atomic commit, and safe retry behavior applies. Income imports do not change holdings or broker cash.
+Finora skips identical records when it can identify them. If a row conflicts with an existing value, correct the source file or edit the record in Finora. If your data changes after the preview, preview the file again. If the save response is lost, use **Retry save** to retry the same import.
+
+## Transactions and income
+
+Use a stable transaction reference for recurring imports. The reference is optional, case-sensitive, and unique per account. A record without a reference can need a duplicate decision. If you skip a duplicate, Finora leaves its existing reference as it was.
+
+A transaction can supply a missing price for its date. Add cash snapshots before you expect a complete report.
+
+For income, use `dividend` or `coupon` for `payment_type`. Use a net EUR amount of zero or more. The note and currency are optional. Enter separate income payments here. Keep income already included in a trade settlement in that transaction.
+
+## Instrument options
+
+- `exposure` uses the values in the column guide for the selected asset type. Leave it blank to keep an existing value or use the default for a new instrument.
+- `default_broker` uses an existing broker account name or ID. Leave it blank to keep an existing value or leave a new instrument without a default broker.
+- `market` is an optional description. `eodhd_ticker` and `eodhd_exchange` identify the listing and must form a pair. Blank values preserve existing information. Confirm the quotation convention in Finora before you fetch prices.
+
+See [Fetch prices from EODHD](fetch-prices.md) and [Enter and find records](records.md).
