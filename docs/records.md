@@ -26,7 +26,9 @@ Purchase fees increase the weighted-average purchase cost. If you enter **Total 
 
 A new transaction supplies the price for its date if no price exists. Finora saves the transaction and the price together. Edit prices separately if you later change or delete a transaction.
 
-Use **Adjust broker cash** to include a trade in calculated broker cash. Finora uses the latest cash snapshot and selected changes after its date. A cash snapshot already includes activity on its date. Without a cash snapshot, the balance is unknown. Pasted and imported trades leave this option off.
+Select **Adjust broker cash** in the transaction form to preview the cash change before you save. A sale for €100 with a €5 fee adds €95 to calculated broker cash. You can also enable the adjustment when you edit a saved trade.
+
+Finora starts with the latest cash snapshot and applies selected adjustments dated after it. A cash snapshot already includes activity on its date. Without a cash snapshot, the balance is unknown. Pasted and imported trades leave this option off.
 
 ## Record dividends and coupons
 

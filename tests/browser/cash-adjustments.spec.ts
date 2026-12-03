@@ -1,6 +1,30 @@
 import { test, expect } from './fixtures.ts';
 import { openApp, reloadApp, seed, fillTransaction, pick } from './helpers.ts';
 
+test('a sale previews its net cash proceeds before optional record details', async ({ page, request }) => {
+  const { a, i } = await seed(request, 'cash-sale');
+  expect((await request.post('/api/cash', { data: { accountId: a.id, date: '2023-12-31', balance: '500' } })).status()).toBe(201);
+  expect((await request.post('/api/transactions', { data: { accountId: a.id, instrumentId: i.id, date: '2023-12-31', action: 'buy', quantity: '1', quote: '80', fee: '0' } })).status()).toBe(201);
+  await openApp(page);
+  await page.getByRole('button', { name: 'Transactions', exact: true }).click();
+  await fillTransaction(page, a.name, i.name);
+  await page.getByLabel('Action', { exact: true }).selectOption('sell');
+  await page.getByLabel('Quantity or nominal amount').fill('1');
+  await page.getByLabel('Quote', { exact: true }).fill('100');
+  await page.getByLabel('Fee', { exact: true }).fill('5');
+  const choice = page.getByRole('checkbox', { name: 'Adjust broker cash' });
+  await expect(choice).toBeEnabled();
+  await expect(choice).not.toBeChecked();
+  const details = page.getByText('Reference and note (optional)', { exact: true });
+  expect(await choice.evaluate((checkbox, summary) => Boolean(checkbox.compareDocumentPosition(summary) & Node.DOCUMENT_POSITION_FOLLOWING), await details.elementHandle())).toBe(true);
+  await choice.check();
+  const preview = page.getByRole('status', { name: 'Cash adjustment preview' });
+  await expect(preview).toContainText('+95.00 EUR');
+  await expect(preview).toContainText('595.00 EUR');
+  await page.getByRole('button', { name: 'Save transaction', exact: true }).click();
+  await expect(page.getByRole('status').filter({ hasText: 'Saved transaction' })).toBeVisible();
+});
+
 test('manual cash choice previews an estimate, survives uncertain save, and resets for another entry', async ({ page, request }, testInfo) => {
   const { a, i } = await seed(request, 'cash-desktop');
   await request.post('/api/cash', { data: { accountId: a.id, date: '2023-12-31', balance: '100' } });

@@ -484,12 +484,6 @@ export function Entry({
               {fieldGroup("Trade details", fields.slice(0, 4), "entry-identity")}
               {fieldGroup("Amounts", fields.slice(4, 8), "entry-amounts")}
             </> : fieldGroup("Observation", fields, "entry-observation")}
-            {kind === "transactions" && <details className="entry-optional" open={optionalOpen} onToggle={event => setOptionalOpen(event.currentTarget.open)}>
-              <summary>Reference and note (optional)</summary>
-              {fieldGroup("Record details", fields.slice(8))}
-              {editing && <p className="field-help">Record ID: <code>{keyFor(editing)}</code></p>}
-            </details>}
-          </div>
           {draft.instrumentId && kind !== "cash" && (
             <p className="field-help" id={kind + "-amount-help"}>
               {instruments.find((i) => i.id === draft.instrumentId)
@@ -526,6 +520,12 @@ export function Entry({
               </div>}
             </div>
           )}
+            {kind === "transactions" && <details className="entry-optional" open={optionalOpen} onToggle={event => setOptionalOpen(event.currentTarget.open)}>
+              <summary>Reference and note (optional)</summary>
+              {fieldGroup("Record details", fields.slice(8))}
+              {editing && <p className="field-help">Record ID: <code>{keyFor(editing)}</code></p>}
+            </details>}
+          </div>
           </div>
           <div className="form-actions">
             <button className="primary" disabled={readOnly || busy} type="submit">

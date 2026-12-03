@@ -24,6 +24,12 @@ _Avoid_: Exposure, tax category
 The economic focus of an instrument, such as equity, government bonds, corporate bonds or money market. Exposure is constrained by its asset type and does not specify its tax treatment.
 _Avoid_: Asset type, tax category
 
+**Default sale tax rate**:
+The percentage set for an asset type to estimate tax when an instrument of that type is sold.
+
+**Instrument sale tax rate override**:
+The percentage set for a specific instrument that replaces its asset type’s default sale tax rate.
+
 **Account**:
 A bank or broker account in which cash or investment holdings are tracked. Separate accounts at the same institution remain distinct.
 
