@@ -1,6 +1,6 @@
 # macOS pilot distribution
 
-The [accepted design](adr/0014-macos-local-app-distribution.md) covers a small group of nontechnical users on Apple Silicon Macs. The app starts the existing Fastify server and opens the default browser. It includes Node and production dependencies. Recipients do not install developer tools.
+The pilot covers a small group of nontechnical users on Apple Silicon Macs. The app starts the existing Fastify server and opens the default browser. It includes Node and production dependencies. Recipients do not install developer tools.
 
 The current target is macOS 13.5 or later. Validate this minimum on a separate Mac before claiming support for that version. Intel Macs are outside the pilot.
 

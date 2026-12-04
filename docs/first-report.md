@@ -40,8 +40,6 @@ Check **Ending value** at the top. In **Asset history**, open **View source data
 | Cash | 230.00 EUR |
 | Total financial assets | **780.00 EUR** |
 
-![Vault In Time Reports with the expected total and asset history](images/first-report.png)
-
 Stop the server with Ctrl+C in the first terminal. The fictional records stay in `vault-in-time-demo/data/financial-life.sqlite`. Use a separate clone or a [different database path](run-locally.md#find-your-data) for personal records.
 
 If a step is unclear or fails, open a [GitHub issue](https://github.com/SamSalvatico/vault-in-time/issues). Include the step, your operating system, and the result. Use fictional data in screenshots and examples.

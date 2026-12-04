@@ -101,7 +101,3 @@ Device checks used a temporary, read-only `Medium_Phone` emulator with Android A
 | Existing native search dialog and keyboard | After over 31 seconds away and cancelled verification, neither the query nor search controls appeared in the accessibility hierarchy. Retry restored the same query after authentication. |
 
 Remaining target checks: physical strong biometrics, biometric lockout and fallback, newly enrolled biometrics, successful Google sign-in and Drive authorization, selection of a valid backup file, and full TalkBack traversal. No physical Pixel 8 Pro or test Google account was connected. Native capture and dialog behavior must also be confirmed on that physical target. Older Android versions require the compatibility assessment described above.
-
-## Decision record
-
-See [ADR 0015](adr/0015-mobile-app-unlock-with-device-credentials.md).

@@ -18,7 +18,7 @@ The web and macOS menu groups tasks under **Portfolio**, **Records**, and **Mana
 ### Records
 
 - [Enter, paste, and find records](records.md)
-- [Estimate tax on a sale](records.md#estimate-tax-on-a-sale)
+- [Estimate tax on a sale or redemption](records.md#estimate-tax-on-a-sale-or-redemption)
 - [Record dividends and coupons](records.md#record-dividends-and-coupons)
 
 ### Manage
@@ -36,4 +36,4 @@ For direct access, see [Review a month](reviews.md#review-a-month) and [Plan a c
 
 - [Set up your development environment and run checks](../CONTRIBUTING.md)
 - [Understand financial terms](../GLOSSARY.md)
-- [See planned features](planned-features.md)
+- [Read the original feature plans](planned-features.md)

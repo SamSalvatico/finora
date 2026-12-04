@@ -39,5 +39,3 @@ The `-black.svg` and `-white.svg` variants work in one colour. Leave at least on
 - [Web](icons/web/) contains 16, 32, and 48 px favicons, an ICO, a touch icon, install icons, and the maskable icon. The installed app uses VIT as its short label.
 - [Android](icons/android/) contains the launcher icon, adaptive foreground, and monochrome foreground. Signal Yellow is the adaptive background. The foreground stays within Android's icon safe area.
 - [macOS](icons/macos/) contains the rounded tile master and the ICNS packaged in the app bundle.
-
-The [Minted Moment archive](../minted-moment/README.md) documents the earlier coin artwork. The [rollout notes](rollout.md) list compatibility identifiers and owner actions.

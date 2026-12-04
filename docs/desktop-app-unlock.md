@@ -80,8 +80,6 @@ Open `<database-path>.access/events.json` to inspect the latest 100 PIN cooldown
 
 This access boundary does not encrypt stored financial files. OS permissions and disk encryption protect them. Someone who controls the owner's OS account can access unencrypted database copies. Keep the service on loopback.
 
-See [ADR 0017](adr/0017-local-dataset-ownership-and-api-access.md). [ADR 0016](adr/0016-desktop-app-unlock-without-api-authentication.md) records the historical browser-only boundary.
-
 ## Verification
 
 Node tests cover credentials, persistent limits, races, session deadlines, API enforcement, local capabilities, and sensitive-action admission. Browser tests cover shared tabs, profiles, reload, recovery, storage clearing, draft retention, and explicit PIN confirmation. Native tests exercise the real Swift server owner and relocated package with temporary data.

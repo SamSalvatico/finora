@@ -15,6 +15,15 @@ test-results/
 /docs/brand/finora/*
 !/docs/brand/finora/minted-moment/
 
+# Local documentation archives.
+/docs/adr/
+/docs/brand/minted-moment/
+/docs/brand/vault-in-time/rollout.md
+/docs/discovery/
+/docs/images/first-report.png
+/docs/implementation/
+/docs/superpowers/
+
 .env
 .env.*
 !.env.sample

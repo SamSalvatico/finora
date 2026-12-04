@@ -75,6 +75,3 @@ Drive documentation does not establish a safe conditional-overwrite contract for
 - [Expo SecureStore](https://docs.expo.dev/versions/latest/sdk/securestore/)
 - [Drive authorization scopes](https://developers.google.com/workspace/drive/api/guides/api-specific-auth)
 - [Drive update reference](https://developers.google.com/workspace/drive/api/reference/rest/v3/files/update)
-- [Mobile stack decision](adr/0011-android-companion-with-expo-and-sqlite.md)
-- [Synchronization decision](adr/0012-encrypted-multi-device-synchronization.md)
-- [Workspace decision](adr/0013-pnpm-workspaces-and-shared-financial-modules.md)

@@ -18,7 +18,7 @@ Until you confirm that the positions are complete, Vault In Time treats omitted 
 
 If an account does not apply to the month, mark it **Not applicable** and enter a reason. Vault In Time keeps **Completed** and **Completed with exceptions** as separate results.
 
-If a correction affects a completed review, Vault In Time marks the relevant checks **Needs review**. Recheck the affected items before you complete the review again. Use **Completion history** to see earlier results. See [review rules](implementation/f06.md).
+If a correction affects a completed review, Vault In Time marks the relevant checks **Needs review**. Recheck the affected items before you complete the review again. Use **Completion history** to see earlier results.
 
 ## Track bond payments
 

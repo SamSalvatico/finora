@@ -1,8 +1,7 @@
 # Planned features
 
 Recorded on 2026-11-29. F01–F07 have approved discovery and implemented workflows.
-Each feature section links its approved requirements and implementation evidence.
-The remaining deferrals in those records still apply.
+This document records the original requirements and deferrals. See the [documentation index](README.md) for current workflows.
 
 ## Feature tracker
 
@@ -22,8 +21,7 @@ Show profit or loss from sales and redemptions, including holdings that have bee
 
 Discovery started on 2026-11-29 with `grill-with-docs`.
 Discovery completed with user confirmation on 2026-11-29.
-See [F01 discovery notes](discovery/f01-realized-profit-loss.md) for approved requirements and acceptance examples.
-The existing [cost model](adr/0002-weighted-average-purchase-cost.md) uses weighted-average purchase cost separately for each instrument and broker account.
+The cost model uses weighted-average purchase cost separately for each instrument and broker account.
 
 Agreed across three discovery rounds:
 
@@ -38,8 +36,6 @@ Agreed across three discovery rounds:
 - Show EUR results and nonannualized percentages based on allocated purchase cost. Zero allocated cost gives an unavailable percentage.
 - Accept zero settlement totals and negative calculated proceeds without limiting losses to purchase cost.
 
-Implemented from the approved discovery. See [F01 implementation and acceptance evidence](implementation/f01.md).
-
 ## F02 Optional broker cash adjustment
 
 When the user enters a new instrument transaction and selects its broker account, offer a checkbox to subtract the transaction total from that account's cash.
@@ -47,7 +43,6 @@ The adjustment must be optional for each transaction.
 
 Discovery started on 2026-11-29 with `grill-with-docs`.
 Discovery completed with user confirmation on 2026-11-29.
-See [F02 discovery notes](discovery/f02-broker-cash-adjustment.md) for approved requirements and acceptance examples.
 
 Recorded cash snapshots remain independent observations. Optional transaction-linked adjustments will produce calculated cash balances between snapshots.
 
@@ -67,16 +62,12 @@ Agreed across four discovery rounds:
 - Retain and synchronize existing adjustments when cash tracking is disabled; exclude cash from Reports and restore calculated history when tracking is re-enabled.
 - Require explicit adjustment removal or an eligible account when moving a transaction to an ineligible account. Block converting a broker into a bank while adjustment links remain.
 
-The cash history model is recorded in [ADR 0007](adr/0007-optional-transaction-linked-cash-adjustments.md).
-Implemented from the approved discovery. See [F02 implementation and acceptance evidence](implementation/f02.md).
-
 ## F03 Investment return measurement
 
 Measure investment performance separately from changes caused by new savings or withdrawals.
 
 Discovery started on 2026-11-29 with `grill-with-docs`.
 Discovery completed with user confirmation on 2026-11-29.
-See [F03 discovery notes](discovery/f03-investment-return-measurement.md) for approved requirements and acceptance examples.
 
 Agreed across four discovery rounds:
 
@@ -96,8 +87,7 @@ Agreed across four discovery rounds:
 - Retain relevant closed accounts and fully sold holdings with boundary values or period activity, including late income payments.
 - State that returns depend on recorded history. A zero recorded income total does not establish that no income was earned.
 
-The measurement boundary is recorded in [ADR 0008](adr/0008-measure-return-on-invested-holdings.md).
-Implemented manual and CSV income records, historical return calculations, and Reports views. See [F03 implementation and verification](implementation/f03.md).
+F03 implemented manual and CSV income records, historical return calculations, and Reports views.
 Cash snapshots alone do not identify external cash flows; F03 does not infer contributions or withdrawals from those snapshots.
 
 ## F04 Allocation targets and contribution planner
@@ -106,7 +96,6 @@ Let the user set allocation targets, compare them with current allocations, and 
 
 Discovery started on 2026-11-29 with `grill-with-docs`.
 Discovery completed with user confirmation on 2026-11-29.
-See [F04 discovery notes](discovery/f04-allocation-targets-contribution-planner.md) for approved requirements and acceptance examples.
 
 Agreed across four discovery rounds:
 
@@ -126,7 +115,7 @@ Agreed across four discovery rounds:
 - Persist only targets and account selection. Simulation amounts and dates remain temporary and create no financial records.
 - Recalculate after source or saved-target changes without changing target percentages. New accounts require explicit selection.
 
-Implemented and verified with F01–F03. See [F04 implementation evidence](implementation/f04.md).
+Implemented and verified with F01–F03.
 
 ## F05 Bond maturity and coupon calendar
 
@@ -134,7 +123,6 @@ Show upcoming bond maturities and coupon payments, with expected repayments and 
 
 Discovery started on 2026-11-29 with `grill-with-docs`.
 Discovery completed with user confirmation on 2026-11-29.
-See [F05 discovery notes](discovery/f05-bond-maturity-coupon-calendar.md) for approved requirements and acceptance examples.
 
 Agreed across four discovery rounds:
 
@@ -154,7 +142,7 @@ Agreed across four discovery rounds:
 - Keep scheduled gross coupon and principal totals separate; show known subtotals and unknown component counts without claiming completeness or an unpaid net balance.
 - Keep incomplete schedules editable, flag missing bond terms, and retain relevant events for closed accounts or zero current holdings.
 
-F05 implements manual schedules, account forecasts and explicit actual-record links. See [implementation details and verification](implementation/f05.md). Schedule CSV import remains deferred. Integrated verification passed 192 unit/API tests, typecheck, production build and 84 browser tests.
+F05 implements manual schedules, account forecasts and explicit actual-record links. Schedule CSV import was deferred. Integrated verification passed 192 unit/API tests, typecheck, production build and 84 browser tests.
 
 ## F06 Monthly review workspace
 
@@ -162,7 +150,6 @@ Provide a monthly workflow to review financial records, compare holdings with br
 
 Discovery started on 2026-11-29 with `grill-with-docs`.
 Discovery completed with user confirmation on 2026-11-29.
-See [F06 discovery notes](discovery/f06-monthly-review-workspace.md) for approved requirements and acceptance examples.
 
 Agreed across four discovery rounds:
 
@@ -185,9 +172,7 @@ Agreed across four discovery rounds:
 - Keep monthly checks independent, preserve access to earlier exceptions, and continue showing older unresolved bond payments. Earlier incomplete months do not block later reviews.
 - Preserve incomplete or unidentified statement positions as unresolved evidence. Require explicit instrument identification before quantity comparison, or an accepted exception before completion.
 
-The completion-evidence boundary is recorded in [ADR 0009](adr/0009-preserve-monthly-review-completion-evidence.md).
-
-Implemented in the Review workspace. See [F06 implementation evidence](implementation/f06.md). The approved discovery and deferrals remain unchanged.
+Implemented in the Review workspace.
 
 ## F07 Backup and restore
 
@@ -195,7 +180,6 @@ Provide a simple, unencrypted backup that can be restored easily in another inst
 
 Discovery started on 2026-11-29 with `grill-with-docs`, after F06 confirmation.
 Discovery completed with user confirmation on 2026-11-29.
-See [F07 discovery notes](discovery/f07-backup-restore.md) for approved requirements and acceptance examples.
 
 Agreed across four discovery rounds:
 
@@ -217,9 +201,7 @@ Agreed across four discovery rounds:
 - Include and verify an integrity checksum, validate before download and restore, and reject damaged or edited files. Manual backup editing is unsupported.
 - Report generation or transfer failures without changing financial data or claiming a complete saved backup. Never silently omit invalid source records.
 
-The portable-data and replacement boundary is recorded in [ADR 0010](adr/0010-portable-full-dataset-backups.md).
-
-Implemented in Settings → Backup and restore. See [F07 implementation and verification](implementation/f07.md). The approved discovery and deferrals remain unchanged.
+Implemented in Settings → Backup and restore.
 
 Encryption is outside the initial scope.
 

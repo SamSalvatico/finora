@@ -38,7 +38,7 @@ Allocation percentages require a complete valuation, a positive total, and no ne
 
 Wealth change includes new savings. Vault In Time omits the percentage when the starting value is zero.
 
-Investment return uses the closing value before **From date** and the closing value on **To date**. It includes trades and separately recorded net dividends and coupons within both dates. Broker cash and cash adjustments are outside this calculation. Missing boundary prices can make the gain unavailable. See [return calculation rules](implementation/f03.md) for details.
+Investment return uses the closing value before **From date** and the closing value on **To date**. It includes trades and separately recorded net dividends and coupons within both dates. Broker cash and cash adjustments are outside this calculation. Missing boundary prices can make the gain unavailable.
 
 Realized profit/loss uses weighted-average purchase cost and the recorded settlement amounts. Separate income payments stay outside this calculation. Vault In Time does not annualize the cost-based percentage.
 
@@ -63,4 +63,4 @@ Select an instrument in **Investment return** to see its holdings, purchases, sa
 
 The plan compares invested holdings with your targets and suggests a budget for each exposure. It excludes cash balances. Missing prices prevent the calculation. Use a zero contribution to review your current allocation.
 
-Vault In Time saves the target percentages and account selection. It keeps the date and contribution amount only for the current plan. Enter any trades you make in **Transactions**. See [planning calculation rules](implementation/f04.md).
+Vault In Time saves the target percentages and account selection. It keeps the date and contribution amount only for the current plan. Enter any trades you make in **Transactions**.
