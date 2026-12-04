@@ -16,7 +16,9 @@ import type { EditRequest } from './src/screens/Records';
 import { Editor } from './src/screens/Editor';
 import { Prices } from './src/screens/Prices';
 import { Transfer } from './src/screens/Transfer';
-import { Settings, settingsTitles, type SettingsPage } from './src/screens/Settings';
+import { Settings, settingsTitles, TaxResidence, type SettingsPage } from './src/screens/Settings';
+import { InstrumentGuide } from './src/screens/InstrumentGuide';
+import { SharedTaxRules } from './src/screens/SharedTaxRules';
 import { ErrorMessage, styles } from './src/components';
 import { AppUnlock, useAppUnlock } from './src/AppUnlock';
 import { pruneStagedExports } from './src/transfer';
@@ -35,7 +37,7 @@ function Companion(){
   const [screen, setScreen] = useState<Screen>('overview');
   const [priceRequest,setPriceRequest]=useState<{instrumentId:string;date:string}|null>(null);
   const insets=useSafeAreaInsets(),expanded=useWindowDimensions().width>=840;
-  const isSettingsPage = screen === 'sync' || screen === 'transfer';
+  const isSettingsPage = screen in settingsTitles;
   const activeTab = isSettingsPage ? 'settings' : screen;
   const index = routes.findIndex(route => route.key === activeTab);
   useEffect(()=>{try{setStartup({db:openCompanionDatabase()});}catch(e){setStartup({error:ErrorMessage(e)});}},[]);
@@ -80,7 +82,7 @@ function Companion(){
     <View style={[styles.grow,isSettingsPage?undefined:{paddingTop:insets.top},edit?{display:'none'}:undefined]}>
     {isSettingsPage && <Appbar.Header elevated={false} style={{backgroundColor:theme.colors.background}}>
       <Appbar.BackAction accessibilityLabel="Back to Settings" onPress={() => navigate('settings')} />
-      <Appbar.Content title={settingsTitles[screen]} />
+      <Appbar.Content title={settingsTitles[screen as SettingsPage]} />
     </Appbar.Header>}
     <View style={{flex:1,flexDirection:'row'}}>
       {expanded&&<View style={{width:200,paddingTop:16}}>{routes.map(route=><Drawer.Item key={route.key} label={route.title} icon={route.focusedIcon} active={activeTab===route.key} onPress={()=>navigate(route.key)}/>)}</View>}
@@ -90,6 +92,9 @@ function Companion(){
         {screen==='prices'&&<Prices db={db} config={config} onChanged={changed} initialInstrument={priceRequest?.instrumentId} initialDate={priceRequest?.date}/>}
         {screen==='settings'&&<Settings syncBlocked={syncBlocked} onOpen={navigate}/>}
         {screen==='transfer'&&<Transfer db={db} config={config} onChanged={changed}/>}
+        {screen==='tax-residence'&&<TaxResidence db={db} syncBlocked={syncBlocked} onChanged={changed}/>}
+        {screen==='instrument-guide'&&<InstrumentGuide/>}
+        {screen==='shared-tax-rules'&&<SharedTaxRules/>}
         <View style={[styles.grow,screen!=='sync'?{display:'none'}:undefined]}><Sync db={db} onChanged={changed}/></View>
       </View>
     </View>

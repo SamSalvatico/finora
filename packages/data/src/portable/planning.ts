@@ -10,7 +10,7 @@ import { Decimal } from "@financial-life/domain/finance";
 
 export function planningConfiguration(db: Database): PlanningConfiguration | null {
   const row = db.prepare("SELECT account_ids, targets FROM allocation_configuration WHERE singleton = 1").get() as { account_ids: string; targets: string } | undefined;
-  return row ? { accountIds: JSON.parse(row.account_ids), targets: JSON.parse(row.targets) } : null;
+  return row ? { accountIds: JSON.parse(row.account_ids), targets: validateTargets(JSON.parse(row.targets)) } : null;
 }
 export function savePlanningConfiguration(db: Database, input: PlanningConfiguration): PlanningConfiguration {
   const targets = validateTargets(input.targets);

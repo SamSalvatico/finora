@@ -17,18 +17,25 @@ The listing, identified by its ticker and exchange, used to obtain an instrument
 _Avoid_: Market
 
 **Asset type**:
-An instrument's broad form: ETF, bond, stock, certificate or fund.
+An instrument's broad form, such as ETF, fund, stock, bond, certificate, ETC, or ETN.
 _Avoid_: Exposure, tax category
 
 **Exposure**:
-The economic focus of an instrument, such as equity, government bonds, corporate bonds or money market. Exposure is constrained by its asset type and does not specify its tax treatment.
+The economic focus of an instrument, such as equity, government bonds, corporate bonds, diversified bonds, money market, or commodities. Diversified bonds combine bond segments, and mixed exposure spans different asset classes.
 _Avoid_: Asset type, tax category
 
-**Default sale tax rate**:
-The percentage set for an asset type to estimate tax when an instrument of that type is sold.
+**Tax residence**:
+A country in which the dataset owner is treated as a resident for tax purposes.
+_Avoid_: Instrument domicile, listing country
 
-**Instrument sale tax rate override**:
-The percentage set for a specific instrument that replaces its asset type’s default sale tax rate.
+**Default tax rules**:
+The shared rules for estimating disposal tax for an asset type in the dataset owner's tax residence.
+
+**Manual tax rate**:
+An effective percentage entered for an instrument when the dataset owner chooses to set tax manually.
+
+**Qualifying public-debt share**:
+The percentage of a fund's assets attributable to public debt that qualifies for reduced tax treatment for the applicable period.
 
 **Account**:
 A bank or broker account in which cash or investment holdings are tracked. Separate accounts at the same institution remain distinct.
@@ -175,15 +182,20 @@ The difference between the quoted proceeds of a sale or redemption before dispos
 The signed settlement value of a sale or redemption after disposal fees, before deducting the allocated purchase cost.
 _Avoid_: Realized profit/loss, gross proceeds
 
+**Disposal proceeds before withholding**:
+The amount from a sale or redemption before any tax withheld on the disposal is deducted.
+_Avoid_: Actual settlement total
+
 **Allocated purchase cost**:
 The portion of a holding's remaining purchase cost attributable to the sold or redeemed quantity, using weighted-average cost.
 _Avoid_: Sale value, net disposal proceeds
 
-**Estimated sale tax**:
-A projection of the tax on a recorded sale. It uses net disposal proceeds, the allocated purchase cost, and the current sale tax rate.
+**Estimated disposal tax**:
+An estimate of the tax attributable to a sale or redemption of an investment.
+_Avoid_: Tax withheld, tax due
 
 **Estimated gain after tax**:
-The quote-based gain on a sale after deducting the recorded sale fee and estimated tax. Tax uses the current sale tax rate and the positive portion of the gain after the fee.
+The gain on a sale or redemption after transaction fees and estimated disposal tax.
 
 **Realized profit/loss percentage**:
 Realized profit/loss expressed as a percentage of the purchase cost allocated to the included disposals.

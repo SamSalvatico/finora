@@ -220,7 +220,7 @@ test("instrument exposure options follow asset type and survive saving and editi
   await expect(exposure.locator("option")).toHaveText(["Equity"]);
   await type.selectOption("bond");
   await expect(exposure).toHaveValue("unspecified");
-  await expect(exposure.locator("option")).toHaveText(["Unspecified", "Government bonds", "Corporate bonds", "Mixed", "Other"]);
+  await expect(exposure.locator("option")).toHaveText(["Unspecified", "Government bonds", "Corporate bonds", "Diversified bonds", "Mixed", "Other"]);
   await type.selectOption("etf");
   await exposure.selectOption("corporate-bonds");
   await page.getByLabel("Instrument name").fill("Classified ETF");

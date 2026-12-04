@@ -27,7 +27,10 @@ const account:Check=v=>{shape(accountFields)(v);if(v.trackingStart&&v.trackingEn
 const accountBase=shape({...accountFields,trackingStart:v=>{if(v!=='after-month')day(v);},trackingEnd:v=>{if(v!=='before-month')day(v);}});
 const instrument:Check=v=>{shape({id,name:id,isin:nullable(text),assetType:choice(Object.keys(exposuresByAssetType)),exposure:text,quotation,defaultBrokerId:nullable(id),market:nullable(text),eodhdTicker:nullable(text),eodhdExchange:nullable(text),eodhdQuotationConfirmed:bool})(v);if(!exposuresByAssetType[v.assetType as keyof typeof exposuresByAssetType].includes(v.exposure))fail('invalid instrument exposure');};
 const tradeFields={id,accountId:id,instrumentId:id,date:day,withinDayOrder:v=>{integer(v);if(v<1)fail('invalid transaction order');},action:choice(['buy','sell','redemption']),quantity:v=>{amount(v);if(new Decimal(v).lte(0))fail('invalid transaction quantity');},quote,fee:amount,actualTotal:nullable(amount),note:text,transactionRef:nullable(text)} satisfies Record<string,Check>;
-const trade=shape(tradeFields,{cashAdjustment:bool});
+const trade:Check=v=>{
+ shape(tradeFields,{cashAdjustment:bool,grossDisposalProceeds:nullable(amount)})(v);
+ if(v.action==='buy'&&v.grossDisposalProceeds!=null)fail('disposal proceeds require a sale or redemption');
+};
 const price=shape({instrumentId:id,date:day,quote});
 const snapshot=shape({accountId:id,date:day,balance:signed});
 const adjustment=shape({transactionId:id,accountId:id,date:day,amount:signed});

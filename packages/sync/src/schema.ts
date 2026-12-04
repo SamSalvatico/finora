@@ -44,6 +44,7 @@ export const recordSchema = {
       "actual_total",
       "note",
       "transaction_ref",
+      "gross_disposal_proceeds",
     ],
     keys: ["id"],
     collection: false,
@@ -201,6 +202,16 @@ export const recordSchema = {
   sale_tax_instrument_overrides: {
     columns: ["instrument_id", "rate"],
     keys: ["instrument_id"],
+    collection: false,
+  },
+  instrument_tax_settings: {
+    columns: ["instrument_id", "effective_date", "mode", "manual_rate", "bond_eligibility", "qualifying_public_debt_share"],
+    keys: ["instrument_id", "effective_date"],
+    collection: false,
+  },
+  tax_residence: {
+    columns: ["singleton", "country"],
+    keys: ["singleton"],
     collection: false,
   },
 } as const;

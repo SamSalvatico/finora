@@ -1,29 +1,60 @@
 import { useEffect, useRef, useState } from 'react';
 import {replicaStatus} from '@financial-life/sync/local';
 import {assertFinancialWrite} from '@financial-life/sync/access';
-import { BackHandler, View, KeyboardAvoidingView, Platform, ScrollView } from 'react-native';
+import { BackHandler, Keyboard, View, KeyboardAvoidingView, Platform, ScrollView } from 'react-native';
 import { Appbar, Button, Checkbox, Text, SegmentedButtons, useTheme } from 'react-native-paper';
 import * as Crypto from 'expo-crypto';
 import type { Database } from '@financial-life/data/database';
-import { createMetadata, listRecords, mutateRecord, previewTransactionCash, saveBatch, saveManualTransaction } from '@financial-life/data/portable/records';
+import { createMetadata, listInstrumentsWithTaxSettings, listRecords, mutateRecord, previewTransactionCash, saveBatch, saveManualTransaction } from '@financial-life/data/portable/records';
 import { datasetGeneration } from '@financial-life/data/portable/backups';
-import type { TransactionInput, AssetType, Transaction } from '@financial-life/domain/contracts';
+import { saleTaxEstimate } from '@financial-life/data/portable/sale-tax-estimate';
+import type { TransactionInput, AssetType, Exposure, Transaction } from '@financial-life/domain/contracts';
 import { assetTypes, exposuresByAssetType, exposureLabels } from '@financial-life/domain/contracts';
+import { parseDecimal } from '@financial-life/domain/input';
+import { sharedTaxRules, type InstrumentTaxSetting } from '@financial-life/domain/sale-tax';
 import { Field, Choice, SearchChoice, Notice, confirm, ErrorMessage, money, styles } from '../components';
 import { today } from '../storage';
 import type { EditRequest } from './Records';
 import { updateForm } from '../forms';
 import type { Form } from '../forms';
-function initialForm({kind,row,prefill}:EditRequest):Form {
-  const defaults:Form=kind==='accounts'?{name:'',institution:'',kind:'broker',holdsCash:true,trackingStart:'',trackingEnd:''}:kind==='instruments'?{name:'',isin:'',assetType:'etf',exposure:'unspecified',quotation:'per-unit',market:'',defaultBrokerId:'',eodhdTicker:'',eodhdExchange:'',eodhdQuotationConfirmed:false}:kind==='cash'?{accountId:'',date:today(),balance:''}:{accountId:'',instrumentId:'',date:today(),action:'buy',quantity:'',quote:'',fee:'0',actualTotal:'',note:'',transactionRef:'',cashAdjustment:false};
-  return {...defaults,...prefill,...Object.fromEntries(Object.entries(row??{}).map(([key,value])=>[key,value??'']))} as Form;
+import { InstrumentGuide } from './InstrumentGuide';
+import { SharedTaxRules } from './SharedTaxRules';
+
+const assetTypeLabels: Record<AssetType, string> = {
+  etf: 'ETF', fund: 'Fund', stock: 'Stock', bond: 'Bond', certificate: 'Certificate', etc: 'ETC', etn: 'ETN',
+};
+
+function taxFields(effectiveDate: string, setting?: InstrumentTaxSetting) {
+  return {
+    taxEffectiveDate: effectiveDate,
+    taxMode: setting?.mode ?? 'default',
+    manualRate: setting?.manualRate ?? '',
+    bondEligibility: setting?.bondEligibility ?? '',
+    qualifyingPublicDebtShare: setting?.qualifyingPublicDebtShare ?? '',
+  };
+}
+
+function initialForm({kind,row,prefill}:EditRequest, taxHistory: InstrumentTaxSetting[]):Form {
+  const date = today();
+  const currentTax = taxHistory.findLast(setting => setting.effectiveDate <= date);
+  const defaults:Form=kind==='accounts'?{name:'',institution:'',kind:'broker',holdsCash:true,trackingStart:'',trackingEnd:''}:kind==='instruments'?{name:'',isin:'',assetType:'etf',exposure:'unspecified',quotation:'per-unit',market:'',defaultBrokerId:'',eodhdTicker:'',eodhdExchange:'',eodhdQuotationConfirmed:false,...taxFields(date,currentTax)}:kind==='cash'?{accountId:'',date,balance:''}:{accountId:'',instrumentId:'',date,action:'buy',quantity:'',quote:'',fee:'0',actualTotal:'',grossDisposalProceeds:'',note:'',transactionRef:'',cashAdjustment:false};
+  return {...defaults,...prefill,...Object.fromEntries(Object.entries(row??{}).filter(([,value])=>value==null||typeof value==='boolean'||typeof value==='string'||typeof value==='number').map(([key,value])=>[key,value??'']))} as Form;
 }
 export function Editor({db,request,onClose,onSaved}:{db:Database;request:EditRequest;onClose:()=>void;onSaved:()=>void}) {
-  const [initial]=useState(()=>initialForm(request)),[form,setForm]=useState(initial),[error,setError]=useState(''),[busy,setBusy]=useState(false);
+  const {kind,row}=request;
+  const [taxHistory]=useState(() => kind === 'instruments' && row && 'id' in row
+    ? listInstrumentsWithTaxSettings(db).find(instrument => instrument.id === row.id)?.taxHistory ?? []
+    : []);
+  const [initial]=useState(()=>initialForm(request,taxHistory)),[form,setForm]=useState(initial),[error,setError]=useState(''),[busy,setBusy]=useState(false);
   const [saveId]=useState(Crypto.randomUUID),[generation]=useState(()=>datasetGeneration(db));const submitting=useRef(false);
   const theme=useTheme(),readOnly=replicaStatus(db).blocked;
   const [optionalOpen,setOptionalOpen]=useState(false);
-  const {kind,row}=request;const accounts=listRecords(db,'accounts'),instruments=listRecords(db,'instruments');
+  const [reference, setReference] = useState<'instrument-guide' | 'shared-tax-rules' | null>(null);
+  const [estimate]=useState(() => row && 'action' in row && row.action !== 'buy' ? saleTaxEstimate(db, row.id) : null);
+  const accounts=listRecords(db,'accounts'),instruments=listRecords(db,'instruments');
+  const fundTax = form.assetType === 'etf' || form.assetType === 'fund';
+  const disposal = kind === 'transactions' && form.action !== 'buy';
+  const grossDisposalProceeds = disposal ? String(form.grossDisposalProceeds).trim() || null : null;
   const account=accounts.find(a=>a.id===form.accountId);
   const eligibleCash=account?.kind==='broker'&&account.holdsCash;
   const retainedAdjustment=row&&'cashAdjustment' in row&&row.cashAdjustment&&row.accountId===form.accountId;
@@ -34,7 +65,7 @@ export function Editor({db,request,onClose,onSaved}:{db:Database;request:EditReq
   if(kind==='transactions'&&canAdjustCash&&adjustsCash){
     if(form.instrumentId&&form.date&&form.quantity&&form.quote){
       try {
-        const transaction={...form,actualTotal:form.actualTotal||null} as TransactionInput;
+        const transaction={...form,actualTotal:form.actualTotal||null,grossDisposalProceeds} as TransactionInput;
         cashPreview=previewTransactionCash(db,{...transaction,transactionId:row&&'id' in row?row.id:undefined});
       }catch(e){cashPreviewMessage=ErrorMessage(e);}
     }else cashPreviewMessage='Complete the transaction fields to preview broker cash.';
@@ -42,9 +73,13 @@ export function Editor({db,request,onClose,onSaved}:{db:Database;request:EditReq
   const title=kind==='cash'?'cash snapshot':kind==='transactions'?'transaction':kind==='accounts'?'account':'instrument';
   const dirty=JSON.stringify(initial)!==JSON.stringify(form);
   function close(){if(dirty)confirm('Discard changes?','Your unsaved changes will be lost.',onClose);else onClose();}
-  useEffect(()=>{const sub=BackHandler.addEventListener('hardwareBackPress',()=>{close();return true;});return()=>sub.remove();},[dirty]);
+  function back() {
+    if (reference) setReference(null);
+    else close();
+  }
+  useEffect(()=>{const sub=BackHandler.addEventListener('hardwareBackPress',()=>{back();return true;});return()=>sub.remove();},[dirty,reference]);
   const set=(key:string,value:string|boolean)=>setForm(f=>updateForm(f,key,value));
-  const field=(key:string,label:string,decimal=false)=><Field key={key} label={label} value={String(form[key]??'')} decimal={decimal} date={key==='date'?'required':key==='trackingStart'||key==='trackingEnd'?'optional':undefined} onChange={value=>set(key,value)}/>;
+  const field=(key:string,label:string,decimal=false)=><Field key={key} label={label} value={String(form[key]??'')} decimal={decimal} date={key==='date'||key==='taxEffectiveDate'?'required':key==='trackingStart'||key==='trackingEnd'?'optional':undefined} onChange={value=>set(key,value)}/>;
   const choice=(key:string,label:string,options:{value:string;label:string}[])=>(key==='accountId'||key==='instrumentId')?<SearchChoice label={label} value={String(form[key])} options={options} onChange={value=>set(key,value)}/>:<Choice label={label} value={String(form[key])} options={options} onChange={value=>set(key,value)}/>;
   const check=(key:string,label:string,disabled=false)=><Checkbox.Item label={label} status={form[key]?'checked':'unchecked'} disabled={disabled} onPress={()=>set(key,!form[key])} style={{minHeight:48}}/>;
   function apply(remove=false){
@@ -55,6 +90,23 @@ export function Editor({db,request,onClose,onSaved}:{db:Database;request:EditReq
       const input={...form} as Record<string,unknown>;
       const nullable=kind==='accounts'?['trackingStart','trackingEnd']:kind==='instruments'?['isin','market','defaultBrokerId','eodhdTicker','eodhdExchange']:kind==='transactions'?['actualTotal','transactionRef']:[];
       for(const key of nullable)if(input[key]==='')input[key]=null;
+      if(kind==='instruments') {
+        const fields = Object.keys(taxFields(''));
+        for (const key of fields) delete input[key];
+        const changed = !row || fields.some(key => form[key] !== initial[key]);
+        if (!remove && changed) {
+          const percentage = (value: string | boolean) => String(value).trim() ? parseDecimal(String(value)) : null;
+          const manual = form.taxMode === 'manual';
+          input.taxSetting = {
+            effectiveDate: String(form.taxEffectiveDate),
+            mode: manual ? 'manual' : 'default',
+            manualRate: manual ? percentage(form.manualRate) : null,
+            bondEligibility: form.assetType === 'bond' ? (form.bondEligibility || null) as InstrumentTaxSetting['bondEligibility'] : null,
+            qualifyingPublicDebtShare: fundTax ? percentage(form.qualifyingPublicDebtShare) : null,
+          } satisfies InstrumentTaxSetting;
+        }
+      }
+      if(kind==='transactions')input.grossDisposalProceeds=grossDisposalProceeds;
       if(row){const key='id' in row?[row.id]:[row.accountId,row.date];mutateRecord(db,kind,key,remove?undefined:input);}
       else if(kind==='accounts'||kind==='instruments')createMetadata(db,kind,input);
       else if(kind==='cash')saveBatch(db,{kind:'cash',rows:[input as any]});
@@ -62,8 +114,15 @@ export function Editor({db,request,onClose,onSaved}:{db:Database;request:EditReq
       onSaved();
     }catch(e){setError(ErrorMessage(e));}finally{submitting.current=false;setBusy(false);}
   }
+  if(reference) return <View style={[styles.grow,{backgroundColor:theme.colors.background}]}>
+    <Appbar.Header elevated={false} style={{backgroundColor:theme.colors.background}}>
+      <Appbar.BackAction accessibilityLabel="Back to instrument" onPress={back}/>
+      <Appbar.Content title={reference === 'instrument-guide' ? 'Instrument guide' : sharedTaxRules.title}/>
+    </Appbar.Header>
+    {reference === 'instrument-guide' ? <InstrumentGuide/> : <SharedTaxRules/>}
+  </View>;
   return <KeyboardAvoidingView style={[styles.grow,{backgroundColor:theme.colors.background}]} behavior={Platform.OS==='ios'?'padding':'height'}><Appbar.Header elevated={false} style={{backgroundColor:theme.colors.background}}><Appbar.BackAction onPress={close}/><Appbar.Content title={`${row?'Edit':'Add'} ${title}`}/></Appbar.Header><ScrollView keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" contentContainerStyle={styles.page}>
-    {kind==='transactions'&&<SegmentedButtons value={String(form.action)} onValueChange={value=>set('action',value)} buttons={[{value:'buy',label:'Buy',style:{minHeight:48}},{value:'sell',label:'Sell',style:{minHeight:48}},...(form.action==='redemption'?[{value:'redemption',label:'Redemption'}]:[])]} style={{marginBottom:4}}/>}
+    {kind==='transactions'&&<SegmentedButtons value={String(form.action)} onValueChange={value=>set('action',value)} buttons={[{value:'buy',label:'Buy',style:{minHeight:48}},{value:'sell',label:'Sell',style:{minHeight:48}},{value:'redemption',label:'Redemption',style:{minHeight:48}}]} style={{marginBottom:4}}/>}
     {row&&kind!=='transactions'&&<Text selectable variant="bodySmall">Record ID: {'id' in row?row.id:row.accountId+' / '+row.date}</Text>}
     {(kind==='accounts'||kind==='instruments')&&field('name','Name')}
     {kind==='accounts'&&<>
@@ -72,8 +131,40 @@ export function Editor({db,request,onClose,onSaved}:{db:Database;request:EditReq
     </>}
     {kind==='instruments'&&<>
       {field('isin','ISIN (optional)')}
-      <Choice label="Asset type" value={String(form.assetType)} options={assetTypes.map(value=>({value,label:value.toUpperCase()}))} onChange={value=>setForm(f=>({...f,assetType:value,exposure:exposuresByAssetType[value as AssetType][0]}))}/>
-      {choice('exposure','Exposure',exposuresByAssetType[form.assetType as AssetType].map(value=>({value,label:exposureLabels[value]})))}
+      <View style={{gap:4}}>
+        <Button mode="text" icon="book-open-variant-outline" textColor={theme.colors.onSurface} onPress={()=>{Keyboard.dismiss();setReference('instrument-guide');}} style={{alignSelf:'flex-start'}} contentStyle={{minHeight:48}}>Instrument guide</Button>
+        <SearchChoice label="Asset type" value={String(form.assetType)} options={assetTypes.map(value=>({value,label:assetTypeLabels[value]}))} onChange={value=>setForm(current=>{
+          const exposures=exposuresByAssetType[value as AssetType];
+          return {...current,assetType:value,exposure:exposures.includes(current.exposure as Exposure)?current.exposure:exposures[0]};
+        })}/>
+      </View>
+      <SearchChoice label="Exposure" value={String(form.exposure)} options={exposuresByAssetType[form.assetType as AssetType].map(value=>({value,label:exposureLabels[value]}))} onChange={value=>set('exposure',value)}/>
+      <View style={styles.section}>
+        <Text variant="titleMedium" accessibilityRole="header">Disposal tax</Text>
+        <Notice>Vault In Time uses this setting to estimate tax on gains when you sell an instrument or it is redeemed. Record dividends and coupons separately as net income.</Notice>
+        <Button mode="text" icon="percent-outline" textColor={theme.colors.onSurface} onPress={()=>{Keyboard.dismiss();setReference('shared-tax-rules');}} style={{alignSelf:'flex-start'}} contentStyle={{minHeight:48}}>{sharedTaxRules.title}</Button>
+        {choice('taxMode','Tax treatment',[{value:'default',label:'Use default tax rules'},{value:'manual',label:'Set tax manually'}])}
+        {form.taxMode==='manual'
+          ? <>{field('manualRate','Manual tax rate (%)',true)}<Notice>Leave the rate blank if it is unknown.</Notice></>
+          : <>
+            {form.assetType==='bond'&&choice('bondEligibility','Bond tax eligibility',[
+              {value:'',label:'Unknown'},{value:'qualifying',label:'Qualifies for the reduced rate'},{value:'standard',label:'Standard rate'},
+            ])}
+            {fundTax&&<>{field('qualifyingPublicDebtShare','Qualifying public-debt share (%)',true)}<Notice>Enter the reported share if the Italian default fund rule applies. Enter 0 for a reported zero share. Leave it blank if unknown. Use manual tax for other funds.</Notice></>}
+            {['certificate','etc','etn'].includes(String(form.assetType))&&<Notice>Set tax manually to estimate tax for this asset type.</Notice>}
+          </>}
+        {field('taxEffectiveDate','Tax effective date')}
+        {taxHistory.length>0&&<>
+          <Text variant="labelLarge">Saved tax settings</Text>
+          {taxHistory.slice().reverse().map(setting=><Button
+            key={setting.effectiveDate}
+            mode="outlined"
+            contentStyle={{minHeight:48}}
+            labelStyle={{flexShrink:1}}
+            onPress={()=>setForm(current=>({...current,...taxFields(setting.effectiveDate,setting)}))}
+          >{setting.effectiveDate} · {setting.mode==='default'?'Default tax rules':setting.manualRate===null?'Manual rate missing':`Manual rate ${setting.manualRate}%`}</Button>)}
+        </>}
+      </View>
       {choice('quotation','Quotation convention',[{value:'per-unit',label:'Money per unit'},{value:'percentage',label:'Percentage of nominal amount'}])}
       {field('market','Market (optional description)')}{choice('defaultBrokerId','Default broker (optional)',[{value:'',label:'None'},...accounts.filter(a=>a.kind==='broker').map(a=>({value:a.id,label:a.name}))])}
       {field('eodhdTicker','EODHD ticker (optional)')}{field('eodhdExchange','EODHD exchange (optional)')}
@@ -90,6 +181,19 @@ export function Editor({db,request,onClose,onSaved}:{db:Database;request:EditReq
       {field('quote',instruments.find(i=>i.id===form.instrumentId)?.quotation==='percentage'?'Price (% of nominal amount)':'Unit price (EUR)',true)}
       {field('date','Transaction date (YYYY-MM-DD)')}
       {choice('accountId','Account',accounts.map(a=>({value:a.id,label:a.name})))}
+      {estimate&&<View style={styles.section}>
+        <Text variant="titleMedium" accessibilityRole="header">Estimated disposal tax</Text>
+        {estimate.missingInput
+          ? <Notice>{estimate.missingInput}</Notice>
+          : <Text variant="titleMedium" selectable>{money(estimate.estimatedTax)}</Text>}
+        {estimate.taxableGain!==null&&<Text selectable>Taxable gain {money(estimate.taxableGain)}</Text>}
+        {estimate.grossProceeds!==null&&<Text selectable>Disposal proceeds before withholding {money(estimate.grossProceeds)}</Text>}
+        {estimate.actualSettlement!==null&&<Text selectable>Actual settlement total {money(estimate.actualSettlement)}</Text>}
+      </View>}
+      {disposal&&<View>
+        {field('grossDisposalProceeds','Disposal proceeds before withholding (EUR)',true)}
+        <Notice>Enter the amount before fees and any tax withheld. Use principal proceeds for a combined bond redemption.</Notice>
+      </View>}
       <View>
         {check('cashAdjustment','Adjust broker cash',busy||readOnly||(!canAdjustCash&&!adjustsCash))}
         <Text variant="bodySmall">{eligibleCash

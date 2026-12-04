@@ -1,7 +1,7 @@
 import { test, expect } from "./fixtures.ts";
 import { openApp, seed } from "./helpers.ts";
 
-test("instrument CSV previews and saves a default broker from its optional column", async ({ page, request }) => {
+test("instrument CSV previews and saves a default broker and a blank manual tax rate", async ({ page, request }) => {
  const { a } = await seed(request, "csv-default-broker");
  await openApp(page); await page.getByRole("button", { name: "Import", exact: true }).click();
  await expect(page.getByRole("heading", { name: "Import", exact: true })).toBeVisible();
@@ -10,12 +10,21 @@ test("instrument CSV previews and saves a default broker from its optional colum
  const guide = page.getByRole("table", { name: "CSV column guide" }).getByRole("row").filter({ hasText: "default_broker" });
  await expect(guide).toContainText("Optional"); await expect(guide).toContainText("broker account name or ID");
  await page.getByLabel("CSV file").setInputFiles({ name: "instruments.csv", mimeType: "text/csv", buffer: Buffer.from(`name,asset_type,quotation,default_broker\nCSV assigned ETF,etf,per-unit,${a.id}`) });
+ await page.getByLabel("Tax treatment for new instruments").selectOption("manual");
  await page.getByRole("button", { name: "Preview", exact: true }).click();
  await expect(page.getByRole("table", { name: "Import preview" })).toContainText(`Default broker: ${a.name}`);
+ await expect(page.getByText(/New instruments use manual tax with a blank rate from/)).toBeVisible();
+ await page.getByLabel("Tax treatment for new instruments").selectOption("default");
+ await expect(page.getByRole("button", { name: "Save import" })).toBeDisabled();
+ await page.getByLabel("Tax treatment for new instruments").selectOption("manual");
+ await page.getByRole("button", { name: "Preview", exact: true }).click();
  await page.getByRole("button", { name: "Save import" }).click();
  await expect(page.getByRole("status")).toContainText("Created 1");
  const instruments = await (await request.get("/api/instruments")).json();
- expect(instruments.find((i: any) => i.name === "CSV assigned ETF").defaultBrokerId).toBe(a.id);
+ expect(instruments.find((i: any) => i.name === "CSV assigned ETF")).toMatchObject({
+  defaultBrokerId: a.id,
+  taxHistory: [{ mode: "manual", manualRate: null }],
+ });
  await page.getByRole("button", { name: "Accounts & instruments", exact: true }).click();
  await expect(page.getByRole("row").filter({ hasText: "CSV assigned ETF" })).toContainText(a.name);
 });
@@ -148,7 +157,9 @@ test("transaction imports supply prices while reports remain incomplete until ca
  await run("instruments", `name,asset_type,quotation\n${instrument},fund,per-unit`);
  await run("transactions", `date,account,instrument,action,quantity,quote\n2024-01-01,${account},${instrument},buy,1,2`);
  const instruments = await (await request.get("/api/instruments")).json();
- const instrumentId = instruments.find((i: any) => i.name === instrument).id;
+ const imported = instruments.find((i: any) => i.name === instrument);
+ expect(imported.taxHistory).toMatchObject([{ mode: "default", manualRate: null }]);
+ const instrumentId = imported.id;
  expect(await (await request.get("/api/prices?instrumentId=" + instrumentId)).json()).toEqual([{ instrumentId, date: "2024-01-01", quote: "2" }]);
  await page.getByRole("button", { name: "Reports", exact: true }).click(); await expect(page.getByText(/incomplete/i).first()).toBeVisible();
  await page.getByRole("button", { name: "Import", exact: true }).click();

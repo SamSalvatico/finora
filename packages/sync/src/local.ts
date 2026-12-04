@@ -34,7 +34,7 @@ export function initializeReplica(db: Database) {
     const meta = db
       .prepare("SELECT version FROM sync_meta WHERE singleton=1")
       .get() as { version: number } | undefined;
-    if (meta && meta.version !== 1 && meta.version !== 2)
+    if (meta && meta.version !== 1 && meta.version !== 2 && meta.version !== 3)
       throw new Error(
         "Sync database uses an unsupported version. Update the application.",
       );
@@ -45,9 +45,14 @@ export function initializeReplica(db: Database) {
       CREATE TABLE IF NOT EXISTS sync_actor(singleton INTEGER PRIMARY KEY CHECK(singleton=1),id TEXT NOT NULL DEFAULT (lower(hex(randomblob(16)))),next_sequence INTEGER NOT NULL DEFAULT 1) STRICT;
       INSERT OR IGNORE INTO sync_actor(singleton) VALUES(1);
       CREATE TABLE IF NOT EXISTS sync_batches(seq INTEGER PRIMARY KEY AUTOINCREMENT,id TEXT NOT NULL UNIQUE,body_json TEXT NOT NULL,remote_id TEXT,envelope_json TEXT,uploaded INTEGER NOT NULL DEFAULT 0 CHECK(uploaded IN(0,1)),is_local INTEGER NOT NULL DEFAULT 1 CHECK(is_local IN(0,1))) STRICT;`);
+    if (meta && meta.version < 3) {
+      // Existing transaction capture triggers need the new proceeds column.
+      for (const operation of ["insert", "update", "delete"])
+        db.exec("DROP TRIGGER IF EXISTS sync_capture_transactions_" + operation);
+    }
     installJournal(db);
     db.prepare(
-      "INSERT INTO sync_meta VALUES(1,2) ON CONFLICT(singleton) DO UPDATE SET version=excluded.version",
+      "INSERT INTO sync_meta VALUES(1,3) ON CONFLICT(singleton) DO UPDATE SET version=excluded.version",
     ).run();
   }).immediate();
 }

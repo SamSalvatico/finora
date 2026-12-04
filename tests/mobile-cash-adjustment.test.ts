@@ -4,8 +4,9 @@ import { readFileSync, realpathSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { test } from 'node:test';
 import { openDatabase } from '@financial-life/data/node/db';
-import { listRecords, mutateRecord, saveBatch, saveManualTransaction } from '@financial-life/data/portable/records';
+import { createMetadata, listInstrumentsWithTaxSettings, listRecords, mutateRecord, saveBatch, saveManualTransaction } from '@financial-life/data/portable/records';
 import { listCashAdjustments } from '@financial-life/data/portable/cash';
+import { updateTaxResidence } from '@financial-life/data/portable/sale-tax';
 import { Decimal } from '@financial-life/domain/finance';
 import { seedImportDatabase } from './fixtures/imports.ts';
 import { updateForm } from '../apps/mobile/src/forms.ts';
@@ -18,19 +19,14 @@ const { act, create } = mobileRequire('react-test-renderer');
 const { transformSync } = expoRequire('@babel/core');
 (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
 
-test('the mobile sale editor offers a net cash adjustment with optional fields collapsed', async t => {
-  const db = openDatabase(':memory:');
-  t.after(() => db.close());
-  mobileRequire('@financial-life/sync/local').initializeReplica(db);
-  const { account, instrument } = seedImportDatabase(db);
-  const trade = { accountId: account.id, instrumentId: instrument.id, quantity: '1', fee: '0', actualTotal: null };
-  saveBatch(db, { kind: 'cash', rows: [{ accountId: account.id, date: '2026-11-01', balance: '500' }] });
-  saveManualTransaction(db, { ...trade, date: '2026-11-01', action: 'buy', quote: '80' });
-  const row = saveManualTransaction(db, { ...trade, date: '2026-11-02', action: 'sell', quote: '100', fee: '5' });
-
+function loadEditor(onBack?: (handler: () => boolean) => void) {
   const modules: Record<string, unknown> = {
     'react-native': {
-      BackHandler: { addEventListener: () => ({ remove() {} }) },
+      BackHandler: { addEventListener: (_event: string, handler: () => boolean) => {
+        onBack?.(handler);
+        return { remove() {} };
+      } },
+      Keyboard: { dismiss() {} },
       View: 'View', KeyboardAvoidingView: 'KeyboardAvoidingView', Platform: { OS: 'android' }, ScrollView: 'ScrollView',
     },
     'react-native-paper': {
@@ -45,6 +41,8 @@ test('the mobile sale editor offers a net cash adjustment with optional fields c
     },
     '../storage': { today: () => '2026-11-02' },
     '../forms': { updateForm },
+    './InstrumentGuide': { InstrumentGuide: 'GuideScreen' },
+    './SharedTaxRules': { SharedTaxRules: 'SharedTaxRulesScreen' },
   };
   const { code } = transformSync(readFileSync(editorFile, 'utf8'), {
     filename: editorFile.pathname, configFile: false, babelrc: false,
@@ -54,9 +52,21 @@ test('the mobile sale editor offers a net cash adjustment with optional fields c
   });
   const exports: any = {};
   new Function('require', 'exports', code)((name: string) => modules[name] ?? mobileRequire(name), exports);
+  return exports.Editor;
+}
 
+test('the mobile sale editor offers a net cash adjustment with optional fields collapsed', async t => {
+  const db = openDatabase(':memory:');
+  t.after(() => db.close());
+  mobileRequire('@financial-life/sync/local').initializeReplica(db);
+  const { account, instrument } = seedImportDatabase(db);
+  const trade = { accountId: account.id, instrumentId: instrument.id, quantity: '1', fee: '0', actualTotal: null };
+  saveBatch(db, { kind: 'cash', rows: [{ accountId: account.id, date: '2026-11-01', balance: '500' }] });
+  saveManualTransaction(db, { ...trade, date: '2026-11-01', action: 'buy', quote: '80' });
+  const row = saveManualTransaction(db, { ...trade, date: '2026-11-02', action: 'sell', quote: '100', fee: '5' });
+  const Editor = loadEditor();
   let tree: any;
-  await act(async () => { tree = create(React.createElement(exports.Editor, { db, request: { kind: 'transactions', row }, onSaved() {} })); });
+  await act(async () => { tree = create(React.createElement(Editor, { db, request: { kind: 'transactions', row }, onSaved() {} })); });
   try {
     const cashCheckbox = () => tree.root.findAllByType('Checkbox').find((item: any) => item.props.label === 'Adjust broker cash');
     const choice = cashCheckbox();
@@ -75,12 +85,82 @@ test('the mobile sale editor offers a net cash adjustment with optional fields c
 
     mutateRecord(db, 'accounts', [account.id], { holdsCash: false });
     const savedSale = listRecords(db, 'transactions').find(trade => trade.id === row.id);
-    await act(async () => tree.update(React.createElement(exports.Editor, { db, request: { kind: 'transactions', row: savedSale }, key: 'correction' })));
+    await act(async () => tree.update(React.createElement(Editor, { db, request: { kind: 'transactions', row: savedSale }, key: 'correction' })));
     assert.equal(cashCheckbox().props.status, 'checked');
     await act(async () => cashCheckbox().props.onPress());
     assert.equal(Boolean(cashCheckbox().props.disabled), false, 'A saved adjustment can be restored while correcting its original trade');
     await act(async () => cashCheckbox().props.onPress());
     assert.match(JSON.stringify(tree.toJSON()), /595\.00 EUR/);
+  } finally {
+    await act(async () => tree.unmount());
+  }
+});
+
+test('the mobile instrument form retains a dated zero manual rate when returning from both guides', async t => {
+  const db = openDatabase(':memory:');
+  t.after(() => db.close());
+  mobileRequire('@financial-life/sync/local').initializeReplica(db);
+  let back: (() => boolean) | undefined;
+  const Editor = loadEditor(handler => { back = handler; });
+  let tree: any;
+  await act(async () => { tree = create(React.createElement(Editor, { db, request: { kind: 'instruments' }, onSaved() {} })); });
+  const field = (label: string) => tree.root.findAllByType('Field').find((item: any) => item.props.label === label);
+  const button = (label: string) => tree.root.findAllByType('Button').find((item: any) => React.Children.toArray(item.props.children).join('') === label);
+  try {
+    const taxChoice = tree.root.findAllByType('Choice').find((item: any) => item.props.label === 'Tax treatment');
+    assert.ok(taxChoice, 'The instrument form offers a tax choice');
+    assert.equal(taxChoice.props.value, 'default');
+    await act(async () => field('Name').props.onChange('My instrument'));
+    await act(async () => field('Qualifying public-debt share (%)').props.onChange('35'));
+    await act(async () => taxChoice.props.onChange('manual'));
+    await act(async () => field('Manual tax rate (%)').props.onChange('0'));
+    await act(async () => field('Tax effective date').props.onChange('2026-01-03'));
+    await act(async () => button('Instrument guide').props.onPress());
+    assert.equal(tree.root.findAllByType('GuideScreen').length, 1);
+    await act(async () => assert.equal(back?.(), true));
+    const taxRules = button('Shared tax rules');
+    assert.ok(taxRules);
+    await act(async () => taxRules.props.onPress());
+    assert.equal(tree.root.findAllByType('SharedTaxRulesScreen').length, 1);
+    await act(async () => assert.equal(back?.(), true));
+    assert.equal(field('Name').props.value, 'My instrument');
+    assert.equal(field('Manual tax rate (%)').props.value, '0');
+    assert.equal(field('Tax effective date').props.value, '2026-01-03');
+    await act(async () => button('Save instrument').props.onPress());
+    assert.deepEqual(listInstrumentsWithTaxSettings(db).find(row => row.name === 'My instrument')?.taxHistory, [{
+      effectiveDate: '2026-01-03', mode: 'manual', manualRate: '0', bondEligibility: null, qualifyingPublicDebtShare: '35',
+    }]);
+  } finally {
+    await act(async () => tree.unmount());
+  }
+});
+
+test('the mobile redemption editor explains missing pre-withholding proceeds and shows the saved estimate after correction', async t => {
+  const db = openDatabase(':memory:');
+  t.after(() => db.close());
+  mobileRequire('@financial-life/sync/local').initializeReplica(db);
+  const { account } = seedImportDatabase(db);
+  const instrument = createMetadata(db, 'instruments', { name: 'Stock', assetType: 'stock', quotation: 'per-unit' });
+  updateTaxResidence(db, { country: 'IT' });
+  const trade = { accountId: account.id, instrumentId: instrument.id, quantity: '1', fee: '0' };
+  saveManualTransaction(db, { ...trade, date: '2026-11-01', action: 'buy', quote: '80', actualTotal: null });
+  const row = saveManualTransaction(db, { ...trade, date: '2026-11-02', action: 'redemption', quote: '100', fee: '5', actualTotal: '91.10' });
+  const Editor = loadEditor();
+  let tree: any;
+  await act(async () => { tree = create(React.createElement(Editor, { db, request: { kind: 'transactions', row }, onSaved() {} })); });
+  try {
+    assert.match(JSON.stringify(tree.toJSON()), /Enter disposal proceeds before withholding and fees/);
+    const gross = tree.root.findAllByType('Field').find((item: any) => item.props.label === 'Disposal proceeds before withholding (EUR)');
+    await act(async () => gross.props.onChange('100'));
+    const save = tree.root.findAllByType('Button').find((item: any) => React.Children.toArray(item.props.children).join('') === 'Save transaction');
+    await act(async () => save.props.onPress());
+    const saved = listRecords(db, 'transactions').find(trade => trade.id === row.id);
+    assert.equal(saved?.grossDisposalProceeds, '100');
+    assert.equal(saved?.actualTotal, '91.10');
+    await act(async () => tree.update(React.createElement(Editor, { db, request: { kind: 'transactions', row: saved }, key: 'correction' })));
+    const estimate = JSON.stringify(tree.toJSON());
+    assert.match(estimate, /3\.90 EUR/);
+    assert.match(estimate, /91\.10 EUR/);
   } finally {
     await act(async () => tree.unmount());
   }

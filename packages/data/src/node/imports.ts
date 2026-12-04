@@ -6,6 +6,7 @@ import { createHash } from "node:crypto";
 import { DomainError } from "@financial-life/domain/contracts";
 import type { Account, Instrument, EntryKind, EntryRow, Transaction, TransactionInput, RowError } from "@financial-life/domain/contracts";
 import type { ImportReviewRequest, ImportCommitRequest, ImportResult, ImportPreview, ImportPreviewRow } from "@financial-life/domain/imports";
+import type { InstrumentTaxSetting } from "@financial-life/domain/sale-tax";
 import { parseImportCsv } from "./csv.ts";
 import { listRecords, normalizeEntryRow, normalizeMetadata, transactionSignature, validateBatch, saveBatch, createMetadata, mutateRecord } from "./records.ts";
 import { Decimal } from "@financial-life/domain/finance";
@@ -15,6 +16,13 @@ const equalNumber = (a: string, b: string) => new Decimal(a).eq(new Decimal(b));
 const fail = (message: string, field?: string): never => { throw new DomainError(message, 422, [{ message, field }]); };
 
 export function prepareImport(db: Database.Database, request: ImportReviewRequest): { preview: ImportPreview; createRows: Record<string, unknown>[]; updateRows: { id: string; patch: Record<string, unknown> }[] } {
+ if (request.instrumentTaxMode !== undefined && (request.kind !== "instruments" || !["default", "manual"].includes(request.instrumentTaxMode))) {
+  fail("Choose a tax treatment for an Instruments CSV import", "instrumentTaxMode");
+ }
+ const taxSetting: InstrumentTaxSetting | undefined = request.kind === "instruments" ? {
+  effectiveDate: new Date().toLocaleDateString("en-CA"), mode: request.instrumentTaxMode ?? "default", manualRate: null,
+  bondEligibility: null, qualifyingPublicDebtShare: null,
+ } : undefined;
  const parsed = parseImportCsv(request), errors: RowError[] = [...parsed.errors], rows: ImportPreviewRow[] = [], createRows: Record<string, unknown>[] = [];
  const accounts = listRecords(db, "accounts"), instruments = listRecords(db, "instruments"), transactions = listRecords(db, "transactions"), cash = listRecords(db, "cash"), prices = listRecords(db, "prices");
  const incomes = request.kind === "income" ? listIncome(db) : [];
@@ -53,7 +61,7 @@ export function prepareImport(db: Database.Database, request: ImportReviewReques
      if (kind === "instruments") for (const field of ["market", "eodhdTicker", "eodhdExchange"]) if (normalized[field] !== match[field]) patch[field] = normalized[field];
      if (Object.keys(patch).length && String(match.id).startsWith("pending-")) fail("Conflicting metadata for an instrument in this file");
      if (Object.keys(patch).length) { updateRows.push({id:match.id,patch}); Object.assign(match,patch); view.disposition = "update"; } else view.disposition = "skip";
-    } else { metadata.push(normalized); const { id, ...creation } = normalized; createRows.push(creation); }
+    } else { metadata.push(normalized); const { id, ...creation } = normalized; createRows.push(taxSetting ? { ...creation, taxSetting } : creation); }
    } else {
     const kind = request.kind;
     const a = kind !== "prices" ? resolve(v.account, accounts, "account") : undefined;
@@ -107,13 +115,17 @@ export function prepareImport(db: Database.Database, request: ImportReviewReques
  const created = rows.filter(r => r.disposition === "create").length, skipped = rows.filter(r => r.disposition === "skip").length;
  const updated = rows.filter(r => r.disposition === "update").length;
  const preview: ImportPreview = { ...(updated ? {updated} : {}), kind: request.kind, rows, errors, created, skipped, canSave: !errors.length && !rows.some(r => r.disposition === "duplicate" || r.disposition === "error"), reviewToken: "" };
- preview.reviewToken = hash([datasetGeneration(db), request.kind, request.csv, Object.entries(request.choices ?? {}).sort(), rows, errors, accounts, instruments, transactions, cash, prices, incomes]);
+ if (taxSetting) {
+  preview.instrumentTaxMode = taxSetting.mode;
+  preview.instrumentTaxEffectiveDate = taxSetting.effectiveDate;
+ }
+ preview.reviewToken = hash([datasetGeneration(db), request.kind, request.csv, Object.entries(request.choices ?? {}).sort(), rows, errors, accounts, instruments, transactions, cash, prices, incomes, ...(taxSetting ? [taxSetting] : [])]);
  return { preview, createRows, updateRows };
 }
 export function previewImport(db: Database.Database, request: ImportReviewRequest): ImportPreview { return prepareImport(db, request).preview; }
 
 export function commitImport(db: Database.Database, request: ImportCommitRequest): ImportResult {
- const fingerprint = hash([request.kind, request.csv, Object.entries(request.choices ?? {}).sort(([a], [b]) => a.localeCompare(b))]);
+ const fingerprint = hash([request.kind, request.csv, Object.entries(request.choices ?? {}).sort(([a], [b]) => a.localeCompare(b)), ...(request.instrumentTaxMode === undefined ? [] : [request.instrumentTaxMode])]);
  return db.transaction(() => {
   const receipt = db.prepare("SELECT fingerprint, result FROM import_receipts WHERE id=?").get(request.importId) as { fingerprint: string; result: string } | undefined;
   if (receipt) {

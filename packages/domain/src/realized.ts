@@ -1,5 +1,6 @@
 import type { Action, AssetType, Holding, Instrument, Transaction } from "./contracts.ts";
 import type { Income } from "./income.ts";
+import type { SaleTaxEstimate } from "./sale-tax.ts";
 
 export type RealizedAmounts = {
   netProceeds: string;
@@ -44,5 +45,6 @@ export type InstrumentReport = {
     gainBeforeSaleFeesPercentage: string | null;
     estimatedAfterTaxGain: string | null;
     estimatedAfterTaxGainPercentage: string | null;
+    estimate: SaleTaxEstimate;
   })[];
 };

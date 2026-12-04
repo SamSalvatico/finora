@@ -2,6 +2,8 @@ import assert from 'node:assert/strict';
 import { readFileSync, realpathSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { test } from 'node:test';
+import { openDatabase } from '@financial-life/data/node/db';
+import * as disposalTax from '@financial-life/data/portable/sale-tax';
 import { scheduleAutomaticSync } from '../packages/sync/src/automatic.ts';
 import * as syncPresentation from '../packages/sync/src/presentation.ts';
 
@@ -13,7 +15,10 @@ const { act, create } = mobileRequire('react-test-renderer');
 const { transformSync } = expoRequire('@babel/core');
 (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
 
-test('phone Settings leads to Drive sync and file transfer and supports Back', async () => {
+test('phone Settings opens both guides, declares tax residence, and supports Back', async t => {
+  const db = openDatabase(':memory:');
+  t.after(() => db.close());
+  mobileRequire('@financial-life/sync/local').initializeReplica(db);
   let hardwareBack: (() => boolean) | undefined;
   let automaticSync = true;
   const sync = {
@@ -31,7 +36,7 @@ test('phone Settings leads to Drive sync and file transfer and supports Back', a
         hardwareBack = handler;
         return { remove() { hardwareBack = undefined; } };
       } },
-      Image: 'Image', StatusBar: 'StatusBar', View: 'View',
+      Image: 'Image', StatusBar: 'StatusBar', View: 'View', Linking: { openURL() {} },
       useColorScheme: () => 'light', useWindowDimensions: () => ({ width: 360 }),
     },
     'react-native-paper': {
@@ -49,9 +54,14 @@ test('phone Settings leads to Drive sync and file transfer and supports Back', a
     '@expo/vector-icons/MaterialCommunityIcons': 'Icon',
     '@financial-life/sync/automatic': { scheduleAutomaticSync },
     '@financial-life/sync/presentation': syncPresentation,
+    '@financial-life/sync/access': mobileRequire('@financial-life/sync/access'),
+    '@financial-life/data/portable/sale-tax': disposalTax,
+    '@financial-life/domain/instrument-guide': mobileRequire('@financial-life/domain/instrument-guide'),
+    '@financial-life/domain/input': mobileRequire('@financial-life/domain/input'),
+    '@financial-life/domain/sale-tax': mobileRequire('@financial-life/domain/sale-tax'),
     './src/storage': { readConfiguration: () => ({}) },
     './src/sync/runtime': {
-      openCompanionDatabase: () => ({}), mobileSync: () => sync,
+      openCompanionDatabase: () => db, mobileSync: () => sync,
     },
     './src/components': { Page: 'Page', Section: 'Section', Notice: 'Notice', styles: { grow: { flex: 1 } } },
     './src/theme': { ledgerTheme: () => ({}), signal: { graphite: '#20232B', navigationText: '#CDD1DA' } },
@@ -71,7 +81,7 @@ test('phone Settings leads to Drive sync and file transfer and supports Back', a
     });
     const exports: any = {};
     new Function('require', 'exports', code)((name: string) => {
-      if (name === './src/screens/Settings') return load(new URL('./src/screens/Settings.tsx', appFile));
+      if (['./src/screens/Settings', './src/screens/InstrumentGuide', './src/screens/SharedTaxRules'].includes(name)) return load(new URL(name + '.tsx', appFile));
       const aliases: Record<string, string> = {
         '../components': './src/components', '../AppUnlock': './src/AppUnlock',
         '../sync/runtime': './src/sync/runtime', '../transfer': './src/transfer',
@@ -118,6 +128,35 @@ test('phone Settings leads to Drive sync and file transfer and supports Back', a
     assert.equal(tree.root.findAllByType('TransferScreen').length, 1);
     await act(async () => { tree.root.findByType('BackAction').props.onPress(); });
     assert.ok(setting('App unlock'));
+
+    await act(async () => { row('Instrument guide').props.onPress(); });
+    assert.equal(title(), 'Instrument guide');
+    const exampleLinks = tree.root.findAllByType('Button').filter((item: any) => item.props.accessibilityRole === 'link');
+    assert.ok(exampleLinks.length >= 7);
+    assert.match(JSON.stringify(tree.toJSON()), /DE000A28M8D0/);
+    await act(async () => assert.equal(hardwareBack?.(), true));
+    assert.ok(setting('App unlock'));
+
+    const rules = row('Shared tax rules');
+    assert.ok(rules);
+    await act(async () => { rules.props.onPress(); });
+    assert.equal(title(), 'Shared tax rules');
+    const ruleContent = JSON.stringify(tree.toJSON());
+    assert.match(ruleContent, /12\.5%/);
+    assert.match(ruleContent, /48\.08%/);
+    await act(async () => assert.equal(hardwareBack?.(), true));
+    assert.ok(setting('App unlock'));
+
+    await act(async () => { row('Tax residence').props.onPress(); });
+    assert.equal(title(), 'Tax residence');
+    assert.equal(disposalTax.taxResidence(db).country, null);
+    const declare = tree.root.findAllByType('Button').find((item: any) => item.props.children === 'Declare Italy as tax residence');
+    await act(async () => declare.props.onPress());
+    assert.equal(disposalTax.taxResidence(db).country, 'IT');
+    const clear = tree.root.findAllByType('Button').find((item: any) => item.props.children === 'Clear tax residence');
+    await act(async () => clear.props.onPress());
+    assert.equal(disposalTax.taxResidence(db).country, null);
+    await act(async () => assert.equal(hardwareBack?.(), true));
 
     await act(async () => { bar.props.onTabPress({ route: routes[0] }); });
     assert.equal(tree.root.findAllByType('Header').length, 0);

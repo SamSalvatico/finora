@@ -6,7 +6,8 @@ const decimal = {
   pattern: "^-?\\d+(?:\\.\\d+)?$",
   maxLength: 1000,
 };
-export const optionalSaleTaxRate = { anyOf: [{ ...decimal, pattern: "^\\d+(?:\\.\\d+)?$" }, { type: "null" }] };
+const optionalNonnegativeDecimal = { anyOf: [{ ...decimal, pattern: "^\\d+(?:\\.\\d+)?$" }, { type: "null" }] };
+export const optionalSaleTaxRate = optionalNonnegativeDecimal;
 export const day = { type: "string", pattern: "^\\d{4}-\\d{2}-\\d{2}$" };
 const nullableDay = { anyOf: [day, { type: "null" }] };
 const fields = {
@@ -30,6 +31,18 @@ const fields = {
     eodhdExchange: { anyOf: [text, { type: "null" }] },
     eodhdQuotationConfirmed: { type: "boolean" },
     saleTaxRateOverride: optionalSaleTaxRate,
+    taxSetting: {
+      type: "object",
+      properties: {
+        effectiveDate: day,
+        mode: { type: "string", enum: ["default", "manual"] },
+        manualRate: optionalSaleTaxRate,
+        bondEligibility: { enum: ["qualifying", "standard", null] },
+        qualifyingPublicDebtShare: optionalSaleTaxRate,
+      },
+      required: ["effectiveDate", "mode"],
+      additionalProperties: false,
+    },
   },
   transactions: {
     cashAdjustment: { type: "boolean" },
@@ -42,6 +55,7 @@ const fields = {
     quote: decimal,
     fee: decimal,
     actualTotal: { anyOf: [decimal, { type: "null" }] },
+    grossDisposalProceeds: optionalNonnegativeDecimal,
     note: { type: "string", maxLength: 10000 },
     transactionRef: { anyOf: [{ type: "string", maxLength: 1000 }, { type: "null" }] },
   },
@@ -89,6 +103,7 @@ export const batchSchema = {
 const importProperties = {
   kind: { type: "string", enum: ["accounts", "instruments", "cash", "transactions", "prices", "income"] },
   csv: { type: "string" },
+  instrumentTaxMode: { type: "string", enum: ["default", "manual"] },
   choices: { type: "object", maxProperties: 300, additionalProperties: { type: "string", enum: ["keep", "skip"] } },
 };
 export const importSchema = (commit: boolean) => ({

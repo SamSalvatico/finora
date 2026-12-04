@@ -2,7 +2,7 @@ import type { FastifyInstance } from "fastify";
 import type Database from "better-sqlite3";
 import { DomainError, assetTypes as supportedAssetTypes } from "@financial-life/domain/contracts";
 import type { AssetType, ReportFilter } from "@financial-life/domain/contracts";
-import { createMetadata, listRecords, mutateRecord, saveBatch, saveManualTransaction } from "@financial-life/data/node/records";
+import { createMetadata, listInstrumentsWithTaxSettings, listRecords, mutateRecord, saveBatch, saveManualTransaction } from "@financial-life/data/node/records";
 import { saleTaxRateOverrides } from "@financial-life/data/portable/sale-tax";
 import type { Collection } from "@financial-life/data/node/records";
 import { rowSchema } from "./route-schemas.ts";
@@ -22,7 +22,7 @@ export function collectionRoutes(app: FastifyInstance, db: Database.Database, ki
   app.get(path, async (request) => {
     if (kind === "instruments") {
       const rates = saleTaxRateOverrides(db);
-      return listRecords(db, "instruments").map(instrument => ({ ...instrument, saleTaxRateOverride: rates.get(instrument.id) }));
+      return listInstrumentsWithTaxSettings(db).map(instrument => ({ ...instrument, saleTaxRateOverride: rates.get(instrument.id) }));
     }
     const query = request.query as Record<string, string>;
     return listRecords(db, kind).filter(

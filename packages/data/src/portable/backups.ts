@@ -2,7 +2,7 @@ import { bondCalendar } from './bonds.ts';
 import { validateSavedEvidence } from './backup-evidence.ts';
 import type { Database } from "../database.ts";
 import { randomUUID, sha256 } from "./crypto.ts";
-import { DomainError } from '@financial-life/domain/contracts';
+import { assetTypes, DomainError } from '@financial-life/domain/contracts';
 import type { BackupConfiguration, BackupRow, BackupSummary, BackupStatus, PortableBackup, RestoreOperation, RestorePreview } from '../backups.ts';
 import { parseDate } from '@financial-life/domain/input';
 import { checkHistories, listRecords, normalizeEntryRow, normalizeMetadata } from './records.ts';
@@ -15,7 +15,8 @@ import { reviewStatusLabels } from '@financial-life/domain/reviews';
 import { monthlyReview } from './reviews.ts';
 const legacyTables = ['accounts','instruments','transactions','prices','cash_snapshots','import_receipts','eodhd_results','eodhd_receipts','cash_adjustments','manual_save_receipts','income','allocation_configuration','bond_payments','bond_receipts','bond_actual_links','monthly_reviews','review_accounts','review_checks','review_versions','review_dependencies'] as const;
 const saleTaxTables = ['sale_tax_default_rates', 'sale_tax_instrument_overrides'] as const;
-export const portableTables = [...legacyTables, ...saleTaxTables] as const;
+const disposalTaxTables = ['instrument_tax_settings', 'tax_residence'] as const;
+export const portableTables = [...legacyTables, ...saleTaxTables, ...disposalTaxTables] as const;
 const fail=(message:string):never=>{throw new DomainError('Backup: '+message,422,undefined,'invalid_backup');};
 function object(value:unknown):Record<string,any>{if(!value||typeof value!=='object'||Array.isArray(value))return fail('expected an object');return value as Record<string,any>;}
 function canonical(value:unknown):string {if(value===null||typeof value!=='object')return JSON.stringify(value);if(Array.isArray(value))return '['+value.map(canonical).join(',')+']';return '{'+Object.keys(value).sort().map(k=>JSON.stringify(k)+':'+canonical((value as any)[k])).join(',')+'}';}
@@ -37,8 +38,8 @@ const hash=(v:unknown)=>sha256(canonical(v));
 function rows(db:Database){return Object.fromEntries(portableTables.map(t=>{const columns=db.pragma(`table_info(${t})`) as {name:string}[];return [t,db.prepare(`SELECT * FROM ${t} ORDER BY ${columns.map(c=>c.name).join(',')}`).all() as BackupRow[]];}));}
 function summary(b:PortableBackup):BackupSummary{return {createdAt:b.createdAt,applicationVersion:b.applicationVersion,counts:Object.fromEntries(portableTables.map(t=>[t,b.data[t].length]))};}
 function insertRows(db:Database,data:PortableBackup['data']){for(const t of portableTables){const cols=(db.pragma(`table_info(${t})`) as {name:string}[]).map(c=>c.name);const insert=db.prepare(`INSERT INTO ${t}(${cols.join(',')}) VALUES(${cols.map(()=>'?').join(',')})`);for(const row of data[t])insert.run(...cols.map(c=>row[c]));}}
-const dateKeys=new Set(['date','tracking_start','tracking_end','reference_date','quantity_date','from_date','to_date','trackingStart','trackingEnd','referenceDate','effectiveDate','comparisonDate','balanceDate','issueDate','sourceDate','priceDate','from','to','today']);
-const amountKeys=new Set(['amount','balance','quantity','quote','fee','actual_total','actualTotal','quantity_override','quantityOverride','derivedQuantity','gross','recorded','statement','difference','snapshotDifference','actualNet','known','remainingCost','averageCost','value','purchaseCost','total','investmentValue','cashValue','knownSubtotal','unrealizedProfitLoss']);
+const dateKeys=new Set(['date','tracking_start','tracking_end','reference_date','quantity_date','from_date','to_date','trackingStart','trackingEnd','referenceDate','effectiveDate','effective_date','comparisonDate','balanceDate','issueDate','sourceDate','priceDate','from','to','today']);
+const amountKeys=new Set(['amount','balance','quantity','quote','fee','actual_total','actualTotal','grossDisposalProceeds','gross_disposal_proceeds','quantity_override','quantityOverride','derivedQuantity','gross','recorded','statement','difference','snapshotDifference','actualNet','known','remainingCost','averageCost','value','purchaseCost','total','investmentValue','cashValue','knownSubtotal','unrealizedProfitLoss']);
 const boolKeys=new Set(['holdsCash','cashAdjustment','eodhdQuotationConfirmed','positionsComplete','incomeEntered','needsReview','outdated','overridden','unavailable','calculated','canComplete','combined']);
 // Historical evidence keeps deleted identities. Validate its typed values without requiring live records.
 function nested(value:unknown,key='',depth=0,checkedBasis=false):void {
@@ -53,10 +54,10 @@ function nested(value:unknown,key='',depth=0,checkedBasis=false):void {
  if(Array.isArray(value)){for(const v of value)nested(v,'',depth+1,checkedBasis);return;}
  if(typeof value==='object'){
   const v=object(value);
-  if('action' in v){keys(v,['id','accountId','instrumentId','date','withinDayOrder','action','quantity','quote','fee','actualTotal','note','transactionRef'],['cashAdjustment']);enumeration(v.action,['buy','sell','redemption']);decimal(v.quantity,false,true);for(const k of ['quote','fee'])decimal(v[k]);if(v.actualTotal!==null)decimal(v.actualTotal);}
+  if('action' in v){keys(v,['id','accountId','instrumentId','date','withinDayOrder','action','quantity','quote','fee','actualTotal','note','transactionRef'],['cashAdjustment','grossDisposalProceeds']);enumeration(v.action,['buy','sell','redemption']);decimal(v.quantity,false,true);for(const k of ['quote','fee'])decimal(v[k]);if(v.actualTotal!==null)decimal(v.actualTotal);if(v.grossDisposalProceeds!=null){if(v.action==='buy')fail('disposal proceeds require a sale or redemption');decimal(v.grossDisposalProceeds);}}
   if('institution' in v){keys(v,['id','name','institution','kind','trackingStart','trackingEnd','holdsCash']);enumeration(v.kind,['bank','broker']);string(v.name,true);string(v.institution,true);}
   if('positionsComplete' in v){keys(v,['balanceDate','issueDate','reference','notes','cash','positions','positionsComplete','incomeEntered']);array(v.positions);string(v.reference);string(v.notes);const ids=new Set<string>();for(const p of v.positions){keys(object(p),['label','instrumentId','quantity']);string(p.label);if(p.instrumentId!==null){string(p.instrumentId,true);if(ids.has(p.instrumentId))fail('duplicate statement instrument');ids.add(p.instrumentId);}if(p.quantity!==null)decimal(p.quantity);}}
-  if('assetType' in v){enumeration(v.assetType,['etf','bond','stock','certificate','fund']);enumeration(v.quotation,['per-unit','percentage']);}
+  if('assetType' in v){enumeration(v.assetType,assetTypes);enumeration(v.quotation,['per-unit','percentage']);}
   if('account' in v&&'checks' in v){keys(v,['account','status','notApplicableReason','evidence','comparisonDate','quantities','prices','cash','income','bonds','actuals','actualNet','expectedGross','checks','snapshotHistory','sources','unavailable']);enumeration(v.status,Object.keys(reviewStatusLabels));for(const k of ['quantities','prices','income','bonds','actuals','checks','snapshotHistory'])array(v[k]);object(v.evidence);object(v.account);keys(object(v.sources),['transactions','prices','cash','instruments','payments']);for(const a of Object.values(v.sources))array(a);}
   if('accounts' in v&&'versions' in v){keys(v,['month','from','to','today','staleDays','status','canComplete','accounts','versions','earlierExceptions']);array(v.accounts);array(v.versions);array(v.earlierExceptions);enumeration(v.status,Object.keys(reviewStatusLabels));}
   if('key' in v&&'checkedEvidence' in v){keys(v,['key','issues','fingerprint','decision','reason','checkedAt','needsReview','checkedEvidence']);enumeration(v.key,['statement','cash','quantities','prices','income','bonds']);array(v.issues);if(v.decision!==null)enumeration(v.decision,['ok','exception']);if(v.decision==='exception'&&!v.reason?.trim())fail('exception reason is required');}
@@ -72,6 +73,9 @@ function validateRows(db:Database,b:PortableBackup){
  }}
  for(const table of saleTaxTables)
   for(const row of b.data[table])normalizeSaleTaxRate(row.rate,'rate');
+ for(const row of b.data.instrument_tax_settings)
+  for(const field of ['manual_rate','qualifying_public_debt_share'])
+   if(row[field]!==null)normalizeSaleTaxRate(row[field],field);
  insertRows(db,b.data);
  if((db.pragma('foreign_key_check') as unknown[]).length)fail('invalid relationship');
  for(const k of ['accounts','instruments'] as const)for(const row of listRecords(db,k))normalizeMetadata(db,k,row);
@@ -92,12 +96,20 @@ function validateBackup(raw:unknown):PortableBackup {
  timestamp(b.createdAt);
  configuration(b.configuration);
  const data = object(b.data);
- const legacy = saleTaxTables.every(table => !Object.hasOwn(data, table));
- keys(data, legacy ? legacyTables : portableTables);
+ const missingSaleTax = saleTaxTables.every(table => !Object.hasOwn(data, table));
+ const missingDisposalTax = disposalTaxTables.every(table => !Object.hasOwn(data, table));
+ keys(data, [...legacyTables, ...(missingSaleTax ? [] : saleTaxTables), ...(missingDisposalTax ? [] : disposalTaxTables)]);
  if (typeof b.checksum !== 'string' || !/^[a-f0-9]{64}$/.test(b.checksum) || checksum(b) !== b.checksum)
   fail('integrity checksum does not match. Select the original unedited file.');
- const backup = (legacy ? { ...b, data: { ...data, sale_tax_default_rates: [], sale_tax_instrument_overrides: [] } } : b) as PortableBackup;
- if (legacy) backup.checksum = checksum(backup);
+ const transactions = array(data.transactions);
+ const missingProceeds = transactions.some(row => !Object.hasOwn(object(row), 'gross_disposal_proceeds'));
+ const backup = { ...b, data: {
+  ...data,
+  ...(missingSaleTax ? { sale_tax_default_rates: [], sale_tax_instrument_overrides: [] } : {}),
+  ...(missingDisposalTax ? { instrument_tax_settings: [], tax_residence: [] } : {}),
+  ...(missingProceeds ? { transactions: transactions.map(row => ({ gross_disposal_proceeds: null, ...object(row) })) } : {}),
+ } } as PortableBackup;
+ if (missingSaleTax || missingDisposalTax || missingProceeds) backup.checksum = checksum(backup);
  const temp = openMemory();
  try {
   validateRows(temp, backup);

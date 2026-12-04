@@ -48,7 +48,7 @@ Select an instrument in **Investment return** to see its holdings, purchases, sa
 
 **Gain before sale fees** uses the saved quote. **Recorded gain** uses the broker settlement, or the quote less the disposal fee when the settlement is blank. Both deduct the allocated purchase cost. Each percentage uses that same cost and is unavailable when the cost is zero. A recorded settlement may already include fees, taxes, and income.
 
-**Estimated gain after tax** uses the quote and recorded sale fee. Vault In Time applies the configured sale tax rate to the positive gain after fees. The estimate is available for sales with a configured rate.
+**Estimated gain after tax** deducts the disposal fee, allocated purchase cost, and estimated tax from the proceeds before withholding. The tax estimate uses the rules and inputs effective on each sale or redemption date. Instrument Details shows the input it needs when the estimate is unavailable. [Estimate tax on a sale or redemption](records.md#estimate-tax-on-a-sale-or-redemption)
 
 ## Plan a contribution
 

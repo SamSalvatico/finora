@@ -6,7 +6,7 @@ import { createMetadata, saveManualTransaction, saveBatch } from '@financial-lif
 import { saveIncome } from '@financial-life/data/node/income';
 import { saveBondPayment, saveBondReceipt } from '@financial-life/data/node/bonds';
 import { savePlanningConfiguration } from '@financial-life/data/node/planning';
-import { updateSaleTaxRates } from '@financial-life/data/portable/sale-tax';
+import { updateSaleTaxRates, updateTaxResidence } from '@financial-life/data/portable/sale-tax';
 import { monthlyReview, saveReviewEvidence, decideReviewCheck, completeReviewAccount, completeMonthlyReview } from '@financial-life/data/node/reviews';
 import { previewImport, commitImport } from '@financial-life/data/node/imports';
 import { fetchPrices, reviewPrices, commitPrices } from '../apps/api/src/services/eodhd.ts';
@@ -15,8 +15,9 @@ import { holdingsAt } from '@financial-life/data/node/reports';
 const db=openDatabase(':memory:'),config={staleDays:7,priceDateGapDays:7};
 try{
   const a=createMetadata(db,'accounts',{name:'Example broker',institution:'Example bank',kind:'broker',holdsCash:true});
-  const i=createMetadata(db,'instruments',{name:'Example government bond',assetType:'bond',exposure:'government-bonds',quotation:'percentage',eodhdTicker:'EXAMPLE',eodhdExchange:'MI',eodhdQuotationConfirmed:true,saleTaxRateOverride:'12.5'});
+  const i=createMetadata(db,'instruments',{name:'Example government bond',assetType:'bond',exposure:'government-bonds',quotation:'percentage',eodhdTicker:'EXAMPLE',eodhdExchange:'MI',eodhdQuotationConfirmed:true,saleTaxRateOverride:'12.5',taxSetting:{effectiveDate:'2026-10-01',mode:'default',manualRate:null,bondEligibility:'qualifying',qualifyingPublicDebtShare:null}});
   updateSaleTaxRates(db,{bond:'26'});
+  updateTaxResidence(db,{country:'IT'});
   saveBatch(db,{kind:'cash',rows:[{accountId:a.id,date:'2026-10-01',balance:'2000.12'}]});
   saveManualTransaction(db,{accountId:a.id,instrumentId:i.id,date:'2026-10-02',action:'buy',quantity:'1000.1234',quote:'98',fee:'2',actualTotal:'990.1234',cashAdjustment:true,saveId:'example-manual'});
   saveManualTransaction(db,{accountId:a.id,instrumentId:i.id,date:'2026-10-04',action:'sell',quantity:'100',quote:'99',fee:'1',actualTotal:null,saveId:'example-sell'});

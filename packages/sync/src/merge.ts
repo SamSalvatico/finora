@@ -19,7 +19,7 @@ export function reconcile(
   input: unknown[],
   validate: (backup: unknown) => PortableBackup,
 ): MergeResult {
-  validate(base);
+  base = validate(base);
   if (input.length > 2048)
     throw new Error(
       "Sync: verification foundation supports at most 2048 batches",
@@ -69,10 +69,10 @@ export function reconcile(
   ))
     for (const c of b.changes) {
       const key = locator(c);
-      writes.set(key, [
-        ...(writes.get(key) ?? []),
-        { change: c, batchId: b.id },
-      ]);
+      const change = c.table === "transactions" && c.rows
+        ? { ...c, rows: c.rows.map(row => ({ gross_disposal_proceeds: null, ...row })) }
+        : c;
+      writes.set(key, [...(writes.get(key) ?? []), { change, batchId: b.id }]);
     }
   const records = new Map(groupRecords(base.data).map((c) => [locator(c), c]));
   const conflicts: Conflict[] = [];

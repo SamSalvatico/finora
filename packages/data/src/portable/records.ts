@@ -20,7 +20,7 @@ import { parseDate, parseDecimal } from "@financial-life/domain/input";
 import { Decimal, replayHolding } from "@financial-life/domain/finance";
 import { normalizeSaleTaxRate } from "@financial-life/domain/sale-tax";
 import { cashChange, calculatedCash, listCashAdjustments, syncCashAdjustment } from "./cash.ts";
-import { saveSaleTaxRateOverride } from "./sale-tax.ts";
+import { instrumentTaxHistories, normalizeInstrumentTaxSetting, saveInstrumentTaxSetting, saveSaleTaxRateOverride } from "./sale-tax.ts";
 export type RecordMap = {
   accounts: Account;
   instruments: Instrument;
@@ -70,6 +70,7 @@ const columns: Record<Collection, Record<string, string>> = {
     quote: "quote",
     fee: "fee",
     actualTotal: "actual_total",
+    grossDisposalProceeds: "gross_disposal_proceeds",
     note: "note",
     transactionRef: "transaction_ref",
   },
@@ -94,6 +95,7 @@ export function listRecords<K extends Collection>(
     .all() as RecordMap[K][];
   if (kind === "transactions") for (const row of rows as Transaction[]) {
     if (row.cashAdjustment) row.cashAdjustment = true; else delete row.cashAdjustment;
+    if (row.grossDisposalProceeds === null) delete row.grossDisposalProceeds;
   }
   if (kind === "instruments") for (const row of rows) (row as Instrument).eodhdQuotationConfirmed = Boolean((row as Instrument).eodhdQuotationConfirmed);
   if (kind === "accounts")
@@ -102,12 +104,17 @@ export function listRecords<K extends Collection>(
   return rows;
 }
 
+export function listInstrumentsWithTaxSettings(db: Database): Instrument[] {
+  const histories = instrumentTaxHistories(db);
+  return listRecords(db, "instruments").map(instrument => ({ ...instrument, taxHistory: histories.get(instrument.id) ?? [] }));
+}
+
 export function transactionHistoryThroughSale(db: Database, saleId: string): Transaction[] {
   const selection = Object.entries(columns.transactions).map(([field, column]) => `trade.${column} AS ${field}`).join(",");
   return db.prepare(`SELECT ${selection}
     FROM transactions AS sale JOIN transactions AS trade
       ON trade.account_id=sale.account_id AND trade.instrument_id=sale.instrument_id
-    WHERE sale.id=? AND sale.action='sell'
+    WHERE sale.id=? AND sale.action IN ('sell','redemption')
       AND (trade.date, trade.within_day_order) <= (sale.date, sale.within_day_order)
     ORDER BY trade.date, trade.within_day_order`).all(saleId) as Transaction[];
 }
@@ -179,6 +186,10 @@ export function normalizeEntryRow(
     t.fee = decimal(t.fee ?? "0", "fee");
     t.actualTotal =
       t.actualTotal == null ? null : decimal(t.actualTotal, "actualTotal");
+    if (t.grossDisposalProceeds != null) {
+      if (t.action === "buy") failure("grossDisposalProceeds", "Enter disposal proceeds for a sale or redemption.");
+      t.grossDisposalProceeds = decimal(t.grossDisposalProceeds, "grossDisposalProceeds");
+    } else delete t.grossDisposalProceeds;
     t.note = t.note ?? "";
     t.transactionRef = t.transactionRef?.trim() || null;
   } else if (kind === "prices")
@@ -425,7 +436,9 @@ export function mutateRecord(
             409,
           );
       } else if (next) {
-        next = { ...next, ...normalizeEntryRow(db, kind, next as EntryRow) };
+        if (kind === "transactions" && (next as Transaction).action === "buy" && !Object.hasOwn(patch ?? {}, "grossDisposalProceeds"))
+          delete (next as Transaction).grossDisposalProceeds;
+        next = normalizeEntryRow(db, kind, next as EntryRow);
         if (kind === "transactions") {
           const t = next as Transaction,
             o = old as Transaction;
@@ -467,11 +480,12 @@ export function mutateRecord(
             : "id=?";
       if (next && kind === "instruments" && ((old as Instrument).eodhdTicker !== (next as Instrument).eodhdTicker || (old as Instrument).eodhdExchange !== (next as Instrument).eodhdExchange || (old as Instrument).quotation !== (next as Instrument).quotation)) db.prepare("DELETE FROM eodhd_results WHERE instrument_id=?").run((old as Instrument).id);
       const updatesInstrumentRate = kind === "instruments" && patch && Object.hasOwn(patch, "saleTaxRateOverride");
+      const updatesInstrumentTax = kind === "instruments" && patch && Object.hasOwn(patch, "taxSetting");
       if (next) {
         const pairs = Object.entries(columns[kind]);
         const previous = old as Record<string, unknown>;
         const values = next as Record<string, unknown>;
-        if (!updatesInstrumentRate || pairs.some(([field]) => previous[field] !== values[field])) {
+        if ((!updatesInstrumentRate && !updatesInstrumentTax) || pairs.some(([field]) => previous[field] !== values[field])) {
           db.prepare(
             `UPDATE ${tables[kind]} SET ${pairs.map(([, column]) => column + "=?").join(",")} WHERE ${where}`,
           ).run(
@@ -489,6 +503,12 @@ export function mutateRecord(
         const instrument = next as Instrument;
         saveSaleTaxRateOverride(db, instrument.id, instrument.saleTaxRateOverride ?? null);
         if (instrument.saleTaxRateOverride === null) delete instrument.saleTaxRateOverride;
+      }
+      if (next && updatesInstrumentTax) {
+        const instrument = next as Instrument & { taxSetting?: unknown };
+        saveInstrumentTaxSetting(db, instrument.id, normalizeInstrumentTaxSetting(instrument.taxSetting, instrument.assetType));
+        delete instrument.taxSetting;
+        instrument.taxHistory = instrumentTaxHistories(db).get(instrument.id);
       }
       return next as RecordMap[Collection] | null;
     })
@@ -581,6 +601,12 @@ export function createMetadata(
       if (kind === "instruments" && row.saleTaxRateOverride != null)
         saveSaleTaxRateOverride(db, row.id, row.saleTaxRateOverride);
       if (row.saleTaxRateOverride === null) delete row.saleTaxRateOverride;
+      if (kind === "instruments" && Object.hasOwn(row, "taxSetting")) {
+        const setting = normalizeInstrumentTaxSetting(row.taxSetting, row.assetType);
+        saveInstrumentTaxSetting(db, row.id, setting);
+        row.taxHistory = [setting];
+        delete row.taxSetting;
+      }
       return row;
     })
     .immediate();
@@ -637,7 +663,8 @@ export function saveManualTransaction(db: Database, input: TransactionInput & { 
   return db.transaction(() => {
     const { saveId, ...row } = input;
     const normalized = normalizeEntryRow(db, "transactions", row) as TransactionInput;
-    const fingerprint = duplicateKey([normalized.accountId, normalized.instrumentId, normalized.date, normalized.action, normalized.quantity, normalized.quote, normalized.fee, normalized.actualTotal, normalized.note, normalized.transactionRef, Boolean(normalized.cashAdjustment)]);
+    const fingerprint = duplicateKey([normalized.accountId, normalized.instrumentId, normalized.date, normalized.action, normalized.quantity, normalized.quote, normalized.fee, normalized.actualTotal, normalized.note, normalized.transactionRef, Boolean(normalized.cashAdjustment),
+      ...(normalized.grossDisposalProceeds == null ? [] : [normalized.grossDisposalProceeds])]);
     if (saveId) {
       const receipt = db.prepare("SELECT fingerprint,result_json AS result FROM manual_save_receipts WHERE save_id=?").get(saveId) as { fingerprint: string; result: string } | undefined;
       if (receipt) {

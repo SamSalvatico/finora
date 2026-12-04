@@ -69,10 +69,9 @@ export function InstrumentDetails({ selection, accounts, revision, onBack }: {
 
       <h2>Sales and redemptions</h2>
       {result.disposals.length ? <>
-        {result.disposals.some(row => row.estimatedAfterTaxGain !== null) && <p className="field-help">After-tax estimates use the sale quote, fee, and configured tax rate.</p>}
         <div className="table-scroll" tabIndex={0} role="region" aria-label="Sales and redemptions values">
           <table className="instrument-sales" aria-label="Instrument sales and redemptions">
-            <thead><tr><th>Date and account</th><th>Gain before sale fees</th><th>Recorded gain</th><th>Estimated gain after tax</th></tr></thead>
+            <thead><tr><th>Date and account</th><th>Gain before disposal fees</th><th>Recorded gain</th><th>Disposal tax estimate</th></tr></thead>
             <tbody>{result.disposals.map(row => <tr key={row.transactionId}>
               <td>
                 {displayDate(row.date)}<small>{row.accountName} · {row.action === "sell" ? "Sale" : "Redemption"}</small>
@@ -82,14 +81,22 @@ export function InstrumentDetails({ selection, accounts, revision, onBack }: {
                     <dt>Quantity / nominal</dt><dd>{formatNumber(row.quantity)}</dd>
                     <dt>Quote</dt><dd>{quote(row.quote)}</dd>
                     <dt>Fee</dt><dd>{money(row.fees)}</dd>
-                    <dt>Proceeds</dt><dd>{money(row.netProceeds)}<small>{row.actualTotal === null ? "Quote less fee" : "Broker settlement"}</small></dd>
+                    <dt>Proceeds before withholding and fees</dt><dd>{money(row.estimate.grossProceeds)}{row.estimate.proceedsSource === "quote" && <small>From quote</small>}</dd>
+                    {row.actualTotal !== null && <><dt>Actual settlement</dt><dd>{money(row.actualTotal)}</dd></>}
                     <dt>Allocated purchase cost</dt><dd>{money(row.allocatedCost)}</dd>
+                    {row.estimate.taxableGain !== null && <><dt>Taxable gain estimate</dt><dd>{money(row.estimate.taxableGain)}</dd></>}
                   </dl>
                 </details>
               </td>
               <td className="numeric">{gain(row.gainBeforeSaleFees, row.gainBeforeSaleFeesPercentage)}</td>
               <td className="numeric">{gain(row.profitLoss, row.percentage)}</td>
-              <td className="numeric">{row.estimatedAfterTaxGain === null ? "Unavailable" : gain(row.estimatedAfterTaxGain, row.estimatedAfterTaxGainPercentage)}</td>
+              <td className="numeric">
+                {money(row.estimate.estimatedTax)}
+                {row.estimate.missingInput && <small>{row.estimate.missingInput}</small>}
+                {row.estimatedAfterTaxGain !== null && <small>Estimated gain after tax {money(row.estimatedAfterTaxGain)}
+                  {row.estimatedAfterTaxGainPercentage !== null && ` (${formatNumber(row.estimatedAfterTaxGainPercentage)}%)`}
+                </small>}
+              </td>
             </tr>)}</tbody>
           </table>
         </div>

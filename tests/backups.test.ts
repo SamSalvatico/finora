@@ -82,10 +82,10 @@ test('all populated portable tables roundtrip, including tax rates, bond links, 
   const imp={kind:'income' as const,csv:'date,account,instrument,payment_type,amount\n2026-10-30,a,i,dividend,5'},ip=previewImport(db,imp);commitImport(db,{...imp,importId:'retained-import',reviewToken:ip.reviewToken});
   saveBatch(db,{kind:'cash',rows:[{accountId:'a',date:'2026-09-30',balance:'1000.125'}]},false);savePlanningConfiguration(db,{accountIds:['a'],targets:{equity:'100'} as any});
   saveManualTransaction(db,{accountId:'a',instrumentId:'bond',date:'2026-09-01',action:'buy',quantity:'10000',quote:'100',fee:'0',actualTotal:null,note:'Nominal bond source'});
-  const redemption=saveManualTransaction(db,{accountId:'a',instrumentId:'bond',date:'2026-10-20',action:'redemption',quantity:'10000',quote:'100',fee:'0',actualTotal:'10100'}) as any;
+  const redemption=saveManualTransaction(db,{accountId:'a',instrumentId:'bond',date:'2026-10-20',action:'redemption',quantity:'10000',quote:'100',fee:'0',actualTotal:'10100',grossDisposalProceeds:'10000'}) as any;
   const coupon=saveBondPayment(db,{instrumentId:'bond',date:'2026-10-20',paymentType:'coupon',amount:'1',note:'Expected coupon'}),principal=saveBondPayment(db,{instrumentId:'bond',date:'2026-10-20',paymentType:'principal',amount:'100'});
   saveBondReceipt(db,coupon.id,'a',{status:'received',links:[{kind:'redemption',id:redemption.id,combined:true}],quantityOverride:'10000.00000',note:'Combined settlement'},'2026-11-29');saveBondReceipt(db,principal.id,'a',{status:'received',links:[{kind:'redemption',id:redemption.id}]},'2026-11-29');
-  db.exec("INSERT INTO sale_tax_default_rates VALUES ('etf','26'); INSERT INTO sale_tax_instrument_overrides VALUES ('bond','12.5')");
+  db.exec("INSERT INTO sale_tax_default_rates VALUES ('etf','26'); INSERT INTO sale_tax_instrument_overrides VALUES ('bond','12.5'); INSERT INTO instrument_tax_settings VALUES ('bond','2026-09-01','manual','0',NULL,NULL); INSERT INTO tax_residence VALUES (1,'IT')");
   reviewed(db);const b=createBackup(db,config);for(const table of portableTables)assert.ok(b.data[table].length>0,table+' must be populated');const p=previewRestore(target,b,config);restoreBackup(target,b,config,p.token,'all-tables');assert.deepEqual(createBackup(target,config).data,b.data);
   const bad=structuredClone(b);bad.data.bond_actual_links[0].source_id='removed-redemption';assert.throws(()=>previewRestore(target,signed(bad),config));
  }finally{db.close();target.close();}

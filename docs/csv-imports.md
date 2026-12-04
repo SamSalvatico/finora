@@ -37,6 +37,7 @@ For income, use `dividend` or `coupon` for `payment_type`. Use a net EUR amount 
 
 ## Instrument options
 
+- Choose shared default tax rules or manual tax with the rate left blank for the instruments the import creates. The setting starts on the import date. On the instrument, enter an earlier setting to cover older disposals. Existing instruments keep their tax settings.
 - `exposure` uses the values in the column guide for the selected asset type. Leave it blank to keep an existing value or use the default for a new instrument.
 - `default_broker` uses an existing broker account name or ID. Leave it blank to keep an existing value or leave a new instrument without a default broker.
 - `market` is an optional description. `eodhd_ticker` and `eodhd_exchange` identify the listing and must form a pair. Blank values preserve existing information. Confirm the quotation convention in Vault In Time before you fetch prices.

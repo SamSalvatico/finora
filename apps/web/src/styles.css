@@ -1228,7 +1228,14 @@ footer { margin-left: 224px; border: 0; }
 .selected-record, .selected-record .row-action-cell { background: var(--selected); }
 .trade-kind { display: inline-block; font-size: var(--text-caption); padding: 4px 7px; border-radius: 6px; text-transform: capitalize; color: #356147; background: #edf3ef; }
 .trade-sell, .trade-redemption { color: #635183; background: #f1edf8; }
-.sale-tax-rate-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 8rem), 1fr)); gap: var(--space-3); max-width: 46rem; }
+.instrument-guide { max-width: 72ch; }
+.instrument-guide h1 { margin-top: var(--space-3); }
+.instrument-guide h2 { margin: var(--space-4) 0 var(--space-2); }
+.instrument-guide li + li { margin-top: var(--space-2); }
+.guide-link { text-decoration: underline; text-underline-offset: .18em; }
+.tax-history { padding-inline-start: var(--space-4); }
+.tax-history span { display: block; }
+.tax-history li + li { margin-top: var(--space-2); }
 .saved-sale-tax { padding: var(--space-3) var(--space-5) 0; }
 .sale-tax-estimate { padding: var(--space-4); background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-control); }
 .sale-tax-estimate h3 { margin: 0 0 var(--space-1); }

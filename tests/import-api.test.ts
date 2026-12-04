@@ -78,3 +78,24 @@ test("invalid request shapes and oversized input are rejected", async t => {
  assert.equal((await call({ kind: "cash", csv: "x" }, { origin: "https://evil.example" })).statusCode, 403);
  assert.equal((await call({ kind: "cash", csv: "x".repeat(2_000_000) })).statusCode, 413);
 });
+
+test("instrument import saves the reviewed tax choice only for new instruments", async t => {
+ const db = openDatabase(":memory:");
+ const { app, inject } = await createAuthenticatedApi({ db });
+ t.after(async () => { await app.close(); db.close(); });
+ const { instrument } = seedImportDatabase(db);
+ const source = { kind: "instruments", csv: "name,asset_type,quotation\nETF,etf,per-unit\nImported note,etn,per-unit", instrumentTaxMode: "manual" };
+ const post = (url: string, payload: object) => inject({ method: "POST", url, payload, headers: { host: "localhost" } });
+ const preview = await post("/api/imports/preview", source);
+ assert.equal(preview.statusCode, 200);
+ assert.equal(preview.json().canSave, true);
+ assert.equal(preview.json().instrumentTaxMode, "manual");
+ const review = { ...source, importId: randomUUID(), reviewToken: preview.json().reviewToken };
+ assert.equal((await post("/api/imports", { ...review, instrumentTaxMode: "default" })).statusCode, 409);
+ assert.equal((await post("/api/imports", review)).statusCode, 201);
+ assert.equal((await post("/api/imports", review)).statusCode, 201);
+ assert.equal((await post("/api/imports", { ...review, instrumentTaxMode: "default" })).statusCode, 409);
+ const rows = (await inject("/api/instruments")).json();
+ assert.equal(rows.find((row: any) => row.id === instrument.id).taxHistory?.some((setting: any) => setting.mode === "manual") ?? false, false);
+ assert.deepEqual(rows.find((row: any) => row.name === "Imported note").taxHistory.map((setting: any) => [setting.mode, setting.manualRate]), [["manual", null]]);
+});

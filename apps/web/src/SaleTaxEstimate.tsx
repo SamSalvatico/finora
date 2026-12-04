@@ -4,11 +4,11 @@ import type { Transaction } from "@financial-life/domain/contracts";
 import type { SaleTaxEstimate as Estimate } from "@financial-life/domain/sale-tax";
 import { money, request } from "./api.ts";
 
-export function SaleTaxEstimate({ sale, instrumentName, revision, onOpenRates }: {
+export function SaleTaxEstimate({ sale, instrumentName, revision, onOpenTaxResidence }: {
   sale: Transaction;
   instrumentName?: string;
   revision: number;
-  onOpenRates: () => void;
+  onOpenTaxResidence: () => void;
 }) {
   const heading = useId();
   const [result, setResult] = useState<Estimate | null>(null);
@@ -27,24 +27,26 @@ export function SaleTaxEstimate({ sale, instrumentName, revision, onOpenRates }:
   }, [sale.id, revision, attempt]);
 
   return <section aria-labelledby={heading} className="sale-tax-estimate" aria-live="polite" aria-busy={!result && !error}>
-    <h3 id={heading} tabIndex={-1}>Estimated sale tax</h3>
-    <p className="field-help">Saved sale · {instrumentName ? `${instrumentName} · ` : ""}{displayDate(sale.date)}</p>
+    <h3 id={heading} tabIndex={-1}>Estimated disposal tax</h3>
+    <p className="field-help">Saved {sale.action === "redemption" ? "redemption" : "sale"} · {instrumentName ? `${instrumentName} · ` : ""}{displayDate(sale.date)}</p>
     {error ? <>
-      <p>Could not load estimated sale tax.</p>
+      <p>Could not load estimated disposal tax.</p>
       <button type="button" onClick={() => setAttempt(value => value + 1)}>Retry estimate</button>
     </> : !result ? <p>Loading estimate…</p> : <>
       {result.estimatedTax !== null && <p className="sale-tax-amount">{money(result.estimatedTax)}</p>}
       <dl>
-        <div><dt>{result.proceedsSource === "settlement" ? "Broker settlement" : "Sale quote less fees"}</dt><dd>{money(result.netProceeds)}</dd></div>
+        <div><dt>Proceeds before withholding and fees{result.proceedsSource === "quote" ? " from quote" : ""}</dt><dd>{money(result.grossProceeds)}</dd></div>
+        {result.actualSettlement !== null && <div><dt>Actual settlement</dt><dd>{money(result.actualSettlement)}</dd></div>}
         <div><dt>Allocated purchase cost</dt><dd>{money(result.allocatedCost)}</dd></div>
-        <div><dt>Gain or loss</dt><dd>{money(result.profitLoss)}</dd></div>
-        {result.rate !== null && <div><dt>{result.rateSource === "instrument" ? "Instrument override" : "Asset type default"}</dt><dd>{result.rate}%</dd></div>}
+        <div><dt>Recorded gain or loss</dt><dd>{money(result.profitLoss)}</dd></div>
+        {result.taxableGain !== null && <div><dt>Taxable gain estimate</dt><dd>{money(result.taxableGain)}</dd></div>}
+        {result.rate !== null && <div><dt>{result.rateSource === "instrument" ? "Manual rate" : "Shared tax rate"}</dt><dd>{result.rate}%</dd></div>}
       </dl>
       {result.estimatedTax === null && <>
-        <p>Set a sale tax rate to see an estimate.</p>
-        <button type="button" onClick={onOpenRates}>Open sale tax rates</button>
+        <p><strong>Estimate unavailable.</strong> {result.missingInput}</p>
+        {result.missingInput?.includes("tax residence") && <button type="button" onClick={onOpenTaxResidence}>Open tax residence</button>}
       </>}
-      {result.proceedsSource === "settlement" && <p className="field-help">The broker settlement may include withheld tax.</p>}
+      {result.taxableGain !== null && result.feeTreatment === "exclude" && <p className="field-help">This tax rule excludes trading fees from taxable gain.</p>}
     </>}
   </section>;
 }

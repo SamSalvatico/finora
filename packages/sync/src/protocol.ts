@@ -147,7 +147,7 @@ export function validateBatch(raw: unknown): Batch {
       }
       if (typeof value !== "string" || !value.trim() || value.length > 1000)
         throw new Error("Sync: invalid text key");
-      if (column === "date") {
+      if (column === "date" || column === "effective_date") {
         if (
           !/^\d{4}-\d{2}-\d{2}$/.test(value) ||
           parseDate(value, true) !== value
@@ -184,7 +184,11 @@ export function validateBatch(raw: unknown): Batch {
         throw new Error("Sync: invalid record rows");
       for (const row of c.rows) {
         const r = object(row);
-        exact(r, [...schema.columns]);
+        const columns = [...schema.columns];
+        // Old batches remain verifiable with the exact bytes that created their IDs.
+        exact(r, c.table === "transactions" && !Object.hasOwn(r, "gross_disposal_proceeds")
+          ? columns.filter(column => column !== "gross_disposal_proceeds")
+          : columns);
         for (const value of Object.values(r))
           if (
             value !== null &&

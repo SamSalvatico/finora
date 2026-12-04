@@ -1,14 +1,18 @@
+import type { InstrumentTaxSetting } from "./sale-tax.ts";
+
 export type ISODate = string;
 export type DecimalString = string;
 export type Action = "buy" | "sell" | "redemption";
-export const assetTypes = ["etf", "bond", "stock", "certificate", "fund"] as const;
+export const assetTypes = ["etf", "fund", "stock", "bond", "certificate", "etc", "etn"] as const;
 export type AssetType = (typeof assetTypes)[number];
 export const exposureLabels = {
   unspecified: "Unspecified",
   equity: "Equity",
   "government-bonds": "Government bonds",
   "corporate-bonds": "Corporate bonds",
+  "diversified-bonds": "Diversified bonds",
   "money-market": "Money market",
+  commodities: "Commodities",
   mixed: "Mixed",
   other: "Other",
 } as const;
@@ -16,10 +20,12 @@ export type Exposure = keyof typeof exposureLabels;
 const allExposures = Object.keys(exposureLabels) as Exposure[];
 export const exposuresByAssetType: Record<AssetType, readonly Exposure[]> = {
   etf: allExposures,
-  bond: ["unspecified", "government-bonds", "corporate-bonds", "mixed", "other"],
+  bond: ["unspecified", "government-bonds", "corporate-bonds", "diversified-bonds", "mixed", "other"],
   stock: ["equity"],
   certificate: allExposures,
   fund: allExposures,
+  etc: allExposures,
+  etn: allExposures,
 };
 export type Quotation = "per-unit" | "percentage";
 export type EntryKind = "transactions" | "prices" | "cash";
@@ -45,6 +51,7 @@ export type Instrument = {
   eodhdExchange: string | null;
   eodhdQuotationConfirmed: boolean;
   saleTaxRateOverride?: DecimalString;
+  taxHistory?: InstrumentTaxSetting[];
 };
 export type TransactionInput = {
   cashAdjustment?: boolean;
@@ -56,6 +63,7 @@ export type TransactionInput = {
   quote: DecimalString;
   fee: DecimalString;
   actualTotal: DecimalString | null;
+  grossDisposalProceeds?: DecimalString | null;
   note?: string;
   transactionRef?: string | null;
 };

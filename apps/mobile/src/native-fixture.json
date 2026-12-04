@@ -48,7 +48,8 @@
           "fee": "2",
           "actual_total": "990.1234",
           "note": "",
-          "transaction_ref": null
+          "transaction_ref": null,
+          "gross_disposal_proceeds": null
         },
         {
           "id": "c4f53387-340f-4972-ab80-f36fd0a8ec3d",
@@ -62,7 +63,8 @@
           "fee": "1",
           "actual_total": null,
           "note": "",
-          "transaction_ref": null
+          "transaction_ref": null,
+          "gross_disposal_proceeds": null
         }
       ],
       "prices": [
@@ -549,9 +551,25 @@
           "instrument_id": "fbdd0c9d-fb60-4d5c-acbe-edff0c7b0be3",
           "rate": "12.5"
         }
+      ],
+      "instrument_tax_settings": [
+        {
+          "instrument_id": "fbdd0c9d-fb60-4d5c-acbe-edff0c7b0be3",
+          "effective_date": "2026-10-01",
+          "mode": "default",
+          "manual_rate": null,
+          "bond_eligibility": "qualifying",
+          "qualifying_public_debt_share": null
+        }
+      ],
+      "tax_residence": [
+        {
+          "singleton": 1,
+          "country": "IT"
+        }
       ]
     },
-    "checksum": "3b45b865ed7ba2aca37a79ff021561633d3e40f4dd7e60d43f9e18f563a76b37"
+    "checksum": "b7d6aafe2df20e1f112a6912bdaa565da52124fcebac4769cc7cd264feb70f22"
   },
   "report": {
     "date": "2026-10-31",

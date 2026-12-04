@@ -43,6 +43,7 @@ const blank = (context: Record<string, string> = {}) => ({
   quote: "",
   fee: "0",
   actualTotal: "",
+  grossDisposalProceeds: "",
   transactionRef: "",
   note: "",
   balance: "",
@@ -59,7 +60,7 @@ export function Entry({
   initialState,
   onStateChange,
   onPendingChange,
-  onOpenSaleTaxRates,
+  onOpenTaxResidence,
   locked = false,
 }: {
   kind: EntryKind;
@@ -68,7 +69,7 @@ export function Entry({
   revision: number;
   onSaved: () => void;
   onPendingChange?: (pending: boolean) => void;
-  onOpenSaleTaxRates: () => void;
+  onOpenTaxResidence: () => void;
   locked?: boolean;
   initialState?: EntryState;
   onStateChange?: (state: EntryState) => void;
@@ -139,6 +140,7 @@ export function Entry({
     quote: "Quote",
     fee: "Fee",
     actualTotal: draft.action === "buy" ? "Total paid" : "Total received",
+    grossDisposalProceeds: "Proceeds before withholding",
     transactionRef: "Transaction reference",
     note: "Note",
     balance: "Balance",
@@ -252,7 +254,7 @@ export function Entry({
       );
       const hidden = !queryRows([{ ...editing, ...parsed.row } as Saved], definition, tableView.state).length;
       setStatus(hidden ? "Saved. This record is hidden by the table filters." : "Saved " + singular + (addAnother ? ". Ready for another row." : "."));
-      setSavedSale(saved && "action" in saved && saved.action === "sell" ? saved : null);
+      setSavedSale(saved && "action" in saved && saved.action !== "buy" ? saved : null);
       newRow(true, addAnother);
       if (!addAnother) editor.close(hidden || (!!editing && keyFor({ ...editing, ...parsed.row }) !== keyFor(editing)));
       onSaved();
@@ -387,19 +389,20 @@ export function Entry({
         aria-label={labels[field]}
         aria-invalid={errors.some((e) => e.field === field)}
         value={draft[field]}
-        placeholder={field === "actualTotal" ? "Optional" : undefined}
+        placeholder={["actualTotal", "grossDisposalProceeds"].includes(field) ? "Optional" : undefined}
         inputMode={
           [
             "quantity",
             "quote",
             "fee",
             "actualTotal",
+            "grossDisposalProceeds",
             "balance",
           ].includes(field)
             ? "decimal"
             : undefined
         }
-        aria-describedby={["quantity", "quote", "actualTotal"].includes(field) ? kind + "-amount-help" : undefined}
+        aria-describedby={field === "grossDisposalProceeds" ? "disposal-proceeds-help" : ["quantity", "quote", "actualTotal"].includes(field) ? kind + "-amount-help" : undefined}
         autoComplete="off"
         onChange={(e) =>
           setDraft((d) => ({ ...d, [field]: e.target.value }))
@@ -462,7 +465,7 @@ export function Entry({
       </div>
       <p role="status" className="success">{status}</p>
       {savedSale && <div className="saved-sale-tax" ref={saleEstimatePanel}>
-        <SaleTaxEstimate key={savedSale.id} sale={savedSale} revision={revision} onOpenRates={onOpenSaleTaxRates}
+        <SaleTaxEstimate key={savedSale.id} sale={savedSale} revision={revision} onOpenTaxResidence={onOpenTaxResidence}
           instrumentName={instruments.find(i => i.id === savedSale.instrumentId)?.name} />
       </div>}
       {errors.length > 0 && (
@@ -499,7 +502,10 @@ export function Entry({
           <div className="entry-groups">
             {kind === "transactions" ? <>
               {fieldGroup("Trade details", fields.slice(0, 4), "entry-identity")}
-              {fieldGroup("Amounts", fields.slice(4, 8), "entry-amounts")}
+              {fieldGroup("Amounts", draft.action === "buy" ? fields.slice(4, 8) : [...fields.slice(4, 8), "grossDisposalProceeds"], "entry-amounts")}
+              {draft.action !== "buy" && <p className="field-help" id="disposal-proceeds-help">
+                Enter the amount before fees and withholding to estimate disposal tax when you enter the total received. For a combined redemption, enter the principal proceeds.
+              </p>}
             </> : fieldGroup("Observation", fields, "entry-observation")}
           {draft.instrumentId && kind !== "cash" && (
             <p className="field-help" id={kind + "-amount-help"}>
@@ -512,8 +518,8 @@ export function Entry({
                 : ""}
             </p>
           )}
-          {!savedSale && editor.isOpen && editing && "action" in editing && editing.action === "sell" &&
-            <SaleTaxEstimate key={editing.id} sale={editing} revision={revision} onOpenRates={onOpenSaleTaxRates}
+          {!savedSale && editor.isOpen && editing && "action" in editing && editing.action !== "buy" &&
+            <SaleTaxEstimate key={editing.id} sale={editing} revision={revision} onOpenTaxResidence={onOpenTaxResidence}
               instrumentName={instruments.find(i => i.id === editing.instrumentId)?.name} />}
           {kind === "transactions" && (
             <div>
@@ -636,9 +642,11 @@ export function Entry({
                   <td className="row-action-cell">
                     <div className="row-actions">
                       <button disabled={readOnly} onClick={(e) => edit(row, e.currentTarget)}>Edit</button>
-                      {readOnly && "action" in row && row.action === "sell" &&
+                      {readOnly && "action" in row && row.action !== "buy" &&
                         <button type="button" onClick={() => viewEstimate(row)}>View estimate</button>}
                       {kind === "transactions" ? <details className="row-more"><summary>More<span className="sr-only"> record actions</span></summary><div className="row-more-actions">
+                      {!readOnly && "action" in row && row.action !== "buy" &&
+                        <button type="button" onClick={() => viewEstimate(row)}>View estimate</button>}
                       <button className="danger-action" disabled={readOnly} onClick={() => void remove(row)}>Delete</button>
                       {"action" in row && (
                         <>

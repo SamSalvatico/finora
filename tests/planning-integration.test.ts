@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { tmpdir } from "node:os";
 import Database from "better-sqlite3";
 import { openDatabase } from "@financial-life/data/node/db";
+import { contributionPlan, planningConfiguration } from "@financial-life/data/portable/planning";
 import { createAuthenticatedApi } from "./helpers/authenticated-api.ts";
 
 const versionSevenMigrations = [
@@ -54,19 +55,26 @@ test("a genuine version-seven database upgrades through 008, 009 and 010 without
     for (const file of versionSevenMigrations) legacy.exec(readFileSync(new URL(import.meta.resolve("@financial-life/data/migrations/" + file)), "utf8"));
     legacy.pragma("user_version = 7");
     seedLegacyRecords(legacy);
-    const before = originalTables.map(table => legacy.prepare(`SELECT * FROM ${table}`).all());
+    const originalQueries = originalTables.map(table => {
+      const columns = (legacy.pragma(`table_info(${table})`) as {name: string}[]).map(column => column.name);
+      return `SELECT ${columns.join(",")} FROM ${table}`;
+    });
+    const before = originalQueries.map(sql => legacy.prepare(sql).all());
     legacy.close();
     const upgraded = openDatabase(path);
     try {
-      assert.deepEqual(originalTables.map(table => upgraded.prepare(`SELECT * FROM ${table}`).all()), before);
+      assert.deepEqual(originalQueries.map(sql => upgraded.prepare(sql).all()), before);
       await verifyIntegratedModels(upgraded);
+      upgraded.prepare("UPDATE allocation_configuration SET targets=?").run('{"mixed":"100"}');
     } finally { upgraded.close(); }
     const reopened = openDatabase(path);
     try {
-      assert.deepEqual(originalTables.map(table => reopened.prepare(`SELECT * FROM ${table}`).all()), before);
+      assert.deepEqual(originalQueries.map(sql => reopened.prepare(sql).all()), before);
       assert.deepEqual((reopened.prepare("SELECT account_ids FROM allocation_configuration").get() as { account_ids: string }).account_ids, '["a"]');
       assert.equal((reopened.prepare("SELECT amount FROM income").get() as { amount: string }).amount, "1.2300");
       assert.equal((reopened.prepare("SELECT amount FROM cash_adjustments").get() as { amount: string }).amount, "-12.3500");
+      assert.equal(planningConfiguration(reopened)?.targets.commodities, "0");
+      assert.equal(contributionPlan(reopened, "2024-01-02", "1.00").rows.find(row => row.exposure === "mixed")?.contribution, "1.00");
     } finally { reopened.close(); }
   } finally { rmSync(directory, { recursive: true, force: true }); }
 });

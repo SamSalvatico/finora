@@ -21,8 +21,12 @@ import { FinancialAccess } from "./financial-access.tsx";
 import type { SyncStatus } from "@financial-life/sync/presentation";
 import { scheduleAutomaticSync } from "@financial-life/sync/automatic";
 import { Settings,retainedRestoreOperation } from './Settings.tsx';
+import { InstrumentGuide } from "./InstrumentGuide.tsx";
+import { SharedTaxRules } from "./SharedTaxRules.tsx";
 import { appUnlock } from './app-unlock.ts';
-type View = EntryKind | 'review' | 'calendar' | 'income' | 'reports' | 'metadata' | 'import' | 'eodhd' | 'planning' | 'settings' | 'sync';
+type ReferenceView = "instrument-guide" | "shared-tax-rules";
+type ReferenceOrigin = "metadata" | "settings";
+type View = EntryKind | ReferenceView | 'review' | 'calendar' | 'income' | 'reports' | 'metadata' | 'import' | 'eodhd' | 'planning' | 'settings' | 'sync';
 const navigation = [
   ["Portfolio", [["reports", "Reports"], ["calendar", "Bond calendar"]]],
   ["Records", [["transactions", "Transactions"], ["income", "Investment income"], ["cash", "Cash snapshots"], ["prices", "Price history"]]],
@@ -106,7 +110,7 @@ export function App(){
  </>;
 }
 function Workspace({initialView,onViewChange,onDraftChange,syncPaused}:{initialView:View;onViewChange:(v:View)=>void;onDraftChange:()=>void;syncPaused:boolean}) {
-  const [view, setView] = useState<EntryKind | "review" | "calendar" | "income" | "reports" | "metadata" | "import" | "eodhd" | "planning" | "settings" | "sync">(
+  const [view, setView] = useState<View>(
       initialView,
     ),
     [revision, setRevision] = useState(0),
@@ -146,6 +150,8 @@ function Workspace({initialView,onViewChange,onDraftChange,syncPaused}:{initialV
   const main = useRef<HTMLElement>(null);
   const focusDestination = useRef(false);
   const drafts = useRef<Partial<Record<EntryKind, EntryState>>>({});
+  const [referenceOrigin, setReferenceOrigin] = useState<ReferenceOrigin>("settings");
+  const referenceOpen = view === "instrument-guide" || view === "shared-tax-rules";
   const changed = () => setRevision((n) => n + 1);
   const pendingWrite = useRef(pending);
   pendingWrite.current = pending;
@@ -186,9 +192,20 @@ function Workspace({initialView,onViewChange,onDraftChange,syncPaused}:{initialV
     window.addEventListener("popstate", openReportFromHistory);
     return () => window.removeEventListener("popstate", openReportFromHistory);
   }, []);
-  function openSaleTaxRates() {
+  function openTaxResidence() {
     setView("settings");
-    requestAnimationFrame(() => document.getElementById("sale-tax-rates")?.focus());
+    requestAnimationFrame(() => document.getElementById("tax-residence")?.focus());
+  }
+  function openReference(page: ReferenceView, origin: ReferenceOrigin) {
+    setReferenceOrigin(origin);
+    setView(page);
+  }
+  function closeReference() {
+    setView(referenceOrigin);
+    const origin = referenceOrigin === "metadata" ? "instrument" : "settings";
+    const link = view === "shared-tax-rules" ? "shared-tax-rules" : "guide";
+    const id = `${origin}-${link}-link`;
+    requestAnimationFrame(() => document.getElementById(id)?.focus());
   }
   useEffect(() => {
     const container = main.current;
@@ -227,7 +244,7 @@ function Workspace({initialView,onViewChange,onDraftChange,syncPaused}:{initialV
             <img className="nav-brand brand-logo" src="/brand/vault-in-time-horizontal-on-dark.svg" width="176" height="25" alt="Vault In Time"/>
             {navigation.map(([group, destinations]) => <div className="nav-group" key={group} role="group" aria-labelledby={`nav-${group}`}>
               <p className="nav-label" id={`nav-${group}`}>{group}</p>
-              {destinations.map(([key, label]) => <button key={key} aria-current={view === key ? "page" : undefined} onClick={() => {
+              {destinations.map(([key, label]) => <button key={key} aria-current={(referenceOpen ? referenceOrigin : view) === key ? "page" : undefined} onClick={() => {
                 focusDestination.current = navigationOpen;
                 const query = new URLSearchParams(location.search);
                 if (view === "reports" && query.get("view") === "reports" && (key !== "reports" || query.has("instrument"))) {
@@ -276,6 +293,8 @@ function Workspace({initialView,onViewChange,onDraftChange,syncPaused}:{initialV
                 accounts={accounts}
                 instruments={instruments}
                 onSaved={changed}
+                onOpenGuide={() => openReference("instrument-guide", "metadata")}
+                onOpenTaxRules={() => openReference("shared-tax-rules", "metadata")}
               />
             </div>
             <div hidden={view !== "import"}><Import onSaved={changed} onPendingChange={setPending} /></div>
@@ -286,7 +305,10 @@ function Workspace({initialView,onViewChange,onDraftChange,syncPaused}:{initialV
             <div hidden={view !== "calendar"}><Calendar active={view === "calendar"} accounts={accounts} instruments={instruments} revision={revision} onSaved={changed} onPendingChange={setPending}/></div>
             <div hidden={view !== "review"}><Review active={view === "review"} instruments={instruments} revision={revision} onSaved={changed} onPendingChange={setPending} onCorrect={setView}/></div>
             <div hidden={view !== "sync"}><Sync onStatus={setSyncStatus} currentStatus={syncStatus}/></div>
-            {view === "sync" ? null : view === "settings" ? <Settings onPendingChange={setPending}/> : view === "review" || view === "calendar" ? null : view === "income" ? <Income accounts={accounts} instruments={instruments} revision={revision} onSaved={changed} onPendingChange={setPending}/> : view === "metadata" || view === "import" || view === "eodhd" ? null : view === "reports" ? (
+            {view === "sync" ? null : view === "settings" ? <Settings onPendingChange={setPending} onSaved={changed} onOpenGuide={() => openReference("instrument-guide", "settings")} onOpenTaxRules={() => openReference("shared-tax-rules", "settings")} />
+              : view === "instrument-guide" ? <InstrumentGuide fromForm={referenceOrigin === "metadata"} onBack={closeReference} />
+              : view === "shared-tax-rules" ? <SharedTaxRules fromForm={referenceOrigin === "metadata"} onBack={closeReference} />
+              : view === "review" || view === "calendar" ? null : view === "income" ? <Income accounts={accounts} instruments={instruments} revision={revision} onSaved={changed} onPendingChange={setPending}/> : view === "metadata" || view === "import" || view === "eodhd" ? null : view === "reports" ? (
               <Suspense fallback={<p role="status" className="loading">Loading reports…</p>}>
                 <Reports accounts={accounts} revision={revision} />
               </Suspense>
@@ -297,7 +319,7 @@ function Workspace({initialView,onViewChange,onDraftChange,syncPaused}:{initialV
                 key={view}
                 kind={view}
                 locked={pending}
-                onOpenSaleTaxRates={openSaleTaxRates}
+                onOpenTaxResidence={openTaxResidence}
                 onPendingChange={setPending}
                 onPaste={(context) =>
                   setPastes((previous) =>

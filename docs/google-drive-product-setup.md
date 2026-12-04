@@ -42,11 +42,11 @@ No personal financial dataset has been enrolled by development or tests. Either 
 5. If that device has local records, review all incoming table counts. Confirm retention of a recovery copy and replacement. Existing local edits are retained in that copy; they are not merged during initial connection. An empty device connects after key validation without this replacement prompt.
 6. After setup, **Automatic sync** exchanges saved changes while the app is open and unlocked. Turn it off or back on from the Sync page on each device. If a connection fails temporarily, pending changes are retried while the app is open or when it next opens. Choose **Sync now** any time you want to check for incoming changes.
 
-Default sale tax rates and instrument overrides travel with the dataset. Use a Vault In Time build that supports sale tax settings on each synced device. Set the rates and view estimates in the web or macOS app.
+Dated instrument tax settings, the tax residence, and entered disposal proceeds travel with the dataset. Use compatible builds on all synced devices.
 
 Google sign-in cannot recover a lost encryption secret. Financial JSON exports are unencrypted. Connection-file transfer is no longer part of setup.
 
-Install the signed financial APK as an update to the existing app. Do not uninstall the old app; uninstalling removes local records and secure storage. The existing desktop dataset, sync identity, and key remain valid. Other devices can reconnect through the flow above.
+For routine updates, install the signed financial APK over the existing app. This retains local records and secure storage. For the one-time disposal tax upgrade, complete the [disposal tax cutover](disposal-tax-cutover.md) before reconnecting Android.
 
 If the Google account changes, a connected dataset is missing, or several datasets are found, the app stops and preserves local records. Check the original Google account and Drive folder before retrying. It does not silently create a replacement. Cancel an unfinished first setup or sign out to release its provisional account choice.
 

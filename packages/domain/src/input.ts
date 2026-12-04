@@ -46,6 +46,7 @@ export function draftToRow(
           "quote",
           "fee",
           "actualTotal",
+          "grossDisposalProceeds",
           "transactionRef",
           "note",
         ]
@@ -56,6 +57,9 @@ export function draftToRow(
     const text = draft[field] ?? "";
     try {
       if (field === "date") row.date = parseDate(text, false);
+      else if (field === "grossDisposalProceeds") {
+        if (field in draft) row[field] = draft.action !== "buy" && text.trim() ? parseDecimal(text) : null;
+      }
       else if (
         ["quantity", "quote", "fee", "actualTotal", "balance"].includes(field)
       )

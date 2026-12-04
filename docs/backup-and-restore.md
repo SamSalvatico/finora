@@ -1,6 +1,6 @@
 # Back up and restore your records
 
-Use a JSON backup to keep a copy of your records or move them to another Vault In Time installation. It includes your financial history, sale tax rates, and saved planning and review data. Vault In Time keeps credentials and device settings outside the backup.
+Use a JSON backup to keep a copy of your records or move them to another Vault In Time installation. It includes your financial history, disposal tax settings, and saved planning and review data. Vault In Time keeps credentials and device settings outside the backup.
 
 Keep the backup private. The JSON file contains unencrypted financial data.
 
@@ -29,7 +29,7 @@ If your current data changes after the preview, preview the file again. If the c
 
 Vault In Time accepts backup format 1 and files up to 64 MiB. It leaves the current records in place if the replacement fails.
 
-Restore new backups on a Vault In Time build that supports sale tax settings. When you restore a backup created before sale tax settings were available, the restored rates start unset.
+Restore new backups on a Vault In Time build that supports dated disposal tax settings. Follow the [disposal tax cutover](disposal-tax-cutover.md) to carry legacy rates forward.
 
 ## Restore the previous dataset
 

@@ -8,7 +8,7 @@ Open **Accounts & instruments**. Give each account a unique name. Create one ins
 
 Set **Quotation convention** before you enter transactions or prices. For **Percentage of nominal**, enter the nominal amount in the quantity field. Set tracking dates to control when an account appears in reports. Leave a date blank to keep that boundary open.
 
-**Asset type** is the form of the instrument, such as an ETF or a bond. **Exposure** describes what the instrument invests in. Vault In Time shows the exposure options for the selected asset type. If a change makes the exposure incompatible, Vault In Time uses the default exposure for the new asset type.
+**Asset type** is the form of the instrument, such as an ETF or a bond. **Exposure** describes what drives its value. Vault In Time shows the exposure options for the selected asset type. For examples, open the Instrument guide next to **Asset type** or in **Settings**. [Instrument guide](instrument-guide.md)
 
 Set **Default broker** to select a broker automatically when you enter a new transaction for the instrument. You can change the account before you save the transaction.
 
@@ -30,19 +30,23 @@ Select **Adjust broker cash** in the transaction form to preview the cash change
 
 Vault In Time starts with the latest cash snapshot and applies selected adjustments dated after it. A cash snapshot already includes activity on its date. Without a cash snapshot, the balance is unknown. Pasted and imported trades leave this option off.
 
-## Estimate tax on a sale
+## Estimate tax on a sale or redemption
 
-Use the web or macOS app to configure rates and view estimates.
+Use desktop or Android to estimate tax for an ordinary taxable brokerage account.
 
-1. In **Settings**, open **Sale tax rates** and set a default for each asset type you use.
-2. To set a different rate for one instrument, edit it in **Accounts & instruments**. Enter a rate in **Sale tax rate override (%)**. Leave it blank to use the default. Enter `0` to use a 0% rate.
-3. Save a sale, or edit a saved sale, to see **Estimated sale tax** and its inputs.
+Open **Shared tax rules** in **Settings** or in the instrument form to compare the rules by asset type.
 
-During a sync conflict, select **View estimate** on a saved sale.
+1. Declare Italy as the dataset tax residence in **Settings**.
+2. Select shared default tax rules or a manual rate in the instrument form. Enter the date the setting takes effect. Enter an earlier setting for any historical sales or redemptions that need it.
+3. If you use default tax rules for a bond, enter its tax eligibility. Enter a qualifying public-debt share only if the ETF or fund qualifies for the Italian default fund rule. Enter `0` when the reported share is zero.
+4. If you use a manual rate, enter a percentage from 0 to 100. You can save the instrument with the rate blank and fill it in later.
+5. After you save a sale or redemption, open the saved transaction to see the estimate or the input it needs.
 
-Vault In Time uses **Total received** when you enter it. If you leave it blank, Vault In Time calculates proceeds from the sale quote and subtracts the fee. The broker settlement may include withheld tax.
+Enter the broker's actual cash settlement in **Total received**. Enter disposal proceeds before withholding and fees in the separate estimate field. For a redemption that includes a coupon, enter the principal proceeds in that field. If both amounts are blank, the app uses the saved quote where it can determine the proceeds.
 
-Vault In Time applies the current rate to the positive gain after allocated purchase cost. Changing the rate or correcting a trade can update the estimate on a past sale. A sale with €15 received, €10 allocated purchase cost, and a 26% rate shows an estimate of €1.30.
+For plain bonds, use the disposal amount for the security itself. Separate accrued interest and original issue discount when the broker provides a breakdown.
+
+Shared rules apply from 1 July 2014 for ordinary shares, plain bonds with known tax eligibility, and eligible ETFs and funds. Use a manual rate for certificates, ETCs, and ETNs. The default fund rule excludes purchase and disposal fees from taxable gain. It applies the 26% rate to 48.08% of the gain attributable to qualifying public debt and to all of the remaining gain. Recorded gain still accounts for fees. [Italian Revenue Agency guidance](https://def.finanze.it/DocTribFrontend/getPrassiDetail.do?id=%7B6CFD0316-A7D4-459F-96CB-57C34CADF7F1%7D)
 
 ## Record dividends and coupons
 

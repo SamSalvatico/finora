@@ -11,9 +11,8 @@ import type {
 } from "@financial-life/domain/contracts";
 import { DomainError } from "@financial-life/domain/contracts";
 import { parseDate } from "@financial-life/domain/input";
-import { estimateSaleTaxForGain } from "@financial-life/domain/sale-tax";
 import { listRecords } from "./records.ts";
-import { saleTaxRates, saleTaxRateOverrides } from "./sale-tax.ts";
+import { disposalTaxEstimates } from "./sale-tax-estimate.ts";
 import {
   Decimal,
   advanceHolding,
@@ -338,16 +337,15 @@ export function instrumentReport(
   }
   const realized = realizedProfitLoss(db, from, to, filter);
   const transactionsById = new Map(transactions.map(row => [row.id, row]));
-  const rate = saleTaxRateOverrides(db).get(instrumentId) ?? saleTaxRates(db)[instrument.assetType];
+  const estimates = disposalTaxEstimates(db, instrument, transactions, new Set(realized.disposals.map(row => row.transactionId)));
   const disposals = realized.disposals.map(row => {
     const transaction = transactionsById.get(row.transactionId)!;
     const quoted = settlementTotal({ ...transaction, fee: "0", actualTotal: null }, instrument.quotation);
     const cost = new Decimal(row.allocatedCost);
     const gain = new Decimal(quoted).minus(cost);
-    const gainAfterFees = gain.minus(transaction.fee);
-    // The quote-based gain avoids applying estimated tax to a settlement that may include withholding.
-    const gainAfterTax = rate === undefined || row.action !== "sell" ? null
-      : gainAfterFees.minus(estimateSaleTaxForGain(gainAfterFees.toString(), rate));
+    const estimate = estimates.get(row.transactionId)!;
+    const gainAfterTax = estimate.estimatedTax === null || estimate.grossProceeds === null ? null
+      : new Decimal(estimate.grossProceeds).minus(transaction.fee).minus(cost).minus(estimate.estimatedTax);
     return {
       ...row,
       quote: transaction.quote,
@@ -355,6 +353,7 @@ export function instrumentReport(
       gainBeforeSaleFeesPercentage: cost.isZero() ? null : gain.div(cost).times(100).toString(),
       estimatedAfterTaxGain: gainAfterTax?.toString() ?? null,
       estimatedAfterTaxGainPercentage: gainAfterTax && !cost.isZero() ? gainAfterTax.div(cost).times(100).toString() : null,
+      estimate,
     };
   });
   return {

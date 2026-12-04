@@ -5,10 +5,13 @@ test("Reports opens a sold-out instrument in the applied account and period", as
   await page.clock.setFixedTime(new Date("2026-08-31T12:00:00Z"));
   const { a, i } = await seed(request, "instrument-details");
   const other = (await seed(request, "instrument-details-other")).a;
-  expect((await request.patch(`/api/instruments/${i.id}`, { data: { saleTaxRateOverride: "26" } })).ok()).toBeTruthy();
+  expect((await request.put("/api/tax-residence", { data: { country: "IT" } })).ok()).toBeTruthy();
+  expect((await request.patch(`/api/instruments/${i.id}`, { data: { taxSetting: {
+    effectiveDate: "2025-01-01", mode: "manual", manualRate: "26", bondEligibility: null, qualifyingPublicDebtShare: null,
+  } } })).ok()).toBeTruthy();
   for (const trade of [
     { accountId: a.id, date: "2025-01-10", action: "buy", quantity: "50", quote: "100" },
-    { accountId: a.id, date: "2026-06-01", action: "sell", quantity: "50", quote: "110", actualTotal: "5420" },
+    { accountId: a.id, date: "2026-06-01", action: "sell", quantity: "50", quote: "110", actualTotal: "5420", grossDisposalProceeds: "5500" },
     { accountId: other.id, date: "2025-01-01", action: "buy", quantity: "5", quote: "100" },
   ]) expect((await request.post("/api/transactions", { data: { instrumentId: i.id, fee: "0", ...trade } })).ok()).toBeTruthy();
 
@@ -34,10 +37,12 @@ test("Reports opens a sold-out instrument in the applied account and period", as
   await expect(sale).toContainText("8.40%");
   await expect(sale.getByRole("cell").last()).toContainText("370.00 EUR");
   await expect(sale.getByRole("cell").last()).toContainText("7.40%");
-  const afterTax = page.getByRole("columnheader", { name: "Estimated gain after tax" });
+  await expect(sale.getByRole("cell").last()).toContainText("130.00 EUR");
+  const afterTax = page.getByRole("columnheader", { name: "Disposal tax estimate" });
   await expect(afterTax).toBeInViewport({ ratio: 1 });
   await sale.getByText("Trade details", { exact: true }).click();
-  await expect(sale.getByText("Broker settlement", { exact: true })).toBeVisible();
+  await expect(sale.getByText("Actual settlement", { exact: true })).toBeVisible();
+  await expect(sale.getByText("5500.00 EUR", { exact: true })).toBeVisible();
   await sale.getByText("Trade details", { exact: true }).click();
   await page.screenshot({ path: test.info().outputPath("instrument-wide.png"), fullPage: true });
   await page.setViewportSize({ width: 390, height: 844 });
