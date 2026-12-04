@@ -9,43 +9,131 @@
   <link rel="stylesheet" href="showcase.css">
 </head>
 <body>
-  <header class="site-header">
-    <a class="brand" href="./" aria-label="Vault In Time home">
+  <header class="site-header" id="top">
+    <a class="brand" href="#top" aria-label="Vault In Time home">
       <img src="assets/vault-in-time-horizontal-graphite.svg" alt="Vault In Time" width="1050" height="144">
     </a>
-    <nav aria-label="Main">
-      <a href="./" aria-current="page">Home</a>
-      <a href="tour.html">Product Tour</a>
+    <nav aria-label="Page sections">
+      <a href="#web">Reports</a>
+      <a href="#android">Android</a>
+      <a href="#macos">macOS</a>
+      <a href="#data">Data &amp; Sync</a>
     </nav>
   </header>
 
-  <main class="promises">
-    <section class="promise history" aria-labelledby="history-title">
+  <main>
+    <div class="promises">
+      <section class="promise history" aria-labelledby="history-title">
+        <div class="promise-copy">
+          <h1 id="history-title">See your cash and investments change.</h1>
+          <p>Compare your financial history across banks and brokers in one report.</p>
+          <a class="text-link" href="#web">See web reports</a>
+        </div>
+        <figure class="tile">
+          <a href="#web" aria-label="See the Web Reports preview">
+            <img class="report-shot" src="assets/web-reports.png" alt="Web Reports tracks cash, investments, and total assets over two days." width="1440" height="900">
+          </a>
+          <figcaption>Web Reports · Sample records</figcaption>
+        </figure>
+      </section>
+
+      <section class="promise records" aria-labelledby="records-title">
+        <div class="promise-copy">
+          <h2 id="records-title">Keep your records on your device.</h2>
+          <p>Review and update records offline on Android. Google Drive sync is optional.</p>
+          <a class="text-link" href="#android">See Android records</a>
+        </div>
+        <figure class="tile android-tile">
+          <a href="#android" aria-label="See the Android transaction editor">
+            <img class="android-shot" src="assets/android-transaction.png" alt="The Android transaction editor shows a sample ETF purchase." width="1280" height="2856">
+          </a>
+          <figcaption>Android transaction editor · Sample records</figcaption>
+        </figure>
+      </section>
+    </div>
+
+    <section class="tour-scene tour-report" id="web" aria-labelledby="web-title">
       <div class="promise-copy">
-        <h1 id="history-title">See your cash and investments change.</h1>
-        <p>Compare your financial history across banks and brokers in one report.</p>
-        <a class="text-link" href="tour.html#web">See web reports</a>
+        <h2 id="web-title">See what changed.</h2>
+        <p>Choose two dates in Reports. Compare your cash, investments, and total tracked financial assets over that period.</p>
       </div>
       <figure class="tile">
-        <a href="tour.html#web" aria-label="See the Web Reports preview in Product Tour">
-          <img class="report-shot" src="assets/web-reports.png" alt="Web Reports tracks cash, investments, and total assets over two days." width="1440" height="900">
+        <a href="assets/web-reports.png" aria-label="Open the full-size Web Reports screenshot">
+          <img class="report-shot" src="assets/web-reports.png" alt="A two-day report compares cash and investments and shows an ending value of 780 euros." width="1440" height="900">
         </a>
         <figcaption>Web Reports · Sample records</figcaption>
       </figure>
     </section>
 
-    <section class="promise records" aria-labelledby="records-title">
+    <section class="tour-scene records" id="android" aria-labelledby="android-title">
       <div class="promise-copy">
-        <h2 id="records-title">Keep your records on your device.</h2>
-        <p>Review and update records offline on Android. Google Drive sync is optional.</p>
-        <a class="text-link" href="tour.html#android">See Android records</a>
+        <h2 id="android-title">Record a trade offline.</h2>
+        <p>Enter or edit a transaction in the Android companion. Choose an instrument and account, then enter the quantity, unit price, and date.</p>
       </div>
       <figure class="tile android-tile">
-        <a href="tour.html#android" aria-label="See the Android transaction editor in Product Tour">
-          <img class="android-shot" src="assets/android-transaction.png" alt="The Android transaction editor shows a sample ETF purchase." width="1280" height="2856">
+        <a href="assets/android-transaction.png" aria-label="Open the full-size Android transaction screenshot">
+          <img class="android-shot" src="assets/android-transaction.png" alt="The Android editor shows the instrument, quantity, unit price, date, and account for a sample purchase." width="1280" height="2856">
         </a>
         <figcaption>Android transaction editor · Sample records</figcaption>
       </figure>
+    </section>
+
+    <section class="content-section macos" id="macos" aria-labelledby="macos-title">
+      <img class="macos-icon" src="assets/vault-in-time-macos.svg" alt="" width="256" height="256">
+      <div class="promise-copy">
+        <h2 id="macos-title">Install on Mac</h2>
+        <p>Vault In Time is available as a pilot build for Macs with Apple silicon. Open it from Finder or the Dock to launch Vault In Time in your browser. Your financial records stay on your Mac.</p>
+        <a class="text-link" href="https://github.com/SamSalvatico/vault-in-time/blob/main/docs/macos-distribution.md">macOS setup instructions</a>
+      </div>
+    </section>
+
+    <section class="content-section" id="history" aria-labelledby="build-history-title">
+      <div class="promise-copy">
+        <h2 id="build-history-title">Build your financial history</h2>
+        <p>Follow one sample purchase from the first record to a report.</p>
+      </div>
+      <ol class="details steps">
+        <li>
+          <strong>Record a purchase</strong>
+          <p>Enter a purchase of five units of a sample ETF at €100 per unit.</p>
+        </li>
+        <li>
+          <strong>Add cash and a price</strong>
+          <p>Record €230 in cash on the day of the purchase. Enter the next day’s price of €110 per unit.</p>
+        </li>
+        <li>
+          <strong>Open Reports</strong>
+          <p>Compare €550 in investments and €230 in cash, for a total of €780 at the end of day two.</p>
+        </li>
+      </ol>
+    </section>
+
+    <section class="content-section data-section" id="data" aria-labelledby="data-title">
+      <div class="promise-copy">
+        <h2 id="data-title">Keep control of your records</h2>
+      </div>
+      <dl class="details">
+        <div>
+          <dt>On-device storage</dt>
+          <dd>Review and update your records offline.</dd>
+        </div>
+        <div>
+          <dt>Optional Google Drive sync</dt>
+          <dd>When your app is set up for sync, you can choose to keep records in sync across your devices.</dd>
+        </div>
+        <div>
+          <dt>Backup and restore</dt>
+          <dd>Export a JSON backup to keep a copy. Restore it to recover your records or move them to another installation.</dd>
+        </div>
+      </dl>
+    </section>
+
+    <section class="content-section history" id="sample" aria-labelledby="sample-title">
+      <div class="promise-copy">
+        <h2 id="sample-title">Try it with sample records</h2>
+        <p>Follow the tutorial to enter the sample records and generate your first report.</p>
+        <a class="text-link" href="https://github.com/SamSalvatico/vault-in-time/blob/main/docs/first-report.md">Try the first-report tutorial</a>
+      </div>
     </section>
   </main>
 
