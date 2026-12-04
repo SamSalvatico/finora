@@ -49,7 +49,7 @@ Keep the previous app and backup until you have checked the update.
 An older app may not support a database updated by a newer app.
 
 IF THE APP DOES NOT START
-Quit other copies and try again. Another local app may be using port 3000.
+Quit other copies and try again.
 If the app recently stopped unexpectedly, wait before reopening it.
 An active Google operation can delay local shutdown.
 Contact your distributor if the problem continues. Local startup details

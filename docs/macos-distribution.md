@@ -67,7 +67,9 @@ The launcher uses `~/Library/Application Support/Financial Life/financial-life.s
 
 Closing a browser tab does not stop the server. Choose **Quit Vault In Time** from the app menu and wait for it to exit. The launcher waits for Fastify and SQLite to close. Active requests, including Google authorization, can delay shutdown. If the launcher crashes, its pipe closes and the child starts the same shutdown. The child retains the data lock until it exits.
 
-An occupied port stops startup. The launcher never opens an unrelated service that happens to answer a health request. Reopening the running app opens its browser page. A second launcher cannot start another server for the same data directory.
+The app tries ports `3000` through `3009` in order. If all ten are busy, macOS assigns a free port. The app opens the browser after its own server is ready.
+
+The browser address uses `vault-in-time.localhost` with the selected port when supported. Otherwise, it uses `127.0.0.1` with that port. Reopen the running app from the Dock or its menu to reach the current address. A second launcher cannot start another server for the same data directory.
 
 The data directory and `server.log` have restricted user permissions. The launcher clears inherited development settings before starting the child. Keychain services retain their existing identity across app replacement.
 

@@ -13,6 +13,21 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate
         !quitting && server?.serverURL != nil && server?.needsSetup == true
     }
 
+    private var defaultBrowserSupportsBrandedHostname: Bool {
+        let address = URL(string: "http://\(ServerProcess.brandedHostname)")!
+        guard let application = NSWorkspace.shared.urlForApplication(toOpen: address) else { return false }
+        switch Bundle(url: application)?.bundleIdentifier {
+        case "com.google.Chrome", "org.chromium.Chromium", "com.microsoft.edgemac", "com.brave.Browser",
+             "com.vivaldi.Vivaldi", "com.operasoftware.Opera", "org.mozilla.firefox":
+            return true
+        case "com.apple.Safari", "com.apple.SafariTechnologyPreview":
+            if #available(macOS 26.0, *) { return true }
+            return false
+        default:
+            return false
+        }
+    }
+
     func applicationDidFinishLaunching(_ notification: Notification) {
         let menu = NSMenu(), appItem = NSMenuItem(), appMenu = NSMenu()
         let open = NSMenuItem(title: "Open Vault In Time", action: #selector(openBrowser), keyEquivalent: "o")
@@ -41,7 +56,11 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate
         do {
             guard let resources = Bundle.main.resourceURL else { throw CocoaError(.fileNoSuchFile) }
             let support = try FileManager.default.url(for: .applicationSupportDirectory, in: .userDomainMask, appropriateFor: nil, create: true)
-            let owner = ServerProcess(resourcesDirectory: resources, dataDirectory: support.appendingPathComponent("Financial Life", isDirectory: true))
+            let owner = ServerProcess(
+                resourcesDirectory: resources,
+                dataDirectory: support.appendingPathComponent("Financial Life", isDirectory: true),
+                useBrandedHostname: defaultBrowserSupportsBrandedHostname
+            )
             server = owner
             owner.onReady = { [weak self] _ in
                 guard let self else { return }
@@ -54,7 +73,7 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate
                 guard let self else { return }
                 if self.quitting { NSApp.reply(toApplicationShouldTerminate: true) }
                 else {
-                    self.fail("The local server stopped. Another app may be using port 3000. Quit other copies and reopen Vault In Time. Details are in Library/Application Support/Financial Life/server.log.")
+                    self.fail("The local server stopped. Quit other copies and reopen Vault In Time. Details are in Library/Application Support/Financial Life/server.log.")
                 }
             }
             if try !owner.start() {

@@ -37,7 +37,10 @@ let stopping=false;
 function stop(){if(stopping)return;stopping=true;writeFileSync(join(directory,'stopping'),'yes');
   setTimeout(()=>server.close(()=>process.exit(0)),500);}
 process.on('SIGTERM',stop);process.stdin.on('end',stop);process.stdin.resume();
-server.listen(Number(process.env.PORT),'127.0.0.1',()=>console.log('Financial Life: http://127.0.0.1:'+server.address().port));
+server.listen(process.env.PORT === 'auto' ? 0 : Number(process.env.PORT),'127.0.0.1',()=>{
+  const host=process.env.FINANCIAL_LIFE_BRANDED_HOST === '1' ? 'vault-in-time.localhost' : '127.0.0.1';
+  console.log('Financial Life: http://'+host+':'+server.address().port);
+});
 `;
 
 function resources(t: TestContext) {
@@ -60,8 +63,8 @@ async function until(predicate: () => boolean | Promise<boolean>, message: strin
   assert.fail(message);
 }
 
-function launch(t: TestContext, resource: string, data: string, port = 0, environment: NodeJS.ProcessEnv = {}) {
-  const child = spawn(executable, [resource, data, String(port)], {
+function launch(t: TestContext, resource: string, data: string, port: number | "auto" = 0, environment: NodeJS.ProcessEnv = {}, branded = false) {
+  const child = spawn(executable, [resource, data, String(port), String(branded)], {
     env: { ...process.env, ...environment }, stdio: ["pipe", "pipe", "pipe"],
   });
   let output = "", errors = "";
@@ -75,7 +78,7 @@ function launch(t: TestContext, resource: string, data: string, port = 0, enviro
   async function ready() {
     await until(() => /READY:http/.test(output) || child.exitCode !== null, "The native launcher did not become ready");
     assert.equal(child.exitCode, null, output + errors);
-    return output.match(/READY:(http:\/\/127\.0\.0\.1:\d+)/)![1];
+    return output.match(/READY:(http:\/\/(?:127\.0\.0\.1|vault-in-time\.localhost):\d+)/)![1];
   }
   async function quit() {
     child.stdin.end("quit\n");
@@ -288,9 +291,17 @@ test("the delivered ZIP runs after relocation with bundled Node, persistent data
 test('launcher never logs capability URLs',{skip:!supported},async t=>{
  const {resource,data}=resources(t);
  const capability='f'.repeat(64);
- writeFileSync(join(resource,'app/apps/api/src/access-cli.ts'),`process.stdout.write('http://127.0.0.1:3000/#capability=${capability}&purpose=setup\\n');`);
- const server=launch(t,resource,data);await server.ready();server.child.stdin.write('setup\n');
- await until(()=>server.output().includes('ACCESS_URL:'),'The private command pipe did not return a URL');
+ writeFileSync(join(resource,'app/apps/api/src/access-cli.ts'),`
+   const origin=process.argv[process.argv.indexOf('--ui-origin')+1];
+   process.stdout.write(origin+'/#capability=${capability}&purpose='+process.argv[2]+'\\n');
+ `);
+ const server=launch(t,resource,data,"auto",{},true);
+ const origin=await server.ready();
+ assert.equal(new URL(origin).hostname,'vault-in-time.localhost');
+ for(const purpose of ['setup','recover']) {
+   server.child.stdin.write(purpose+'\n');
+   await until(()=>server.output().includes('ACCESS_URL:'+origin+'/#capability='+capability+'&purpose='+purpose),'The private command pipe did not return the selected origin');
+ }
  assert.equal(readFileSync(join(data,'server.log'),'utf8').includes(capability),false);
  await server.quit();
 });

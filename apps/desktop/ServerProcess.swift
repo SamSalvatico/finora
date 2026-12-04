@@ -4,9 +4,11 @@ import Darwin
 /// Owns one local server. All callbacks and mutable state stay on the main actor.
 @MainActor
 final class ServerProcess {
+    static let brandedHostname = "vault-in-time.localhost"
     let resourcesDirectory: URL
     let dataDirectory: URL
-    let port: Int
+    private let port: Int?
+    private let useBrandedHostname: Bool
     var onReady: ((URL) -> Void)?
     var onExit: ((Int32) -> Void)?
     private(set) var serverURL: URL?
@@ -22,10 +24,11 @@ final class ServerProcess {
     var isRunning: Bool { child?.isRunning ?? false }
     var processIdentifier: Int32 { child?.processIdentifier ?? 0 }
 
-    init(resourcesDirectory: URL, dataDirectory: URL, port: Int = 3000) {
+    init(resourcesDirectory: URL, dataDirectory: URL, port: Int? = nil, useBrandedHostname: Bool = false) {
         self.resourcesDirectory = resourcesDirectory
         self.dataDirectory = dataDirectory
         self.port = port
+        self.useBrandedHostname = useBrandedHostname
     }
 
     var needsSetup: Bool {
@@ -35,11 +38,11 @@ final class ServerProcess {
 
     /// The capability travels through a separate pipe, never the server log.
     func accessURL(purpose: String) throws -> URL {
-        guard serverURL != nil, ["setup", "recover"].contains(purpose) else { throw CocoaError(.fileReadUnknown) }
+        guard let serverURL, ["setup", "recover"].contains(purpose) else { throw CocoaError(.fileReadUnknown) }
         let command = Process(), result = Pipe()
         let app = resourcesDirectory.appendingPathComponent("app", isDirectory: true)
         command.executableURL = resourcesDirectory.appendingPathComponent("bin/node")
-        command.arguments = [app.appendingPathComponent("apps/api/src/access-cli.ts").path, purpose, "--database", dataDirectory.appendingPathComponent("financial-life.sqlite").path]
+        command.arguments = [app.appendingPathComponent("apps/api/src/access-cli.ts").path, purpose, "--database", dataDirectory.appendingPathComponent("financial-life.sqlite").path, "--ui-origin", serverURL.absoluteString]
         command.currentDirectoryURL = app
         command.environment = ProcessInfo.processInfo.environment.filter { ["HOME", "USER", "LOGNAME", "TMPDIR", "LANG", "LC_ALL"].contains($0.key) }
         command.environment?["PATH"] = "/usr/bin:/bin:/usr/sbin:/sbin"
@@ -51,7 +54,9 @@ final class ServerProcess {
         guard command.terminationStatus == 0,
               let value = String(data: bytes, encoding: .utf8),
               let url = URL(string: value.trimmingCharacters(in: .whitespacesAndNewlines)),
-              url.scheme == "http", url.host == "127.0.0.1", url.fragment != nil else { throw CocoaError(.fileReadUnknown) }
+              url.scheme == "http", url.host == serverURL.host,
+              (url.port ?? 80) == serverURL.port, url.user == nil, url.password == nil,
+              url.fragment != nil else { throw CocoaError(.fileReadUnknown) }
         return url
     }
 
@@ -88,9 +93,10 @@ final class ServerProcess {
         var environment = inherited.filter { ["HOME", "USER", "LOGNAME", "TMPDIR", "LANG", "LC_ALL"].contains($0.key) }
         environment["PATH"] = "/usr/bin:/bin:/usr/sbin:/sbin"
         environment["NODE_ENV"] = "production"
-        environment["PORT"] = String(port)
+        environment["PORT"] = port.map { String($0) } ?? "auto"
         environment["FINANCIAL_LIFE_DB"] = dataDirectory.appendingPathComponent("financial-life.sqlite").path
         environment["FINANCIAL_LIFE_LAUNCHER"] = "1"
+        if useBrandedHostname { environment["FINANCIAL_LIFE_BRANDED_HOST"] = "1" }
         child.environment = environment
         child.standardInput = input
         child.standardOutput = output
@@ -140,9 +146,11 @@ final class ServerProcess {
             let prefix = "Financial Life: "
             guard serverURL == nil, !isStopping, line.hasPrefix(prefix),
                   let url = URL(string: String(line.dropFirst(prefix.count))),
-                  url.scheme == "http", url.host == "127.0.0.1",
+                  url.scheme == "http", url.user == nil, url.password == nil,
+                  url.path.isEmpty, url.query == nil, url.fragment == nil,
+                  url.host == "127.0.0.1" || (useBrandedHostname && url.host == Self.brandedHostname),
                   let actualPort = url.port, actualPort > 0,
-                  port == 0 || actualPort == port else { continue }
+                  port == nil || port == 0 || actualPort == port else { continue }
             startupTimer?.invalidate()
             serverURL = url
             onReady?(url)

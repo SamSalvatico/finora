@@ -72,7 +72,7 @@ App PIN recovery is separate from the encrypted-sync recovery secret. Google can
 
 ## Storage boundary
 
-The API binds to `127.0.0.1`. Protected requests require the session cookie and a matching proof in `X-App-Proof`. Writes also require CSRF verification. Cookies are host-only, HttpOnly, SameSite=Strict, and restricted to `/api`. The cookie value stays in the cookie. A separate lock reference lets the app confirm revocation or expiry after an interrupted request.
+The API binds to `127.0.0.1`. The macOS app also binds to `::1` when it uses `vault-in-time.localhost`. Protected requests require the session cookie and a matching proof in `X-App-Proof`. Writes also require CSRF verification. Cookies are host-only, HttpOnly, SameSite=Strict, and restricted to `/api`. The cookie value stays in the cookie. A separate lock reference lets the app confirm revocation or expiry after an interrupted request.
 
 The API stores a salted scrypt PIN verifier and attempt limits in `<database-path>.access/state.json`, outside the financial dataset. The database and its SQLite sidecars use mode `0600`. A new data directory uses `0700`. An existing parent directory keeps its current permissions. Restore and sync preserve the device PIN.
 

@@ -1,7 +1,7 @@
 # Planned features
 
 Recorded on 2026-11-29. F01–F07 have approved discovery and implemented workflows.
-This document records the original requirements and deferrals. See the [documentation index](README.md) for current workflows.
+This document records agreed requirements and deferrals. See the [documentation index](README.md) for current workflows.
 
 ## Feature tracker
 
@@ -14,6 +14,7 @@ This document records the original requirements and deferrals. See the [document
 | F05 | [Bond maturity and coupon calendar](#f05-bond-maturity-and-coupon-calendar) | Implemented — verification recorded |
 | F06 | [Monthly review workspace](#f06-monthly-review-workspace) | Implemented — verification recorded |
 | F07 | [Backup and restore](#f07-backup-and-restore) | Implemented — verification recorded |
+| F08 | [macOS port fallback and browser address](#f08-macos-port-fallback-and-browser-address) | Implemented — desktop verification passed |
 
 ## F01 Realized profit and loss
 
@@ -204,6 +205,17 @@ Agreed across four discovery rounds:
 Implemented in Settings → Backup and restore.
 
 Encryption is outside the initial scope.
+
+## F08 macOS port fallback and browser address
+
+Let the packaged macOS app start when port `3000` is busy and show the Vault In Time name in the browser when supported.
+
+- On each launch, try ports `3000` through `3009` in order. Move to the next port only when the server reports `EADDRINUSE`. If all ten are busy, let macOS assign an available port.
+- Keep the server on the loopback interface. Open the default browser after the app's own server reports that it is ready, using the port it bound.
+- Use `http://vault-in-time.localhost:<port>` when the default browser can reliably resolve the hostname to loopback. Otherwise use `http://127.0.0.1:<port>` to preserve compatibility with older macOS and browser combinations.
+- Use the selected address throughout the run for normal launch, Dock reopen, PIN setup, and PIN recovery. A saved bookmark still points to its original address. Reopen the app from the Dock to use the current address.
+
+See the [macOS distribution guide](macos-distribution.md#data-shutdown-and-updates) for the current behavior.
 
 ## Refine one feature at a time
 

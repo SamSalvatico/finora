@@ -8,7 +8,8 @@ struct ServerProcessTests {
         let server = ServerProcess(
             resourcesDirectory: URL(fileURLWithPath: arguments[1]),
             dataDirectory: URL(fileURLWithPath: arguments[2]),
-            port: Int(arguments[3])!
+            port: Int(arguments[3]),
+            useBrandedHostname: arguments[4] == "true"
         )
         server.onReady = { url in
             print("READY:\(url.absoluteString)")

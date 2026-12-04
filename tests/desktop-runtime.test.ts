@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { once } from "node:events";
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, rmSync, readFileSync, statSync, symlinkSync, linkSync } from "node:fs";
+import { request, type IncomingMessage } from "node:http";
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -12,11 +13,11 @@ import type { TestContext } from "node:test";
 
 const entry = fileURLToPath(new URL("../apps/api/src/index.ts", import.meta.url));
 
-function start(t: TestContext, database: string, port = 0, launcher = true, umask?: number) {
+function start(t: TestContext, database: string, port: number | "auto" = 0, launcher = true, umask?: number, branded = false) {
   const preload = umask === undefined ? [] : ['--import', `data:text/javascript,process.umask(${umask})`];
   const child = spawn(process.execPath, [...preload, entry], {
     cwd: tmpdir(),
-    env: { ...process.env, PORT: String(port), FINANCIAL_LIFE_DB: database, FINANCIAL_LIFE_LAUNCHER: launcher ? "1" : "0" },
+    env: { ...process.env, PORT: String(port), FINANCIAL_LIFE_DB: database, FINANCIAL_LIFE_LAUNCHER: launcher ? "1" : "0", FINANCIAL_LIFE_BRANDED_HOST: branded ? "1" : "0" },
     stdio: ["pipe", "pipe", "pipe"],
   });
   let output = "", errors = "";
@@ -30,7 +31,7 @@ function start(t: TestContext, database: string, port = 0, launcher = true, umas
   async function ready() {
     const deadline = Date.now() + 5000;
     while (Date.now() < deadline) {
-      const match = output.match(/Financial Life: (http:\/\/127\.0\.0\.1:\d+)/);
+      const match = output.match(/Financial Life: (http:\/\/(?:127\.0\.0\.1|vault-in-time\.localhost):\d+)/);
       if (match) return match[1];
       assert.equal(child.exitCode, null, errors);
       await new Promise(resolve => setTimeout(resolve, 20));
@@ -125,6 +126,93 @@ test("an occupied port exits without reporting readiness or stopping the other l
   assert.match(server.errors(), /EADDRINUSE/);
   assert.doesNotMatch(server.output(), /Financial Life: http/);
   assert.equal(listener.listening, true);
+});
+
+test("desktop auto port tries the next port, then uses a system-assigned port when the range is full", async t => {
+  const directory = mkdtempSync(join(tmpdir(), "desktop-auto-port-"));
+  t.after(() => rmSync(directory, { recursive: true, force: true }));
+  const database = join(directory, "financial-life.sqlite");
+  const available = new Map<number, ReturnType<typeof createServer>>();
+  for (let port = 3000; port <= 3009; port++) {
+    const listener = createServer().listen(port, "127.0.0.1");
+    try { await once(listener, "listening"); }
+    catch (error) {
+      if ((error as NodeJS.ErrnoException).code === "EADDRINUSE") continue;
+      throw error;
+    }
+    available.set(port, listener);
+    t.after(() => { if (listener.listening) return new Promise<void>(resolve => listener.close(() => resolve())); });
+  }
+  const next = [...available.keys()].find(port => port > 3000);
+  if (next !== undefined) {
+    const reservation = available.get(next)!;
+    await new Promise<void>(resolve => reservation.close(() => resolve()));
+    const server = start(t, database, "auto");
+    assert.equal(new URL(await server.ready()).port, String(next));
+    server.child.stdin.end();
+    assert.deepEqual(await within(server.exited), [0, null]);
+    reservation.listen(next, "127.0.0.1");
+    await once(reservation, "listening");
+  }
+  const server = start(t, database, "auto");
+  const origin = await server.ready();
+  assert.ok(Number(new URL(origin).port) > 3009);
+  assert.equal((await fetch(origin + "/api/health")).status, 200);
+  assert.ok([...available.values()].every(listener => listener.listening));
+  server.child.stdin.end();
+  assert.deepEqual(await within(server.exited), [0, null]);
+});
+
+test("desktop advertises the branded origin only after it owns both loopback addresses", async t => {
+  const { issueLocalAccessCapability } = await import('../apps/api/src/access-control.ts');
+  const directory = mkdtempSync(join(tmpdir(), "desktop-branded-origin-"));
+  t.after(() => rmSync(directory, { recursive: true, force: true }));
+  const databasePath = join(directory, "financial-life.sqlite");
+  const server = start(t, databasePath, 0, true, undefined, true);
+  const origin = new URL(await server.ready());
+  assert.equal(origin.hostname, "vault-in-time.localhost");
+  const setup = new URL(await issueLocalAccessCapability({ databasePath, purpose: 'setup', uiOrigin: origin.origin }));
+  assert.equal(setup.origin, origin.origin);
+  const capability = new URLSearchParams(setup.hash.slice(1)).get('capability');
+  const setupRequest = request(`http://[::1]:${origin.port}/api/access/setup`, {
+    method: 'POST',
+    headers: { host: origin.host, origin: origin.origin, 'content-type': 'application/json' },
+  });
+  setupRequest.end(JSON.stringify({ capability, purpose: 'setup', pin: '123456', confirmation: '123456' }));
+  const [response] = await once(setupRequest, 'response');
+  response.resume();
+  assert.equal(response.statusCode, 200);
+
+  const recovery = new URL(await issueLocalAccessCapability({ databasePath, purpose: 'recover', uiOrigin: origin.origin }));
+  assert.equal(recovery.origin, origin.origin);
+  const recoveryRequest = request(`http://[::1]:${origin.port}/api/access/setup`, {
+    method: 'POST',
+    headers: { host: origin.host, origin: origin.origin, 'content-type': 'application/json', expect: '100-continue' },
+  });
+  recoveryRequest.flushHeaders();
+  await once(recoveryRequest, 'continue');
+  const recoveryResponse = new Promise<IncomingMessage>((resolve, reject) => {
+    recoveryRequest.once('response', resolve).once('error', reject);
+  }).catch((error: Error) => error);
+  server.child.stdin.end();
+  const recoveryCapability = new URLSearchParams(recovery.hash.slice(1)).get('capability');
+  await new Promise(resolve => setTimeout(resolve, 200));
+  assert.equal(server.child.exitCode, null, 'Shutdown must wait for an active IPv6 request');
+  recoveryRequest.end(JSON.stringify({ capability: recoveryCapability, purpose: 'recover', pin: '654321', confirmation: '654321' }));
+  const recovered = await within(recoveryResponse);
+  if (recovered instanceof Error) throw recovered;
+  recovered.resume();
+  assert.equal(recovered.statusCode, 200);
+  assert.deepEqual(await within(server.exited), [0, null]);
+
+  const unrelated = createServer().listen(Number(origin.port), '::1');
+  await once(unrelated, 'listening');
+  t.after(() => new Promise<void>(resolve => unrelated.close(() => resolve())));
+  const fallback = start(t, databasePath, Number(origin.port), true, undefined, true);
+  assert.equal(await fallback.ready(), `http://127.0.0.1:${origin.port}`);
+  assert.equal(unrelated.listening, true);
+  fallback.child.stdin.end();
+  assert.deepEqual(await within(fallback.exited), [0, null]);
 });
 
 test('local setup and recovery use the actual port without logging capabilities',async t=>{
