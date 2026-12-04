@@ -123,6 +123,9 @@ The total amount paid for an investment purchase, including its transaction fee.
 **Actual settlement total**:
 The total amount actually paid for a purchase or received for a disposal, including the effect of the separately recorded fee. This can differ from an amount calculated from the quote alone.
 
+**Trade value before fees**:
+The value calculated from the transaction quote and its quantity or nominal amount, before transaction fees.
+
 **Redemption**:
 A disposal that closes all or part of a holding when an investment is repaid, for example at maturity.
 

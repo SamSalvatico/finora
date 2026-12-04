@@ -276,6 +276,7 @@ export function Paste({
                           <Picker
                             key={reset + "-" + field}
                             label={`Row ${row.row} ${labels[field]}`}
+                            destination={field === "accountId" ? "Accounts" : "Instruments"}
                             initialText={row.cells[field]}
                             valueId={resolved.rows[index]?.draft[field] ?? ""}
                             options={

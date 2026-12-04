@@ -12,6 +12,7 @@ import { seedImportDatabase } from './fixtures/imports.ts';
 import { updateForm } from '../apps/mobile/src/forms.ts';
 
 const editorFile = new URL('../apps/mobile/src/screens/Editor.tsx', import.meta.url);
+const recordsFile = new URL('../apps/mobile/src/screens/Records.tsx', import.meta.url);
 const mobileRequire = createRequire(editorFile);
 const expoRequire = createRequire(realpathSync(mobileRequire.resolve('expo/package.json')));
 const React = mobileRequire('react');
@@ -19,7 +20,7 @@ const { act, create } = mobileRequire('react-test-renderer');
 const { transformSync } = expoRequire('@babel/core');
 (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
 
-function loadEditor(onBack?: (handler: () => boolean) => void) {
+function loadEditor(onBack?: (handler: () => boolean) => void, fontScale = 1, file = editorFile) {
   const modules: Record<string, unknown> = {
     'react-native': {
       BackHandler: { addEventListener: (_event: string, handler: () => boolean) => {
@@ -28,15 +29,18 @@ function loadEditor(onBack?: (handler: () => boolean) => void) {
       } },
       Keyboard: { dismiss() {} },
       View: 'View', KeyboardAvoidingView: 'KeyboardAvoidingView', Platform: { OS: 'android' }, ScrollView: 'ScrollView',
+      useWindowDimensions: () => ({ width: 411, fontScale }),
     },
     'react-native-paper': {
       Appbar: { Header: 'Header', Content: 'HeaderTitle', BackAction: 'BackAction' },
       Button: 'Button', Checkbox: { Item: 'Checkbox' }, Text: 'Text', SegmentedButtons: 'SegmentedButtons',
+      Searchbar: 'Searchbar',
       useTheme: () => ({ colors: {} }),
     },
     'expo-crypto': { randomUUID },
     '../components': {
       Field: 'Field', Choice: 'Choice', SearchChoice: 'SearchChoice', Notice: 'Notice', styles: {}, ErrorMessage: String,
+      Action: 'Action', Page: 'Page', Row: 'Row',
       money: (value: string) => `${new Decimal(value).toFixed(2)} EUR`,
     },
     '../storage': { today: () => '2026-11-02' },
@@ -44,16 +48,57 @@ function loadEditor(onBack?: (handler: () => boolean) => void) {
     './InstrumentGuide': { InstrumentGuide: 'GuideScreen' },
     './SharedTaxRules': { SharedTaxRules: 'SharedTaxRulesScreen' },
   };
-  const { code } = transformSync(readFileSync(editorFile, 'utf8'), {
-    filename: editorFile.pathname, configFile: false, babelrc: false,
+  const { code } = transformSync(readFileSync(file, 'utf8'), {
+    filename: file.pathname, configFile: false, babelrc: false,
     presets: [expoRequire.resolve('@babel/preset-typescript')],
     plugins: [[expoRequire.resolve('@babel/plugin-transform-react-jsx'), { runtime: 'automatic' }],
       expoRequire.resolve('@babel/plugin-transform-modules-commonjs')],
   });
   const exports: any = {};
   new Function('require', 'exports', code)((name: string) => modules[name] ?? mobileRequire(name), exports);
-  return exports.Editor;
+  return file === editorFile ? exports.Editor : exports.Records;
 }
+
+test('the transaction editor keeps the action readable and puts validation by the affected control', async t => {
+  const db = openDatabase(':memory:');
+  t.after(() => db.close());
+  mobileRequire('@financial-life/sync/local').initializeReplica(db);
+  const Editor = loadEditor(undefined, 1.3);
+  let tree: any;
+  await act(async () => { tree = create(React.createElement(Editor, { db, request: { kind: 'transactions' }, onSaved() {} })); });
+  t.after(async () => { await act(async () => tree.unmount()); });
+  const save = tree.root.findAllByType('Button').find((button: any) => React.Children.toArray(button.props.children).join('') === 'Save transaction');
+  assert.ok(save);
+  await act(async () => save.props.onPress());
+  const account = tree.root.findAllByType('SearchChoice').find((control: any) => control.props.label === 'Account');
+  assert.equal(account.parent.findAllByType('Text')[0]?.props.children, 'Select an existing account');
+  const action = tree.root.findAllByType('Choice').find((control: any) => control.props.label === 'Action');
+  assert.ok(action.props.options.some((option: any) => option.label === 'Redemption'));
+});
+
+test('the transaction list confirms a saved correction excluded by search', async t => {
+  const db = openDatabase(':memory:');
+  t.after(() => db.close());
+  mobileRequire('@financial-life/sync/local').initializeReplica(db);
+  const { account, instrument } = seedImportDatabase(db);
+  const row = saveManualTransaction(db, { accountId: account.id, instrumentId: instrument.id, date: '2026-11-02', action: 'buy', quantity: '2.3456', quote: '10', fee: '0', actualTotal: null });
+  const Records = loadEditor(undefined, 1, recordsFile);
+  const view = (savedTransactionId?: string) => React.createElement(Records, { db, onEdit() {}, savedTransactionId, onDismissSave() {} });
+  let tree: any;
+  await act(async () => { tree = create(view()); });
+  t.after(async () => { await act(async () => tree.unmount()); });
+  const category = tree.root.findAllByType('Button').find((button: any) => button.props.children === 'Transactions');
+  await act(async () => category.props.onPress());
+  await act(async () => tree.root.findByType('Searchbar').props.onChangeText('2.3456'));
+  mutateRecord(db, 'transactions', [row.id], { ...row, quantity: '2.3457' });
+  await act(async () => tree.update(view(row.id)));
+  assert.equal(tree.root.findByType('Searchbar').props.value, '2.3456');
+  assert.match(JSON.stringify(tree.toJSON()), /Saved\. This transaction is hidden by the search\./);
+  const clear = tree.root.findAllByType('Action').find((action: any) => action.props.children === 'Clear search');
+  await act(async () => clear.props.onPress());
+  assert.equal(tree.root.findByType('Searchbar').props.value, '');
+  assert.match(JSON.stringify(tree.toJSON()), /2\.3457/);
+});
 
 test('the mobile sale editor offers a net cash adjustment with optional fields collapsed', async t => {
   const db = openDatabase(':memory:');
@@ -65,8 +110,9 @@ test('the mobile sale editor offers a net cash adjustment with optional fields c
   saveManualTransaction(db, { ...trade, date: '2026-11-01', action: 'buy', quote: '80' });
   const row = saveManualTransaction(db, { ...trade, date: '2026-11-02', action: 'sell', quote: '100', fee: '5' });
   const Editor = loadEditor();
+  let savedTransactionId: string | undefined;
   let tree: any;
-  await act(async () => { tree = create(React.createElement(Editor, { db, request: { kind: 'transactions', row }, onSaved() {} })); });
+  await act(async () => { tree = create(React.createElement(Editor, { db, request: { kind: 'transactions', row }, onSaved(id: string) { savedTransactionId = id; } })); });
   try {
     const cashCheckbox = () => tree.root.findAllByType('Checkbox').find((item: any) => item.props.label === 'Adjust broker cash');
     const choice = cashCheckbox();
@@ -80,6 +126,7 @@ test('the mobile sale editor offers a net cash adjustment with optional fields c
     const save = tree.root.findAllByType('Button').find((button: any) => React.Children.toArray(button.props.children).join('') === 'Save transaction');
     assert.ok(save);
     await act(async () => save.props.onPress());
+    assert.equal(savedTransactionId, row.id);
     assert.equal(listCashAdjustments(db).find(adjustment => adjustment.transactionId === row.id)?.amount, '95');
     assert.equal(listRecords(db, 'cash')[0].balance, '500');
 

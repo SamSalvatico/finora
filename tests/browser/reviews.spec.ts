@@ -1,5 +1,25 @@
 import { test,expect } from './fixtures.ts';
 import { openApp, reloadApp, seed } from './helpers.ts';
+
+test('monthly review setup opens the corresponding management page', async ({page,request}) => {
+  const {a} = await seed(request, 'review-setup');
+  await page.clock.setFixedTime(new Date('2026-11-29T12:00:00'));
+  await page.route('**/api/reviews/2026-10?*', async route => {
+    const response = await route.fetch();
+    await route.fulfill({ json: { ...await response.json(), accounts: [] } });
+  });
+  await openApp(page, '/?view=review');
+  await page.getByRole('button', {name:'Set up accounts',exact:true}).press('Enter');
+  await expect(page.getByRole('heading', {name:'Accounts',level:1})).toBeFocused();
+  await page.unroute('**/api/reviews/2026-10?*');
+  await reloadApp(page);
+  await page.getByLabel('Review account', {exact:true}).selectOption(a.id);
+  const edit = page.getByRole('button', {name:/^(Add|Edit) statement evidence$/});
+  const setup = page.getByRole('button', {name:'Set up an instrument',exact:true});
+  if (await edit.isVisible()) await edit.click();
+  await setup.press('Enter');
+  await expect(page.getByRole('heading', {name:'Instruments',level:1})).toBeFocused();
+});
 test('monthly review saves evidence, compares full precision, completes exceptions and retains prior versions',async({page,request},testInfo)=>{
  const {a,i}=await seed(request,'review-'+Date.now());
  await request.post('/api/cash',{data:{accountId:a.id,date:'2026-08-31',balance:'1000'}});

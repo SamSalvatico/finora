@@ -33,7 +33,7 @@ export function entryTable(kind: EntryKind, accounts: readonly Account[], instru
     : { id: "quote", label: "Quote", type: "decimal", value: row => "quote" in row ? row.quote : null });
   if (kind === "transactions") fields.push(
     { id: "fee", label: "Fee", type: "decimal", unit: "EUR", value: row => "fee" in row ? row.fee : null },
-    { id: "actualTotal", label: "Actual settlement", type: "decimal", unit: "EUR", value: row => "action" in row ? effectiveSettlement(row, instruments) : null },
+    { id: "actualTotal", label: "Amount", type: "decimal", unit: "EUR", value: row => "action" in row ? effectiveSettlement(row, instruments) : null },
     { id: "transactionRef", label: "Transaction reference", type: "text", nullable: true, value: row => "action" in row ? row.transactionRef ?? null : null },
   );
   return { id: "saved-" + kind, label: "Saved " + (kind === "cash" ? "cash snapshots" : kind), fields,

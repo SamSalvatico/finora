@@ -8,6 +8,7 @@ export type PickerOption = {
 };
 export function Picker({
   label,
+  destination,
   options,
   valueId,
   onChange,
@@ -16,6 +17,7 @@ export function Picker({
   onQueryChange,
 }: {
   label: string;
+  destination: "Accounts" | "Instruments";
   options: PickerOption[];
   valueId: string;
   onChange: (id: string) => void;
@@ -164,8 +166,7 @@ export function Picker({
               ))
             ) : (
               <p>
-                No match. Create or resolve the {label.toLowerCase()} in
-                Accounts & instruments.
+                No match. Check {destination} under Manage.
               </p>
             )}
           </div>,

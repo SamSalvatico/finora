@@ -34,6 +34,7 @@ function Companion(){
   const theme=useTheme();
   const brandSymbol=theme.dark?require('./assets/brand/vault-in-time-symbol-white.png'):require('./assets/brand/vault-in-time-symbol-graphite.png');
   const [startup,setStartup]=useState<{db?:Database;error?:string}>({}),[revision,setRevision]=useState(0),[edit,setEdit]=useState<EditRequest|null>(null);
+  const [savedTransactionId, setSavedTransactionId] = useState<string>();
   const [screen, setScreen] = useState<Screen>('overview');
   const [priceRequest,setPriceRequest]=useState<{instrumentId:string;date:string}|null>(null);
   const insets=useSafeAreaInsets(),expanded=useWindowDimensions().width>=840;
@@ -75,10 +76,11 @@ function Companion(){
   if(!db)return <View style={[styles.page,styles.grow,{paddingTop:insets.top+24,backgroundColor:theme.colors.background}]}><View style={{flexDirection:'row',alignItems:'center',gap:12}}><Image source={brandSymbol} accessible={false} style={{width:32,height:32}} resizeMode="contain"/><Text variant="headlineMedium" accessibilityRole="header">Vault In Time</Text></View><Text accessibilityRole="alert">{startup.error??'Opening local records…'}</Text>{startup.error&&<Button onPress={()=>{try{setStartup({db:openCompanionDatabase()});}catch(e){setStartup({error:ErrorMessage(e)});}}}>Retry opening database</Button>}</View>;
   const changed=()=>setRevision(v=>v+1),config=readConfiguration(db);
   const syncBlocked = mobileSync(db).status().blocked;
-  const navigate = (next: Screen) => { setPriceRequest(null); setScreen(next); };
+  const clearSavedTransaction = () => setSavedTransactionId(undefined);
+  const navigate = (next: Screen) => { clearSavedTransaction(); setPriceRequest(null); setScreen(next); };
 
   return <View style={[styles.grow,{backgroundColor:theme.colors.background}]}>
-    {edit&&<View style={{flex:1,paddingBottom:insets.bottom}}><Editor db={db} request={edit} onClose={()=>setEdit(null)} onSaved={()=>{setEdit(null);changed();}}/></View>}
+    {edit&&<View style={{flex:1,paddingBottom:insets.bottom}}><Editor db={db} request={edit} onClose={()=>setEdit(null)} onSaved={transactionId=>{setSavedTransactionId(transactionId);setEdit(null);changed();}}/></View>}
     <View style={[styles.grow,isSettingsPage?undefined:{paddingTop:insets.top},edit?{display:'none'}:undefined]}>
     {isSettingsPage && <Appbar.Header elevated={false} style={{backgroundColor:theme.colors.background}}>
       <Appbar.BackAction accessibilityLabel="Back to Settings" onPress={() => navigate('settings')} />
@@ -88,7 +90,7 @@ function Companion(){
       {expanded&&<View style={{width:200,paddingTop:16}}>{routes.map(route=><Drawer.Item key={route.key} label={route.title} icon={route.focusedIcon} active={activeTab===route.key} onPress={()=>navigate(route.key)}/>)}</View>}
       <View style={styles.grow}>
         <View style={[styles.grow,screen!=='overview'?{display:'none'}:undefined]}><Overview db={db} revision={revision} active={screen==='overview'&&!edit} syncBlocked={syncBlocked} onOpenSync={()=>navigate('sync')} onOpenRecords={()=>navigate('records')} onAddCash={(accountId,date)=>setEdit({kind:'cash',prefill:{accountId,date}})} onOpenPrices={(instrumentId,date)=>{setPriceRequest({instrumentId,date});setScreen('prices');}}/></View>
-        {screen==='records'&&<Records db={db} onEdit={setEdit}/>}
+        {screen==='records'&&<Records db={db} savedTransactionId={savedTransactionId} onDismissSave={clearSavedTransaction} onEdit={request=>{clearSavedTransaction();setEdit(request);}}/>}
         {screen==='prices'&&<Prices db={db} config={config} onChanged={changed} initialInstrument={priceRequest?.instrumentId} initialDate={priceRequest?.date}/>}
         {screen==='settings'&&<Settings syncBlocked={syncBlocked} onOpen={navigate}/>}
         {screen==='transfer'&&<Transfer db={db} config={config} onChanged={changed}/>}

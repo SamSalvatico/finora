@@ -17,8 +17,8 @@ Follow the local setup guide from [Install dependencies](run-locally.md#install-
 
 Use **Add** if a form is closed. Select account and instrument names from the search results.
 
-1. Open **Accounts & instruments**. Enter `Demo broker` for **Account name**. Enter `Example Finance` for **Institution**. Set **Account kind** to **Broker**. Leave **This account holds cash** selected. Select **Save account**.
-2. Enter `Demo World ETF` for **Instrument name**. Set **Asset type** to **ETF**. Set **Exposure** to **Equity**. Set **Quotation convention** to **EUR per unit**. Select **Save instrument**.
+1. Open **Accounts** under **Manage**. Enter `Demo broker` for **Account name**. Enter `Example Finance` for **Institution**. Set **Account kind** to **Broker**. Leave **This account holds cash** selected. Select **Save account**.
+2. Open **Instruments** under **Manage**. Enter `Demo World ETF` for **Instrument name**. Set **Asset type** to **ETF**. Set **Exposure** to **Equity**. Set **Quotation convention** to **EUR per unit**. Select **Save instrument**.
 3. Open **Transactions**. Set **Date** to `01/11/2026`. Select `Demo broker` and `Demo World ETF`. Set **Action** to **Buy**. Enter `5` for **Quantity or nominal amount**. Enter `100` for **Quote**. Enter `0` for **Fee**. Select **Save transaction**.
 4. Open **Price history**. Set **Date** to `02/11/2026`. Select `Demo World ETF`. Enter `110` for **Quote**. Select **Save price**.
 5. Open **Cash snapshots**. Set **Date** to `01/11/2026`. Select `Demo broker`. Enter `230` for **Balance**. Select **Save cash snapshot**.

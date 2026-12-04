@@ -1,7 +1,7 @@
 import { test, expect } from "./fixtures.ts";
 import { openApp, seed, pick, fillTransaction } from "./helpers.ts";
 
-test("settlement displays quote times quantity without fees and retains explicit totals", async ({ page, request }) => {
+test("the transaction ledger shows exact inputs and identifies where the amount came from", async ({ page, request }) => {
   const { a, i } = await seed(request, "settlement-display");
   const bondResponse = await request.post("/api/instruments", { data: { name: "Settlement bond", assetType: "bond", quotation: "percentage" } });
   expect(bondResponse.ok()).toBeTruthy();
@@ -12,6 +12,7 @@ test("settlement displays quote times quantity without fees and retains explicit
     { ref: "explicit-value", instrumentId: i.id, quantity: "10", quote: "5", actualTotal: "123.4500", expected: "123.45" },
     { ref: "explicit-zero", instrumentId: i.id, quantity: "10", quote: "5", actualTotal: "0", expected: "0.00" },
     { ref: "precise-value", instrumentId: i.id, quantity: "100000000000000000000.01", quote: "1", actualTotal: null, expected: "100000000000000000000.01" },
+    { ref: "fractional-inputs", instrumentId: i.id, quantity: "12.125", quote: "10.1234", actualTotal: null, expected: "122.75" },
   ];
   for (const sample of cases) {
     const response = await request.post("/api/transactions", { data: { accountId: a.id, instrumentId: sample.instrumentId, date: "2024-01-01", action: "buy", quantity: sample.quantity, quote: sample.quote, fee: "7", actualTotal: sample.actualTotal, transactionRef: sample.ref } });
@@ -21,8 +22,14 @@ test("settlement displays quote times quantity without fees and retains explicit
   await page.getByRole("button", { name: "More columns", exact: true }).click();
   const table = page.getByRole("table", { name: "Saved transactions" });
   for (const sample of cases) {
-    await expect(table.getByRole("row").filter({ hasText: sample.ref }).getByRole("cell").nth(8)).toHaveText(sample.expected);
+    const row = table.getByRole("row").filter({ hasText: sample.ref });
+    const amount = row.getByRole("cell").nth(8);
+    await expect(amount.getByText(sample.expected, { exact: true })).toBeVisible();
+    await expect(amount.getByText(sample.actualTotal === null ? "Trade value before fees" : "Actual settlement total")).toBeVisible();
   }
+  const fractional = table.getByRole("row").filter({ hasText: "fractional-inputs" });
+  await expect(fractional.getByText("12.125", { exact: true })).toBeVisible();
+  await expect(fractional.getByText("10.1234", { exact: true })).toBeVisible();
 });
 test("keyboard entry retains IDs and date, searches instruments, and guards picker Enter", async ({
   page,
@@ -108,13 +115,31 @@ test("validation and server errors preserve draft; repeated Enter saves only onc
       .length,
   ).toBe(1);
 });
+test("transaction setup opens the page for each missing record", async ({ page }) => {
+  await page.route("**/api/accounts", route => route.fulfill({ json: [] }));
+  await page.route("**/api/instruments", route => route.fulfill({ json: [] }));
+  await openApp(page);
+  for (const destination of ["Accounts", "Instruments"]) {
+    await page.getByRole("button", { name: `Open ${destination}`, exact: true }).press("Enter");
+    await expect(page.getByRole("heading", { name: destination, level: 1 })).toBeFocused();
+    await expect(page.getByRole("form", { name: destination === "Accounts" ? "Account form" : "Instrument form" })).toBeVisible();
+    await page.getByRole("button", { name: "Transactions", exact: true }).click();
+  }
+  await page.getByRole("button", { name: "Cash snapshots", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Open Accounts", exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Open Instruments", exact: true })).toHaveCount(0);
+  await page.getByRole("button", { name: "Price history", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Open Instruments", exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Open Accounts", exact: true })).toHaveCount(0);
+});
+
 test("metadata and corrections work with keyboard, Escape, reorder and delete confirmation", async ({
   page,
   request,
 }) => {
   await openApp(page);
   await page
-    .getByRole("button", { name: "Accounts & instruments" })
+    .getByRole("button", { name: "Accounts", exact: true })
     .press("Enter");
   await page.getByRole("button", { name: "Add account", exact: true }).press("Enter");
   await page.getByLabel("Account name").fill("Keyboard metadata");
@@ -123,6 +148,7 @@ test("metadata and corrections work with keyboard, Escape, reorder and delete co
     .getByRole("button", { name: "Save account", exact: true })
     .press("Enter");
   await expect(page.getByRole("status")).toContainText("Saved account");
+  await page.getByRole("button", { name: "Instruments", exact: true }).press("Enter");
   await page.getByRole("button", { name: "Add instrument", exact: true }).press("Enter");
   await page.getByLabel("Instrument name").fill("Keyboard fund");
   await page

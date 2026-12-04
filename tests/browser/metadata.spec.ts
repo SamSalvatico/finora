@@ -1,6 +1,48 @@
 import { test, expect } from "./fixtures.ts";
 import { openApp, reloadApp, seed, pick } from "./helpers.ts";
 
+for (const width of [1440, 390]) {
+  test(`Accounts and Instruments have separate keyboard workflows at ${width}px`, async ({ page, request }, info) => {
+    await page.setViewportSize({ width, height: 900 });
+    await seed(request, `management-${width}`);
+    await openApp(page);
+    const manage = page.getByRole("group", { name: "Manage", exact: true });
+    for (const [destination, record, otherDestination, otherRecord] of [
+      ["Accounts", "account", "Instruments", "instrument"],
+      ["Instruments", "instrument", "Accounts", "account"],
+    ]) {
+      const menu = page.getByRole("button", { name: "Menu", exact: true });
+      if (width === 390) await menu.press("Enter");
+      const nav = manage.getByRole("button", { name: destination, exact: true });
+      await nav.press("Enter");
+      await expect(page.getByRole("heading", { name: destination, level: 1 })).toBeFocused();
+      await expect(page.locator('#main-navigation button[aria-current="page"]')).toHaveText(destination);
+      if (width === 390) await expect(menu).toHaveAttribute("aria-expanded", "false");
+      await expect(page.getByRole("table", { name: destination, exact: true })).toBeVisible();
+      await expect(page.getByRole("table", { name: otherDestination, exact: true })).toHaveCount(0);
+      await page.keyboard.press("Tab");
+      await expect(page.getByRole("button", { name: `Add ${record}`, exact: true })).toBeFocused();
+      await page.keyboard.press("Enter");
+      const name = page.getByLabel(`${record === "account" ? "Account" : "Instrument"} name`, { exact: true });
+      await expect(name).toBeFocused();
+      await expect(page.getByRole("form", { name: new RegExp(`^${otherRecord} form$`, "i") })).toHaveCount(0);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+      await name.fill(`Keyboard ${record} ${width}`);
+      if (record === "account") {
+        await page.keyboard.press("Tab");
+        const institution = page.getByRole("textbox", { name: "Institution", exact: true });
+        await expect(institution).toBeFocused();
+        await institution.fill("Keyboard bank");
+      }
+      await page.getByRole("button", { name: `Save ${record}`, exact: true }).press("Enter");
+      await expect(page.getByRole("status")).toHaveText(`Saved ${record}`);
+      await expect(page.getByRole("row").filter({ hasText: `Keyboard ${record} ${width}` })).toBeVisible();
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+      await page.screenshot({ path: info.outputPath(`${record}-${width}.png`), fullPage: true });
+    }
+  });
+}
+
 test("ended accounts and fully sold instruments keep their observation dates without stale badges", async ({ page, request }) => {
   await page.clock.setFixedTime(new Date("2026-11-27T12:00:00Z"));
   const endedAccounts = [];
@@ -19,12 +61,13 @@ test("ended accounts and fully sold instruments keep their observation dates wit
   }
   expect((await request.post("/api/transactions", { data: { accountId: closed.a.id, instrumentId: elsewhere.i.id, date: "2026-10-01", action: "buy", quantity: "0.25", quote: "10", fee: "0" } })).ok()).toBeTruthy();
   await openApp(page);
-  await page.getByRole("button", { name: "Accounts & instruments", exact: true }).click();
+  await page.getByRole("button", { name: "Accounts", exact: true }).click();
   for (const { a, stale } of endedAccounts) {
     const row = page.getByRole("row").filter({ hasText: a.name });
     await expect(row.locator("time")).toHaveAttribute("datetime", "2026-10-01");
     await expect(row.getByText("Stale", { exact: true })).toHaveCount(stale ? 1 : 0);
   }
+  await page.getByRole("button", { name: "Instruments", exact: true }).click();
   const soldRow = page.getByRole("row").filter({ hasText: closed.i.name });
   await expect(soldRow.locator("time")).toHaveAttribute("datetime", "2026-10-01");
   await expect(soldRow.getByText("Stale", { exact: true })).toHaveCount(0);
@@ -33,7 +76,7 @@ test("ended accounts and fully sold instruments keep their observation dates wit
   await page.screenshot({ path: test.info().outputPath("inactive-badges.png"), fullPage: true });
 });
 
-test("both metadata tables show stale latest observations using the configured cutoff", async ({ page, request }) => {
+test("both management pages show stale observations using the configured cutoff", async ({ page, request }) => {
   await page.clock.setFixedTime(new Date("2026-11-27T12:00:00Z"));
   const records = [];
   for (const [label, date] of [["old", "2026-11-23"], ["cutoff", "2026-11-24"], ["recent", "2026-11-25"], ["future", "2026-11-28"], ["missing", null]] as const) {
@@ -50,13 +93,14 @@ test("both metadata tables show stale latest observations using the configured c
   expect((await request.patch(`/api/accounts/${cashFree.a.id}`, { data: { holdsCash: false } })).ok()).toBeTruthy();
   expect((await request.post("/api/cash", { data: { accountId: cashFree.a.id, date: "2026-01-01", balance: "0" } })).ok()).toBeTruthy();
   await openApp(page);
-  await page.getByRole("button", { name: "Accounts & instruments", exact: true }).click();
-  await expect(page.getByText("Observations are stale when older than 3 calendar days.", { exact: true })).toBeVisible();
-  for (const { a, i, label, date } of records) {
-    for (const entity of [a, i]) {
-      const row = page.getByRole("row").filter({ hasText: entity.name });
+  for (const [destination, key, missing] of [["Instruments", "i", "No price"], ["Accounts", "a", "No snapshot"]] as const) {
+    await page.getByRole("button", { name: destination, exact: true }).click();
+    await expect(page.getByText("Observations are stale when older than 3 calendar days.", { exact: true }).filter({ visible: true })).toBeVisible();
+    for (const record of records) {
+      const { label, date } = record;
+      const row = page.getByRole("row").filter({ hasText: record[key].name });
       if (date) await expect(row.locator("time")).toHaveAttribute("datetime", date);
-      if (label === "missing") await expect(row).toContainText(entity === a ? "No snapshot" : "No price");
+      if (label === "missing") await expect(row).toContainText(missing);
       await expect(row.getByText("Stale", { exact: true })).toHaveCount(label === "old" ? 1 : 0);
       if (label === "cutoff") await expect(row).toContainText("24/11/2026");
     }
@@ -73,14 +117,13 @@ test("both metadata tables show stale latest observations using the configured c
   await page.getByLabel("Balance", { exact: true }).fill("0");
   await page.getByRole("button", { name: "Save cash snapshot", exact: true }).click();
   await expect(page.getByRole("status")).toContainText("Saved cash snapshot");
-  await page.getByRole("button", { name: "Accounts & instruments", exact: true }).click();
+  await page.getByRole("button", { name: "Accounts", exact: true }).click();
   const refreshed = page.getByRole("row").filter({ hasText: old.a.name });
   await expect(refreshed).toContainText("27/11/2026");
   await expect(refreshed.getByText("Stale", { exact: true })).toHaveCount(0);
   await page.screenshot({ path: test.info().outputPath("freshness-desktop.png"), fullPage: true });
   await page.setViewportSize({ width: 390, height: 844 });
   await page.getByRole("columnheader", { name: "Latest snapshot", exact: true }).scrollIntoViewIfNeeded();
-  await page.getByRole("columnheader", { name: "Latest price", exact: true }).scrollIntoViewIfNeeded();
   await page.screenshot({ path: test.info().outputPath("freshness-mobile.png"), fullPage: true });
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBeTruthy();
 });
@@ -91,7 +134,7 @@ test("instrument default brokers are editable and preselect new transactions whi
   const alternative = await other.json();
   const bank = await (await request.post("/api/accounts", { data: { name: "Default test bank", institution: "Bank", kind: "bank" } })).json();
   await openApp(page);
-  await page.getByRole("button", { name: "Accounts & instruments", exact: true }).click();
+  await page.getByRole("button", { name: "Instruments", exact: true }).click();
   await page.getByRole("button", { name: "Add instrument", exact: true }).click();
   const broker = page.getByRole("combobox", { name: "Default broker", exact: true });
   await expect(broker.locator(`option[value="${bank.id}"]`)).toHaveCount(0);
@@ -101,7 +144,7 @@ test("instrument default brokers are editable and preselect new transactions whi
   const row = page.getByRole("row").filter({ hasText: "Broker assigned fund" });
   await expect(row).toContainText(a.name);
   await reloadApp(page);
-  await page.getByRole("button", { name: "Accounts & instruments", exact: true }).click();
+  await page.getByRole("button", { name: "Instruments", exact: true }).click();
   await row.getByRole("button", { name: "Edit instrument", exact: true }).click();
   await expect(broker).toHaveValue(a.id);
   await broker.selectOption(alternative.id);
@@ -126,7 +169,7 @@ test("instrument default brokers are editable and preselect new transactions whi
   await expect(page.getByLabel("Account", { exact: true })).toHaveValue(a.name);
   const records = await (await request.get("/api/transactions?accountId=" + a.id)).json();
   expect(records).toHaveLength(1);
-  await page.getByRole("button", { name: "Accounts & instruments", exact: true }).click();
+  await page.getByRole("button", { name: "Instruments", exact: true }).click();
   await row.getByRole("button", { name: "Edit instrument", exact: true }).click();
   await broker.selectOption("");
   await page.getByRole("button", { name: "Save instrument", exact: true }).click();
@@ -137,17 +180,19 @@ test("unsaved account and instrument forms survive navigation", async ({
   page,
 }) => {
   await openApp(page);
-  await page.getByRole("button", { name: "Accounts & instruments" }).click();
+  await page.getByRole("button", { name: "Accounts", exact: true }).click();
   await page.getByRole("button", { name: "Add account", exact: true }).click();
-  await page.getByRole("button", { name: "Add instrument", exact: true }).click();
   await page.getByLabel("Account name").fill("Draft bank");
   await page.getByRole("textbox", { name: "Institution", exact: true }).fill("Draft institution");
+  await page.getByRole("button", { name: "Instruments", exact: true }).click();
+  await page.getByRole("button", { name: "Add instrument", exact: true }).click();
   await page.getByLabel("Instrument name").fill("Draft bond");
   await page.getByLabel("ISIN", { exact: true }).fill("ie00Draft123");
   await page.getByRole("button", { name: "Price history", exact: true }).click();
-  await page.getByRole("button", { name: "Accounts & instruments" }).click();
+  await page.getByRole("button", { name: "Accounts", exact: true }).click();
   await expect(page.getByLabel("Account name")).toHaveValue("Draft bank");
   await expect(page.getByRole("textbox", { name: "Institution", exact: true })).toHaveValue("Draft institution");
+  await page.getByRole("button", { name: "Instruments", exact: true }).click();
   await expect(page.getByLabel("Instrument name")).toHaveValue("Draft bond");
   await expect(page.getByLabel("ISIN", { exact: true })).toHaveValue(
     "ie00Draft123",
@@ -160,13 +205,14 @@ test("metadata edits retain their record IDs across navigation", async ({
 }) => {
   const { a, i } = await seed(request, "metadata-edits");
   await openApp(page);
-  await page.getByRole("button", { name: "Accounts & instruments" }).click();
+  await page.getByRole("button", { name: "Accounts", exact: true }).click();
   await page
     .getByRole("row")
     .filter({ hasText: a.name })
     .getByRole("button", { name: "Edit account", exact: true })
     .click();
   await page.getByRole("textbox", { name: "Institution", exact: true }).fill("Corrected institution");
+  await page.getByRole("button", { name: "Instruments", exact: true }).click();
   await page
     .getByRole("row")
     .filter({ hasText: i.name })
@@ -176,21 +222,22 @@ test("metadata edits retain their record IDs across navigation", async ({
   await page
     .getByRole("button", { name: "Cash snapshots", exact: true })
     .click();
-  await page.getByRole("button", { name: "Accounts & instruments" }).click();
+  await page.getByRole("button", { name: "Accounts", exact: true }).click();
   await expect(page.getByRole("textbox", { name: "Institution", exact: true })).toHaveValue(
     "Corrected institution",
-  );
-  await expect(page.getByLabel("Instrument name")).toHaveValue(
-    "Corrected metadata fund",
   );
   await expect(
     page.getByRole("button", { name: "Cancel account edit" }),
   ).toBeVisible();
+  await page.getByRole("button", { name: "Save account", exact: true }).click();
+  await expect(page.getByRole("status")).toContainText("Saved account");
+  await page.getByRole("button", { name: "Instruments", exact: true }).click();
+  await expect(page.getByLabel("Instrument name")).toHaveValue(
+    "Corrected metadata fund",
+  );
   await expect(
     page.getByRole("button", { name: "Cancel instrument edit" }),
   ).toBeVisible();
-  await page.getByRole("button", { name: "Save account", exact: true }).click();
-  await expect(page.getByRole("status")).toContainText("Saved account");
   await page
     .getByRole("button", { name: "Save instrument", exact: true })
     .click();
@@ -211,7 +258,7 @@ test("metadata edits retain their record IDs across navigation", async ({
 
 test("instrument exposure options follow asset type and survive saving and editing", async ({ page, request }) => {
   await openApp(page);
-  await page.getByRole("button", { name: "Accounts & instruments", exact: true }).click();
+  await page.getByRole("button", { name: "Instruments", exact: true }).click();
   await page.getByRole("button", { name: "Add instrument", exact: true }).click();
   const type = page.getByRole("combobox", { name: "Asset type", exact: true }), exposure = page.getByRole("combobox", { name: "Exposure", exact: true });
   await exposure.selectOption("money-market");
@@ -235,7 +282,7 @@ test("instrument exposure options follow asset type and survive saving and editi
   await page.getByRole("button", { name: "Save instrument", exact: true }).click();
   await expect(page.getByRole("row").filter({ hasText: "Classified stock" })).toContainText("Equity");
   await reloadApp(page);
-  await page.getByRole("button", { name: "Accounts & instruments", exact: true }).click();
+  await page.getByRole("button", { name: "Instruments", exact: true }).click();
   await page.getByRole("row").filter({ hasText: "Classified stock" }).getByRole("button", { name: "Edit instrument", exact: true }).click();
   await expect(type).toHaveValue("stock"); await expect(exposure).toHaveValue("equity");
   const instruments = await (await request.get("/api/instruments")).json();

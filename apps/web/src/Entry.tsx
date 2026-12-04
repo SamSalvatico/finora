@@ -13,7 +13,7 @@ import type {
 } from "@financial-life/domain/contracts";
 import { displayDate, draftToRow } from "@financial-life/domain/input";
 import { Picker } from "./Picker.tsx";
-import { request, write, RequestError, formatNumber, money } from "./api.ts";
+import { request, write, RequestError, formatNumber, formatExactNumber, money } from "./api.ts";
 import { useRecordEditor } from "./useRecordEditor.ts";
 import { TableControls, SortHeader, useTableView } from "./TableControls.tsx";
 import { entryTable, effectiveSettlement } from "./entry-table.ts";
@@ -21,6 +21,12 @@ import { queryRows } from "./table-query.ts";
 import { appUnlock } from './app-unlock.ts';
 import { SaleTaxEstimate } from "./SaleTaxEstimate.tsx";
 type Saved = Transaction | Price | CashSnapshot;
+type PausedTransactionEdit = {
+  row: Transaction;
+  draft: Record<string, string>;
+  errors: RowError[];
+  optionalOpen: boolean;
+};
 export type EntryState = {
   draft: Record<string, string>;
   editing: Saved | null;
@@ -29,6 +35,7 @@ export type EntryState = {
   editorOpen?: boolean;
   saveAttempt?: { signature: string; id: string };
   optionalOpen?: boolean;
+  pausedTransactionEdit?: PausedTransactionEdit | null;
 };
 const today = () => {
   const d = new Date();
@@ -61,6 +68,8 @@ export function Entry({
   onStateChange,
   onPendingChange,
   onOpenTaxResidence,
+  metadataLoaded,
+  onOpenSetup,
   locked = false,
 }: {
   kind: EntryKind;
@@ -70,6 +79,8 @@ export function Entry({
   onSaved: () => void;
   onPendingChange?: (pending: boolean) => void;
   onOpenTaxResidence: () => void;
+  metadataLoaded: boolean;
+  onOpenSetup: (destination: "accounts" | "instruments") => void;
   locked?: boolean;
   initialState?: EntryState;
   onStateChange?: (state: EntryState) => void;
@@ -98,6 +109,8 @@ export function Entry({
   const eligibleCash = account?.kind === "broker" && account.holdsCash;
   const retainedAdjustment = editing && "cashAdjustment" in editing && editing.cashAdjustment && "accountId" in editing && editing.accountId === draft.accountId;
   const [optionalOpen, setOptionalOpen] = useState(initialState?.optionalOpen ?? !!(draft.transactionRef || draft.note));
+  const [pausedTransactionEdit, setPausedTransactionEdit] = useState(initialState?.pausedTransactionEdit ?? null);
+  const editedTransaction = editing && "action" in editing ? editing : null;
   const [moreColumns, setMoreColumns] = useState(false);
   const definition = entryTable(kind, accounts, instruments);
   const tableView = useTableView(definition, records);
@@ -106,8 +119,8 @@ export function Entry({
   const saving = useRef(false),
     priorDraft = useRef(initialState?.priorDraft ?? draft);
   useEffect(() => {
-    onStateChange?.({ draft, editing, errors, priorDraft: priorDraft.current, editorOpen: editor.isOpen, optionalOpen, saveAttempt: saveAttempt.current });
-  }, [draft, editing, errors, editor.isOpen, optionalOpen]);
+    onStateChange?.({ draft, editing, errors, priorDraft: priorDraft.current, editorOpen: editor.isOpen, optionalOpen, pausedTransactionEdit, saveAttempt: saveAttempt.current });
+  }, [draft, editing, errors, editor.isOpen, optionalOpen, pausedTransactionEdit]);
   const singular =
     kind === "transactions"
       ? "transaction"
@@ -210,14 +223,40 @@ export function Entry({
   function cancel() {
     if (saving.current || locked) return;
     if (editing) {
-      setEditing(null);
-      setDraft(priorDraft.current);
-      setReset((n) => n + 1);
-      setErrors([]);
+      restoreAddDraft();
     } else {
       newRow(false, false);
     }
     editor.close();
+  }
+  function restoreAddDraft() {
+    const previous = priorDraft.current;
+    setEditing(null);
+    setDraft(previous);
+    setReset((n) => n + 1);
+    setErrors([]);
+    if (kind === "transactions") setOptionalOpen(!!(previous.transactionRef || previous.note));
+  }
+  function openAdd(trigger: HTMLElement) {
+    if (saving.current || locked) return;
+    if (editedTransaction) {
+      setPausedTransactionEdit({ row: editedTransaction, draft, errors, optionalOpen });
+      restoreAddDraft();
+    }
+    editor.show(trigger, "date");
+  }
+  function resumeTransactionEdit(trigger?: HTMLElement) {
+    if (saving.current || locked) return;
+    if (pausedTransactionEdit) {
+      priorDraft.current = draft;
+      setEditing(pausedTransactionEdit.row);
+      setDraft(pausedTransactionEdit.draft);
+      setErrors(pausedTransactionEdit.errors);
+      setOptionalOpen(pausedTransactionEdit.optionalOpen);
+      setPausedTransactionEdit(null);
+      setReset((n) => n + 1);
+    }
+    editor.show(trigger, "date");
   }
   useEffect(() => {
     const handler = (event: KeyboardEvent) => {
@@ -241,7 +280,7 @@ export function Entry({
     if (kind === "transactions" && !editing) {
       const signature = JSON.stringify(body);
       if (saveAttempt.current?.signature !== signature) saveAttempt.current = { signature, id: crypto.randomUUID() };
-      onStateChange?.({ draft, editing, errors, priorDraft: priorDraft.current, editorOpen: editor.isOpen, saveAttempt: saveAttempt.current });
+      onStateChange?.({ draft, editing, errors, priorDraft: priorDraft.current, editorOpen: editor.isOpen, optionalOpen, pausedTransactionEdit, saveAttempt: saveAttempt.current });
     }
     saving.current = true;
     setBusy(true);
@@ -255,7 +294,8 @@ export function Entry({
       const hidden = !queryRows([{ ...editing, ...parsed.row } as Saved], definition, tableView.state).length;
       setStatus(hidden ? "Saved. This record is hidden by the table filters." : "Saved " + singular + (addAnother ? ". Ready for another row." : "."));
       setSavedSale(saved && "action" in saved && saved.action !== "buy" ? saved : null);
-      newRow(true, addAnother);
+      if (editedTransaction && !addAnother) restoreAddDraft();
+      else newRow(true, addAnother);
       if (!addAnother) editor.close(hidden || (!!editing && keyFor({ ...editing, ...parsed.row }) !== keyFor(editing)));
       onSaved();
     } catch (e) {
@@ -272,7 +312,17 @@ export function Entry({
   }
   function edit(row: Saved, trigger: HTMLElement) {
     if (saving.current || locked) return;
-    priorDraft.current = draft;
+    if ("action" in row) {
+      if (pausedTransactionEdit?.row.id === row.id || editedTransaction?.id === row.id) {
+        resumeTransactionEdit(trigger);
+        return;
+      }
+      if (pausedTransactionEdit || (editedTransaction && !editor.isOpen)) {
+        if (!confirm("Discard the current transaction edit and edit this record instead?")) return;
+        setPausedTransactionEdit(null);
+      }
+    }
+    if (!editedTransaction) priorDraft.current = draft;
     setEditing(row);
     setOptionalOpen("note" in row && !!(row.note || row.transactionRef));
     setDraft({
@@ -303,6 +353,7 @@ export function Entry({
       setErrors([]);
       setStatus("Deleted " + singular);
       if (savedSale?.id === keyFor(row)) setSavedSale(null);
+      if (pausedTransactionEdit?.row.id === keyFor(row)) setPausedTransactionEdit(null);
       if (editing && keyFor(editing) === keyFor(row)) newRow();
       onSaved();
     } catch (e) {
@@ -345,6 +396,7 @@ export function Entry({
       <Picker
         key={reset + "-" + field + (field === "accountId" ? "-" + accountReset : "")}
         label={labels[field]}
+        destination={field === "accountId" ? "Accounts" : "Instruments"}
         valueId={draft[field]}
         options={
           field === "accountId"
@@ -418,6 +470,8 @@ export function Entry({
       </label>)}
     </fieldset>;
   }
+  const needsAccount = kind !== "prices" && !accounts.length;
+  const needsInstrument = kind !== "cash" && !instruments.length;
   return (
     <section className={"record-workspace " + (kind === "transactions" ? "transaction-workspace " : "") + (editor.isOpen ? "editor-open " : "") + (moreColumns ? "expanded-columns" : "compact-columns")}>
       <div className="section-heading">
@@ -445,23 +499,35 @@ export function Entry({
           Paste rows
         </button>
       </div>
-      {(!accounts.length || (kind !== "cash" && !instruments.length)) && (
-        <p className="notice">
-          Create an account and instrument in Accounts & instruments to begin.
-        </p>
+      {metadataLoaded && (needsAccount || needsInstrument) && (
+        <div className="notice">
+          <p>{needsAccount && needsInstrument ? "Add an account and an instrument to begin."
+            : needsAccount ? "Add an account to begin." : "Add an instrument to begin."}</p>
+          <div className="form-actions flush-actions">
+            {needsAccount && <button type="button" onClick={() => onOpenSetup("accounts")}>Open Accounts</button>}
+            {needsInstrument && <button type="button" onClick={() => onOpenSetup("instruments")}>Open Instruments</button>}
+          </div>
+        </div>
       )}
       <div className="records-surface">
       <div className="record-heading">
         <h2>Saved {kind === "cash" ? "cash snapshots" : kind}</h2>
+        <div className="record-heading-actions">
+        {(pausedTransactionEdit || (editedTransaction && !editor.isOpen)) && (
+          <button type="button" disabled={readOnly || busy} aria-controls={kind + "-editor"} onClick={() => resumeTransactionEdit()}>
+            Resume edit
+          </button>
+        )}
         <button className="primary" disabled={readOnly}
           ref={editor.toggleRef}
           type="button"
           aria-expanded={editor.isOpen}
           aria-controls={kind + "-editor"}
-          onClick={(e) => editor.isOpen ? editor.close() : editor.show(e.currentTarget, "date")}
+          onClick={(e) => editor.isOpen ? editor.close() : openAdd(e.currentTarget)}
         >
           {editor.isOpen ? "Hide " + singular + " form" : "Add " + singular}
         </button>
+        </div>
       </div>
       <p role="status" className="success">{status}</p>
       {savedSale && <div className="saved-sale-tax" ref={saleEstimatePanel}>
@@ -483,6 +549,9 @@ export function Entry({
       <div ref={editor.panelRef} id={kind + "-editor"} hidden={!editor.isOpen} className="entry-panel">
         <div className="toolbar">
           <h2>{editing ? "Edit " + singular : "New " + singular}</h2>
+          {editedTransaction && <p className="field-help">
+            {instruments.find(instrument => instrument.id === editedTransaction.instrumentId)?.name} · {displayDate(editedTransaction.date)} · {accounts.find(account => account.id === editedTransaction.accountId)?.name}
+          </p>}
           <span>Tab / Shift+Tab to navigate · Alt+Down for calendar · Enter to save</span>
         </div>
         <form
@@ -596,7 +665,7 @@ export function Entry({
                 {kind === "transactions" && (
                   <>
                     <SortHeader field={definition.fields.find(field => field.id === "fee")!} view={tableView}>Fee</SortHeader>
-                    <SortHeader field={definition.fields.find(field => field.id === "actualTotal")!} view={tableView}>Actual settlement</SortHeader>
+                    <SortHeader field={definition.fields.find(field => field.id === "actualTotal")!} view={tableView}>Amount</SortHeader>
                     <SortHeader field={definition.fields.find(field => field.id === "transactionRef")!} view={tableView}>Transaction reference</SortHeader>
                   </>
                 )}
@@ -623,17 +692,18 @@ export function Entry({
                     <>
                       <td className="desktop-numeric" data-label="Order">{row.withinDayOrder}</td>
                       <td data-label="Action"><span className={"trade-kind trade-" + row.action}>{row.action}</span></td>
-                      <td className="numeric" data-label="Quantity / nominal">{formatNumber(row.quantity)}</td>
+                      <td className="numeric" data-label="Quantity / nominal">{formatExactNumber(row.quantity)}</td>
                     </>
                   )}
                   <td className="numeric" data-label={kind === "cash" ? "Balance" : "Quote"}>
-                    {formatNumber("balance" in row ? row.balance : row.quote)}
+                    {"action" in row ? formatExactNumber(row.quote) : formatNumber("balance" in row ? row.balance : row.quote)}
                   </td>
                   {"fee" in row && (
                     <>
                       <td className="numeric" data-label="Fee">{formatNumber(row.fee)}</td>
-                      <td className="numeric" data-label="Settlement">
-                        {formatNumber(effectiveSettlement(row, instruments))}
+                      <td className="numeric transaction-amount" data-label="Amount">
+                        <span>{formatNumber(effectiveSettlement(row, instruments))}</span>
+                        <small>{row.actualTotal == null ? "Trade value before fees" : "Actual settlement total"}</small>
                       </td>
                       <td data-label="Reference">{row.transactionRef ?? ""}</td>
                     </>

@@ -89,6 +89,10 @@ export const write = <T>(path: string, body: unknown, method = "POST", pin?:stri
 export function formatNumber(value: string | number | null | undefined) {
   return value == null ? "Unavailable" : new Decimal(value).toFixed(2, Decimal.ROUND_HALF_UP);
 }
+export function formatExactNumber(value: string) {
+  const number = new Decimal(value);
+  return number.toFixed(Math.max(2, number.decimalPlaces()));
+}
 export function displayField(field: string, value: string | boolean | null | undefined) {
   if (typeof value === "boolean") return String(value);
   return value && ["quantity", "quote", "fee", "actualTotal", "actual_total", "balance", "amount"].includes(field) && /^-?\d+(?:\.\d+)?$/.test(value)

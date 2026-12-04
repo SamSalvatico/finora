@@ -13,119 +13,83 @@ import { accountTable, instrumentTable } from "./metadata-tables.ts";
 import { TableControls, SortHeader, useTableView } from "./TableControls.tsx";
 import { queryRows } from "./table-query.ts";
 const staleDays = staleAfterDays(import.meta.env.VITE_STALE_AFTER_DAYS);
-export function Metadata({
-  accounts,
-  instruments,
-  onSaved,
-  onPendingChange,
-  revision,
-  active,
-  loaded,
-  onOpenGuide,
-  onOpenTaxRules,
-}: {
+
+type PageProps = {
   accounts: Account[];
-  instruments: Instrument[];
   onSaved: () => void;
   onPendingChange?: (pending: boolean) => void;
   revision: number;
   active: boolean;
   loaded: boolean;
-  onOpenGuide: () => void;
-  onOpenTaxRules: () => void;
-}) {
- const readOnly=useFinancialReadOnly();
-  const desktop = useDesktop();
-  const today = new Date().toLocaleDateString("en-CA");
-  const [observations, setObservations] = useState<{
-    snapshots: Record<string, string>;
-    prices: Record<string, string>;
-    fullySold: Set<string>;
-  } | null>(null);
-  const [observationError, setObservationError] = useState(false);
+};
+
+type ObservationDates = {
+  byId: Record<string, string>;
+  fullySold?: Set<string>;
+};
+
+async function loadSnapshotDates(): Promise<ObservationDates> {
+  const snapshots = await request<CashSnapshot[]>("/api/cash");
+  return { byId: latestDates(snapshots, row => row.accountId) };
+}
+
+async function loadPriceDates(today: string): Promise<ObservationDates> {
+  const [prices, transactions] = await Promise.all([
+    request<Price[]>("/api/prices"),
+    request<Transaction[]>("/api/transactions?to=" + today),
+  ]);
+  return {
+    byId: latestDates(prices, row => row.instrumentId),
+    fullySold: fullySoldInstruments(transactions, today),
+  };
+}
+
+function useObservationDates(active: boolean, revision: number, today: string, load: (today: string) => Promise<ObservationDates>) {
+  const [dates, setDates] = useState<ObservationDates | null>(null);
+  const [failed, setFailed] = useState(false);
   useEffect(() => {
     if (!active) return;
     let live = true;
-    setObservations(null);
-    setObservationError(false);
-    Promise.all([
-      request<CashSnapshot[]>("/api/cash"),
-      request<Price[]>("/api/prices"),
-      request<Transaction[]>("/api/transactions?to=" + today),
-    ]).then(([snapshots, prices, transactions]) => {
-      if (live) setObservations({
-        snapshots: latestDates(snapshots, row => row.accountId),
-        prices: latestDates(prices, row => row.instrumentId),
-        fullySold: fullySoldInstruments(transactions, today),
-      });
+    setDates(null);
+    setFailed(false);
+    load(today).then(result => {
+      if (live) setDates(result);
     }).catch(() => {
-      if (live) setObservationError(true);
+      if (live) setFailed(true);
     });
     return () => { live = false; };
-  }, [active, revision, today]);
-  function observationDate(date: string | undefined, missing: string, showStale = true) {
-    if (observationError) return "Unavailable";
-    if (!observations) return "Loading…";
-    if (!date) return missing;
-    return <div className="observation-date">
-      <time dateTime={date}>{displayDate(date)}</time>
-      {showStale && isStale(date, staleDays) && <span className="stale-badge">Stale</span>}
-    </div>;
-  }
-  const observationContext = { loading: !observations, failed: observationError, snapshots: observations?.snapshots ?? {}, prices: observations?.prices ?? {} };
-  const accountDefinition = accountTable(accounts, observationContext);
-  const instrumentDefinition = instrumentTable(instruments, accounts, observationContext);
-  const accountView = useTableView(accountDefinition, accounts);
-  const instrumentView = useTableView(instrumentDefinition, instruments);
-  const accountBlank = {
-    name: "",
-    institution: "",
-    kind: "broker",
-    trackingStart: "",
-    trackingEnd: "",
-    holdsCash: true,
-  };
-  const instrumentBlank = {
-    name: "",
-    isin: "",
-    assetType: "etf" as AssetType,
-    exposure: "unspecified" as Exposure,
-    quotation: "per-unit",
-    defaultBrokerId: "",
-    market: "", eodhdTicker: "", eodhdExchange: "", eodhdQuotationConfirmed: false,
-  };
-  const [account, setAccount] = useState(accountBlank),
-    [instrument, setInstrument] = useState(instrumentBlank),
-    [accountId, setAccountId] = useState(""),
-    [instrumentId, setInstrumentId] = useState(""),
-    [error, setError] = useState(""),
-    [status, setStatus] = useState(""),
-    [busy, setBusy] = useState(false);
+  }, [active, revision, today, load]);
+  return { dates, loading: !dates, failed };
+}
+
+function observationDate(observations: ReturnType<typeof useObservationDates>, id: string, missing: string, showStale: boolean) {
+  if (observations.failed) return "Unavailable";
+  if (!observations.dates) return "Loading…";
+  const date = observations.dates.byId[id];
+  if (!date) return missing;
+  return <div className="observation-date">
+    <time dateTime={date}>{displayDate(date)}</time>
+    {showStale && isStale(date, staleDays) && <span className="stale-badge">Stale</span>}
+  </div>;
+}
+
+function RecordMessages({ error, status, observationError }: { error: string; status: string; observationError: boolean }) {
+  return <>
+    {error && <p role="alert" className="error-list">{error}</p>}
+    <p role="status" className="success">{status}</p>
+    <p className="field-help">Observations are stale when older than {staleDays} calendar days.</p>
+    {observationError && <p role="alert" className="error-list">Could not load latest observation dates. Reopen this page to retry.</p>}
+  </>;
+}
+
+function useMetadataActions<T>(record: "account" | "instrument", onSaved: () => void, onPendingChange?: (pending: boolean) => void) {
+  const [error, setError] = useState("");
+  const [status, setStatus] = useState("");
+  const [busy, setBusy] = useState(false);
   const saving = useRef(false);
-  const [tax, setTax] = useState(() => taxDraft(today));
-  const [taxChanged, setTaxChanged] = useState(false);
-  const taxHistory = instruments.find(row => row.id === instrumentId)?.taxHistory ?? [];
-  const accountEditor = useRecordEditor({ ready: active && loaded, empty: !accounts.length });
-  const instrumentEditor = useRecordEditor({ ready: active && loaded, empty: !instruments.length });
-  function resetInstrument() {
-    setInstrument(instrumentBlank);
-    setInstrumentId("");
-    setTax(taxDraft(today));
-    setTaxChanged(false);
-  }
-  function cancel(kind: "accounts" | "instruments") {
-    if (saving.current) return;
-    if (kind === "accounts") {
-      setAccount(accountBlank);
-      setAccountId("");
-      accountEditor.close();
-    } else {
-      resetInstrument();
-      instrumentEditor.close();
-    }
-    setError("");
-  }
-  async function save(kind: "accounts" | "instruments", addAnother = false) {
+  const endpoint = "/api/" + record + "s";
+
+  async function saveRecord(id: string, payload: () => object, onSuccess: (saved: T) => boolean) {
     if (saving.current) return;
     saving.current = true;
     setBusy(true);
@@ -133,45 +97,9 @@ export function Metadata({
     setError("");
     setStatus("");
     try {
-      const id = kind === "accounts" ? accountId : instrumentId;
-      const payload =
-        kind === "accounts"
-          ? {
-              ...account,
-              trackingStart: account.trackingStart
-                ? parseDate(account.trackingStart)
-                : null,
-              trackingEnd: account.trackingEnd
-                ? parseDate(account.trackingEnd)
-                : null,
-            }
-          : {
-              ...instrument,
-              isin: instrument.isin || null,
-              defaultBrokerId: instrument.defaultBrokerId || null,
-              market: instrument.market || null,
-              eodhdTicker: instrument.eodhdTicker || null,
-              eodhdExchange: instrument.eodhdExchange || null,
-              ...(!id || taxChanged ? { taxSetting: taxSetting(tax, instrument.assetType) } : {}),
-            };
-      const saved = await write<Account | Instrument>(
-        "/api/" + kind + (id ? "/" + id : ""),
-        payload,
-        id ? "PATCH" : "POST",
-      );
-      if (kind === "accounts") {
-        setAccount(accountBlank);
-        setAccountId("");
-      } else {
-        resetInstrument();
-      }
-      const hidden = kind === "accounts"
-        ? !queryRows([saved as Account], accountDefinition, accountView.state).length
-        : !queryRows([saved as Instrument], instrumentDefinition, instrumentView.state).length;
-      setStatus(hidden ? "Saved. This record is hidden by the table filters." : "Saved " + (kind === "accounts" ? "account" : "instrument"));
-      const editor = kind === "accounts" ? accountEditor : instrumentEditor;
-      if (addAnother) editor.show();
-      else editor.close(hidden);
+      const saved = await write<T>(endpoint + (id ? "/" + id : ""), payload(), id ? "PATCH" : "POST");
+      const hidden = onSuccess(saved);
+      setStatus(hidden ? "Saved. This record is hidden by the table filters." : "Saved " + record);
       onSaved();
     } catch (e) {
       setError((e as Error).message);
@@ -181,41 +109,75 @@ export function Metadata({
       onPendingChange?.(false);
     }
   }
-  async function remove(kind: "accounts" | "instruments", id: string) {
-    if (
-      !confirm(
-        "Delete this " +
-          (kind === "accounts" ? "account" : "instrument") +
-          "? Referenced records must be handled first.",
-      )
-    )
-      return;
+
+  async function remove(id: string) {
+    if (!confirm("Delete this " + record + "? Referenced records must be handled first.")) return;
     try {
-      await request("/api/" + kind + "/" + id, { method: "DELETE" });
+      await request(endpoint + "/" + id, { method: "DELETE" });
       onSaved();
       setError("");
     } catch (e) {
       setError((e as Error).message);
     }
   }
+
+  return { error, setError, status, busy, saveRecord, remove };
+}
+
+const accountBlank = {
+  name: "",
+  institution: "",
+  kind: "broker",
+  trackingStart: "",
+  trackingEnd: "",
+  holdsCash: true,
+};
+
+export function Accounts({ accounts, onSaved, onPendingChange, revision, active, loaded }: PageProps) {
+  const readOnly = useFinancialReadOnly();
+  const today = new Date().toLocaleDateString("en-CA");
+  const observations = useObservationDates(active, revision, today, loadSnapshotDates);
+  const accountDefinition = accountTable(accounts, { ...observations, snapshots: observations.dates?.byId ?? {}, prices: {} });
+  const accountView = useTableView(accountDefinition, accounts);
+  const [account, setAccount] = useState(accountBlank);
+  const [accountId, setAccountId] = useState("");
+  const accountEditor = useRecordEditor({ ready: active && loaded, empty: !accounts.length });
+  const { error, setError, status, busy, saveRecord, remove } = useMetadataActions<Account>("account", onSaved, onPendingChange);
+
+  function reset() {
+    setAccount(accountBlank);
+    setAccountId("");
+  }
+
+  function cancel() {
+    if (busy) return;
+    reset();
+    accountEditor.close();
+    setError("");
+  }
+
+  function save(addAnother: boolean) {
+    return saveRecord(accountId, () => ({
+      ...account,
+      trackingStart: account.trackingStart ? parseDate(account.trackingStart) : null,
+      trackingEnd: account.trackingEnd ? parseDate(account.trackingEnd) : null,
+    }), saved => {
+      reset();
+      const hidden = !queryRows([saved], accountDefinition, accountView.state).length;
+      if (addAnother) accountEditor.show();
+      else accountEditor.close(hidden);
+      return hidden;
+    });
+  }
+
   return (
     <section>
-      <h1>Accounts & instruments</h1>
-      <p>
-        Use distinct account names. An instrument is shared across accounts; its
-        ID stays with every transaction and price.
-      </p>
-      {error && (
-        <p role="alert" className="error-list">
-          {error}
-        </p>
-      )}
-      <p role="status" className="success">{status}</p>
-      <p className="field-help">Observations are stale when older than {staleDays} calendar days.</p>
-      {observationError && <p role="alert" className="error-list">Could not load latest observation dates. Reopen this page to retry.</p>}
+      <h1>Accounts</h1>
+      <p>Use a unique name for each bank or broker account.</p>
+      <RecordMessages error={error} status={status} observationError={observations.failed} />
       <section aria-label="Accounts">
         <div className="record-heading">
-          <h2>Accounts</h2>
+          <h2>Saved accounts</h2>
           <button disabled={readOnly} ref={accountEditor.toggleRef} type="button" aria-expanded={accountEditor.isOpen} aria-controls="account-editor"
             onClick={(e) => accountEditor.isOpen ? accountEditor.close() : accountEditor.show(e.currentTarget)}>
             {accountEditor.isOpen ? "Hide account form" : "Add account"}
@@ -226,11 +188,11 @@ export function Metadata({
           <form
             aria-label="Account form"
             aria-busy={busy}
-            onKeyDown={(e) => { if (e.key === "Escape") cancel("accounts"); }}
+            onKeyDown={(e) => { if (e.key === "Escape") cancel(); }}
             className="stack-form"
             onSubmit={(e) => {
               e.preventDefault();
-              void save("accounts", (e.nativeEvent as SubmitEvent).submitter?.getAttribute("value") === "another");
+              void save((e.nativeEvent as SubmitEvent).submitter?.getAttribute("value") === "another");
             }}
           >
             <label>
@@ -295,7 +257,7 @@ export function Metadata({
                 Save account
               </button>
               <button disabled={readOnly || busy} type="submit" value="another">Save and add another account</button>
-              <button type="button" onClick={() => cancel("accounts")}>
+              <button type="button" onClick={() => cancel()}>
                 {accountId ? "Cancel account edit" : "Cancel account"}
               </button>
             </div>
@@ -332,7 +294,7 @@ export function Metadata({
                       : "Open start"}{" "}
                     – {a.trackingEnd ? displayDate(a.trackingEnd) : "Open end"}
                   </td>
-                  <td>{a.holdsCash ? observationDate(observations?.snapshots[a.id], "No snapshot", !a.trackingEnd || a.trackingEnd > today) : "Not applicable"}</td>
+                  <td>{a.holdsCash ? observationDate(observations, a.id, "No snapshot", !a.trackingEnd || a.trackingEnd > today) : "Not applicable"}</td>
                   <td className="row-action-cell">
                     <div className="row-actions">
                       <button
@@ -353,7 +315,7 @@ export function Metadata({
                       >
                         Edit account
                       </button>
-                      <button disabled={readOnly} onClick={() => void remove("accounts", a.id)}>
+                      <button disabled={readOnly} onClick={() => void remove(a.id)}>
                         Delete account
                       </button>
                     </div>
@@ -364,12 +326,87 @@ export function Metadata({
           </table>
         </div>
       ) : (
-        <p className="empty">Use Add account to record your first bank or broker account.</p>
+        <p className="empty">No accounts recorded.</p>
       )}
       </section>
+    </section>
+  );
+}
+
+const instrumentBlank = {
+  name: "",
+  isin: "",
+  assetType: "etf" as AssetType,
+  exposure: "unspecified" as Exposure,
+  quotation: "per-unit",
+  defaultBrokerId: "",
+  market: "",
+  eodhdTicker: "",
+  eodhdExchange: "",
+  eodhdQuotationConfirmed: false,
+};
+
+export function Instruments({
+  accounts, instruments, onSaved, onPendingChange, revision, active, loaded, onOpenGuide, onOpenTaxRules,
+}: PageProps & {
+  instruments: Instrument[];
+  onOpenGuide: () => void;
+  onOpenTaxRules: () => void;
+}) {
+  const readOnly = useFinancialReadOnly();
+  const desktop = useDesktop();
+  const today = new Date().toLocaleDateString("en-CA");
+  const observations = useObservationDates(active, revision, today, loadPriceDates);
+  const instrumentDefinition = instrumentTable(instruments, accounts, { ...observations, snapshots: {}, prices: observations.dates?.byId ?? {} });
+  const instrumentView = useTableView(instrumentDefinition, instruments);
+  const [instrument, setInstrument] = useState(instrumentBlank);
+  const [instrumentId, setInstrumentId] = useState("");
+  const [tax, setTax] = useState(() => taxDraft(today));
+  const [taxChanged, setTaxChanged] = useState(false);
+  const taxHistory = instruments.find(row => row.id === instrumentId)?.taxHistory ?? [];
+  const instrumentEditor = useRecordEditor({ ready: active && loaded, empty: !instruments.length });
+  const { error, setError, status, busy, saveRecord, remove } = useMetadataActions<Instrument>("instrument", onSaved, onPendingChange);
+
+  function reset() {
+    setInstrument(instrumentBlank);
+    setInstrumentId("");
+    setTax(taxDraft(today));
+    setTaxChanged(false);
+  }
+
+  function cancel() {
+    if (busy) return;
+    reset();
+    instrumentEditor.close();
+    setError("");
+  }
+
+  function save(addAnother: boolean) {
+    return saveRecord(instrumentId, () => ({
+      ...instrument,
+      isin: instrument.isin || null,
+      defaultBrokerId: instrument.defaultBrokerId || null,
+      market: instrument.market || null,
+      eodhdTicker: instrument.eodhdTicker || null,
+      eodhdExchange: instrument.eodhdExchange || null,
+      ...(!instrumentId || taxChanged ? { taxSetting: taxSetting(tax, instrument.assetType) } : {}),
+    }), saved => {
+      reset();
+      const hidden = !queryRows([saved], instrumentDefinition, instrumentView.state).length;
+      if (addAnother) instrumentEditor.show();
+      else instrumentEditor.close(hidden);
+      return hidden;
+    });
+  }
+
+  return (
+    <section>
+      <h1>Instruments</h1>
+      <p>Use one instrument for each investment, even if you hold it in more than one account.</p>
+      <RecordMessages error={error} status={status} observationError={observations.failed} />
       <section aria-label="Instruments">
         <div className="record-heading">
-          <h2 id="instrument-settings" tabIndex={-1} onFocus={() => instrumentEditor.reveal()}>Instruments</h2>
+          <h2 id="instrument-settings" tabIndex={-1} onFocus={() => instrumentEditor.reveal()}>Saved instruments</h2>
           <button disabled={readOnly} ref={instrumentEditor.toggleRef} type="button" aria-expanded={instrumentEditor.isOpen} aria-controls="instrument-editor"
             onClick={(e) => instrumentEditor.isOpen ? instrumentEditor.close() : instrumentEditor.show(e.currentTarget)}>
             {instrumentEditor.isOpen ? "Hide instrument form" : "Add instrument"}
@@ -380,11 +417,11 @@ export function Metadata({
           <form
             aria-label="Instrument form"
             aria-busy={busy}
-            onKeyDown={(e) => { if (e.key === "Escape") cancel("instruments"); }}
+            onKeyDown={(e) => { if (e.key === "Escape") cancel(); }}
             className="stack-form"
             onSubmit={(e) => {
               e.preventDefault();
-              void save("instruments", (e.nativeEvent as SubmitEvent).submitter?.getAttribute("value") === "another");
+              void save((e.nativeEvent as SubmitEvent).submitter?.getAttribute("value") === "another");
             }}
           >
             <fieldset className="form-group"><legend>Instrument identity</legend>
@@ -506,7 +543,7 @@ export function Metadata({
                 Save instrument
               </button>
               <button disabled={readOnly || busy} type="submit" value="another">Save and add another instrument</button>
-              <button type="button" onClick={() => cancel("instruments")}>
+              <button type="button" onClick={() => cancel()}>
                 {instrumentId ? "Cancel instrument edit" : "Cancel instrument"}
               </button>
             </div>
@@ -543,7 +580,7 @@ export function Metadata({
                   <td>{exposureLabels[i.exposure]}</td>
                   <td>{accounts.find((a) => a.id === i.defaultBrokerId)?.name ?? "Not assigned"}</td>
                   <td>{i.quotation === "percentage" ? "Percentage of nominal" : "EUR per unit"}</td>
-                  <td>{observationDate(observations?.prices[i.id], "No price", !observations?.fullySold.has(i.id))}</td>
+                  <td>{observationDate(observations, i.id, "No price", !observations.dates?.fullySold?.has(i.id))}</td>
                   <td className="row-action-cell">
                     <div className="row-actions">
                       <button disabled={readOnly} aria-label="Edit instrument"
@@ -561,7 +598,7 @@ export function Metadata({
                       >
                         {desktop ? "Edit" : "Edit instrument"}
                       </button>
-                      <button disabled={readOnly} aria-label="Delete instrument" onClick={() => void remove("instruments", i.id)}>
+                      <button disabled={readOnly} aria-label="Delete instrument" onClick={() => void remove(i.id)}>
                         {desktop ? "Delete" : "Delete instrument"}
                       </button>
                     </div>
@@ -572,7 +609,7 @@ export function Metadata({
           </table>
         </div>
       ) : (
-        <p className="empty">Use Add instrument to record your first investment.</p>
+        <p className="empty">No instruments recorded.</p>
       )}
       </section>
     </section>

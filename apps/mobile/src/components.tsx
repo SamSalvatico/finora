@@ -1,6 +1,6 @@
 import { ScrollView, StyleSheet, View, Alert, Keyboard, KeyboardAvoidingView, Platform, FlatList, Modal } from 'react-native';
 import { Button, Text, TextInput, useTheme, RadioButton } from 'react-native-paper';
-import { useContext, useState, type ReactNode } from 'react';
+import { useContext, useState, type ComponentRef, type ReactNode, type Ref } from 'react';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Decimal } from '@financial-life/domain/finance';
 import { DateTimePickerAndroid } from '@react-native-community/datetimepicker';
@@ -8,7 +8,7 @@ import { dateForPicker, dateFromPicker } from './dates';
 import { AppUnlockContext } from './app-unlock-context';
 export const money=(value: string|null|undefined)=>value==null?'Unknown':new Decimal(value).toFixed(2)+' EUR';
 export const styles=StyleSheet.create({page:{padding:20,gap:16,paddingBottom:32},row:{flexDirection:'row',alignItems:'center',gap:8,flexWrap:'wrap'},section:{gap:12,marginTop:12},item:{gap:8,padding:16},grow:{flex:1},actions:{flexDirection:'row',gap:8,flexWrap:'wrap',marginTop:8},amount:{fontVariant:['tabular-nums']},field:{marginVertical:4,backgroundColor:'transparent'}});
-export function Page({children}: {children:ReactNode}) { const theme=useTheme();return <KeyboardAvoidingView style={[styles.grow,{backgroundColor:theme.colors.background}]} behavior={Platform.OS==='ios'?'padding':undefined}><ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.page}>{children}</ScrollView></KeyboardAvoidingView>; }
+export function Page({children,scrollRef}: {children:ReactNode;scrollRef?:Ref<ComponentRef<typeof ScrollView>>}) { const theme=useTheme();return <KeyboardAvoidingView style={[styles.grow,{backgroundColor:theme.colors.background}]} behavior={Platform.OS==='ios'?'padding':undefined}><ScrollView ref={scrollRef} keyboardShouldPersistTaps="handled" contentContainerStyle={styles.page}>{children}</ScrollView></KeyboardAvoidingView>; }
 export function Section({title,children}:{title:string;children:ReactNode}) {return <View style={styles.section}><Text variant="titleLarge" accessibilityRole="header">{title}</Text>{children}</View>;}
 export function Field({label,value,onChange,decimal=false,secret=false,multiline=false,date}:{label:string;value:string;onChange:(text:string)=>void;decimal?:boolean;secret?:boolean;multiline?:boolean;date?:'required'|'optional'}) {
   const theme=useTheme();

@@ -4,9 +4,13 @@ Follow the [first-report tutorial](first-report.md) to try these tasks with fict
 
 ## Add accounts and instruments
 
-Open **Accounts & instruments**. Give each account a unique name. Create one instrument for each investment, even if you hold it in more than one account. Vault In Time checks ISINs without regard to letter case.
+On web, open **Accounts** under **Manage** to add or edit bank and broker accounts. Give each account a unique name.
 
-Set **Quotation convention** before you enter transactions or prices. For **Percentage of nominal**, enter the nominal amount in the quantity field. Set tracking dates to control when an account appears in reports. Leave a date blank to keep that boundary open.
+Set tracking dates to control when an account appears in reports. Leave a date blank to keep that boundary open.
+
+Open **Instruments** to add or edit instruments. Create one instrument for each investment, even if you hold it in more than one account. Vault In Time checks ISINs without regard to letter case.
+
+Set **Quotation convention** before you enter transactions or prices. For **Percentage of nominal**, enter the nominal amount in the quantity field.
 
 **Asset type** is the form of the instrument, such as an ETF or a bond. **Exposure** describes what drives its value. Vault In Time shows the exposure options for the selected asset type. For examples, open the Instrument guide next to **Asset type** or in **Settings**. [Instrument guide](instrument-guide.md)
 
@@ -15,6 +19,8 @@ Set **Default broker** to select a broker automatically when you enter a new tra
 ## Record trades, prices, and cash
 
 Open **Transactions**, **Price history**, or **Cash snapshots**. Use **Add** to open a closed form.
+
+If a required list is empty, use **Open Accounts** or **Open Instruments** to set up the missing record.
 
 - Enter dates as `DD/MM/YYYY`. Use a comma or a dot as the decimal separator. Omit thousands separators.
 - Use Tab and Shift+Tab to move between fields. Search for accounts or instruments by name, ID, or ISIN where applicable. Use the arrow keys to highlight a match. Press Enter to select it.
@@ -61,7 +67,7 @@ You can enter a zero amount or record a receipt after you sell the instrument. A
 
 ## Check observation dates
 
-**Accounts & instruments** shows the latest recorded cash snapshot or price. The **Stale** badge identifies observations older than the cutoff shown above the tables. The cutoff is seven calendar days by default.
+**Accounts** shows the latest recorded cash snapshot for each account. **Instruments** shows the latest recorded price for each instrument. The **Stale** badge identifies observations older than the cutoff shown above each table. The cutoff is seven calendar days by default.
 
 To change the cutoff, copy the root `.env.sample` to `.env`. Set `VITE_STALE_AFTER_DAYS` to a whole number of days. Restart development mode or run `pnpm build` for the production UI.
 

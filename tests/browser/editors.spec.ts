@@ -1,6 +1,37 @@
 import { test, expect } from "./fixtures.ts";
 import { openApp, seed, pick } from "./helpers.ts";
 
+test("adding a transaction keeps a hidden edit available to resume", async ({ page, request }) => {
+  const { a, i } = await seed(request, "resume-edit");
+  const created = await request.post("/api/transactions", { data: {
+    accountId: a.id, instrumentId: i.id, date: "2024-01-01", action: "buy", quantity: "1", quote: "5", fee: "0",
+  } });
+  expect(created.ok()).toBeTruthy();
+  await openApp(page);
+  const list = page.getByRole("table", { name: "Saved transactions" });
+  const quantity = page.getByLabel("Quantity or nominal amount", { exact: true });
+  await list.getByRole("row").filter({ hasText: i.name }).getByRole("button", { name: "Edit", exact: true }).click();
+  await quantity.fill("99");
+  await page.getByRole("button", { name: "Hide transaction form", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Resume edit", exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Add transaction", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "New transaction", exact: true })).toBeVisible();
+  await expect(quantity).toHaveValue("");
+  await quantity.fill("3.125");
+  const navigation = page.getByRole("navigation", { name: "Main navigation" });
+  await navigation.getByRole("button", { name: "Price history", exact: true }).click();
+  await navigation.getByRole("button", { name: "Transactions", exact: true }).click();
+  await expect(quantity).toHaveValue("3.125");
+  await page.getByRole("button", { name: "Resume edit", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Edit transaction", exact: true })).toBeVisible();
+  await expect(page.locator("#transactions-editor").getByText(i.name, { exact: false }).first()).toBeVisible();
+  await expect(quantity).toHaveValue("99");
+  await page.getByRole("button", { name: "Save changes", exact: true }).click();
+  await expect(list.getByRole("row").filter({ hasText: i.name })).toContainText("99.00");
+  await page.getByRole("button", { name: "Add transaction", exact: true }).click();
+  await expect(quantity).toHaveValue("3.125");
+});
+
 test("record editors keep drafts on collapse and return to the table after saving", async ({ page, request }) => {
   const { a, i } = await seed(request, "editor-flow");
   await request.post("/api/transactions", { data: { accountId: a.id, instrumentId: i.id, date: "2024-01-01", action: "buy", quantity: "1", quote: "5", fee: "0" } });
@@ -43,11 +74,10 @@ test("record editors keep drafts on collapse and return to the table after savin
 test("metadata editors open on demand and restore row focus after cancel or save", async ({ page, request }) => {
   const { a, i } = await seed(request, "metadata-editor-flow");
   await openApp(page);
-  await page.getByRole("button", { name: "Accounts & instruments", exact: true }).click();
-  await expect(page.getByLabel("Account name")).toBeHidden();
-  await expect(page.getByLabel("Instrument name")).toBeHidden();
-  await page.screenshot({ path: test.info().outputPath("metadata-tables-desktop.png"), fullPage: true });
-  for (const [singular, name, field] of [["account", a.name, "Account name"], ["instrument", i.name, "Instrument name"]] as const) {
+  for (const [destination, singular, name, field] of [["Accounts", "account", a.name, "Account name"], ["Instruments", "instrument", i.name, "Instrument name"]] as const) {
+    await page.getByRole("button", { name: destination, exact: true }).click();
+    await expect(page.getByLabel(field)).toBeHidden();
+    await page.screenshot({ path: test.info().outputPath(singular + "-table-desktop.png"), fullPage: true });
     const add = page.getByRole("button", { name: "Add " + singular, exact: true });
     await add.click();
     await expect(page.getByLabel(field)).toBeFocused();
@@ -69,7 +99,7 @@ test("metadata editors open on demand and restore row focus after cancel or save
     await expect(edit).toBeFocused();
   }
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.screenshot({ path: test.info().outputPath("metadata-tables-mobile.png"), fullPage: true });
+  await page.screenshot({ path: test.info().outputPath("instruments-table-mobile.png"), fullPage: true });
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBeTruthy();
   await page.getByRole("button", { name: "Add instrument", exact: true }).click();
   await page.screenshot({ path: test.info().outputPath("instrument-editor-mobile.png"), fullPage: true });
@@ -98,8 +128,9 @@ test("empty record lists show an editor immediately", async ({ page }) => {
   }
   await openApp(page);
   await expect(page.getByLabel("Date", { exact: true })).toBeVisible();
-  await page.getByRole("button", { name: "Accounts & instruments", exact: true }).click();
+  await page.getByRole("button", { name: "Accounts", exact: true }).click();
   await expect(page.getByLabel("Account name")).toBeVisible();
+  await page.getByRole("button", { name: "Instruments", exact: true }).click();
   await expect(page.getByLabel("Instrument name")).toBeVisible();
 });
 

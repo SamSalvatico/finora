@@ -45,7 +45,7 @@ test("a saved redemption uses dated fund inputs and proceeds before withholding"
 
 test("the guide keeps the instrument draft and a dated manual rate can be corrected", async ({ page, request }, info) => {
   await openApp(page);
-  await page.getByRole("button", { name: "Accounts & instruments", exact: true }).click();
+  await page.getByRole("button", { name: "Instruments", exact: true }).click();
   const create = page.getByRole("button", { name: "Add instrument", exact: true });
   if (await create.isVisible()) await create.click();
   await page.getByLabel("Instrument name", { exact: true }).fill("Guide example note");
@@ -60,6 +60,7 @@ test("the guide keeps the instrument draft and a dated manual rate can be correc
   await expect(guide.getByRole("link", { name: "VanEck product page" })).toBeVisible();
   await guide.screenshot({ path: info.outputPath("instrument-guide.png") });
   await page.getByRole("button", { name: "Back to instrument form" }).click();
+  await expect(page.getByRole("heading", { name: "Instruments", exact: true, level: 1 })).toBeVisible();
   await expect(page.getByRole("button", { name: "Instrument guide", exact: true })).toBeFocused();
   await expect(page.getByLabel("Instrument name", { exact: true })).toHaveValue("Guide example note");
   await expect(page.getByRole("combobox", { name: "Asset type", exact: true })).toHaveValue("etn");
@@ -103,13 +104,14 @@ test("shared tax rules are accessible from Settings and the instrument draft", a
   await rules.getByRole("button", { name: "Back to Settings" }).click();
   await expect(rulesLink).toBeFocused();
 
-  await page.getByRole("button", { name: "Accounts & instruments", exact: true }).click();
+  await page.getByRole("button", { name: "Instruments", exact: true }).click();
   const create = page.getByRole("button", { name: "Add instrument", exact: true });
   if (await create.isVisible()) await create.click();
   const name = page.getByLabel("Instrument name", { exact: true });
   await name.fill("Unfinished tax rules instrument");
   await rulesLink.click();
   await rules.getByRole("button", { name: "Back to instrument form" }).click();
+  await expect(page.getByRole("heading", { name: "Instruments", exact: true, level: 1 })).toBeVisible();
   await expect(rulesLink).toBeFocused();
   await expect(name).toHaveValue("Unfinished tax rules instrument");
 });

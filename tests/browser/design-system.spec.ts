@@ -7,7 +7,7 @@ test("instrument provider disclosure works with the keyboard and preserves confi
     eodhdTicker: "DISC", eodhdExchange: "MI", eodhdQuotationConfirmed: true,
   } })).json();
   await openApp(page);
-  await page.getByRole("button", { name: "Accounts & instruments", exact: true }).click();
+  await page.getByRole("button", { name: "Instruments", exact: true }).click();
   const row = page.getByRole("row").filter({ hasText: "Disclosure ETF" });
   await expect(row.getByText(instrument.id, { exact: true })).toBeHidden();
   await row.getByText("CSV ID", { exact: true }).click();
@@ -29,14 +29,20 @@ test("instrument provider disclosure works with the keyboard and preserves confi
   expect(saved.eodhdQuotationConfirmed).toBe(true);
 });
 
-test("empty automatic pricing leads to instrument configuration without irrelevant selection controls", async ({ page }) => {
-  await page.route("**/api/instruments", route => route.fulfill({ json: [] }));
+test("empty automatic pricing leads to instrument configuration without irrelevant selection controls", async ({ page, request }) => {
+  const instrument = await request.post("/api/instruments", {
+    data: { name: "Unconfigured ETF", assetType: "etf", quotation: "per-unit" },
+  });
+  expect(instrument.status()).toBe(201);
+  const record = await instrument.json();
+  await page.route("**/api/instruments", route => route.fulfill({ json: [record] }));
   await page.route("**/api/eodhd/status", route => route.fulfill({ json: { configured: true } }));
   await openApp(page);
   await page.getByRole("button", { name: "Automatic pricing", exact: true }).click();
   await expect(page.getByRole("button", { name: "Select all", exact: true })).toBeHidden();
-  await page.getByRole("button", { name: "Configure instruments", exact: true }).click();
-  await expect(page.getByRole("heading", { name: "Instruments", exact: true })).toBeFocused();
+  await page.getByRole("button", { name: "Configure instruments", exact: true }).press("Enter");
+  await expect(page.getByRole("heading", { name: "Instruments", exact: true, level: 1 })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Saved instruments", exact: true })).toBeFocused();
   await expect(page.locator("summary").filter({ hasText: "EODHD provider" })).toBeVisible();
 });
 

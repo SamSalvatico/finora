@@ -30,7 +30,7 @@ test("calendar selection preserves typed dates, validation, and optional empty d
   await expect(date).toHaveValue("29/02/2024");
   const saved = (await (await request.get("/api/transactions")).json()).find((row: any) => row.accountId === a.id && row.date === "2024-02-29");
   expect(saved.date).toBe("2024-02-29");
-  await page.getByRole("button", { name: "Accounts & instruments", exact: true }).click();
+  await page.getByRole("button", { name: "Accounts", exact: true }).click();
   await page.getByRole("button", { name: "Add account", exact: true }).click();
   await page.getByLabel("Account name").fill("Open dates calendar");
   await page.getByLabel("Institution", { exact: true }).fill("Test bank");
@@ -45,7 +45,7 @@ test("calendar selection preserves typed dates, validation, and optional empty d
 });
 
 for (const width of [1280, 1440]) {
-  test(`desktop tasks and all seven screens remain usable at ${width}px`, async ({ page, request }) => {
+  test(`desktop record workflows remain usable at ${width}px`, async ({ page, request }) => {
     test.setTimeout(60000);
     await page.setViewportSize({ width, height: 1000 });
     const errors: string[] = [];
@@ -129,15 +129,17 @@ for (const width of [1280, 1440]) {
     await page.locator('[data-report="profit-loss"] > summary').click();
     await page.locator('[data-report="holdings"] > summary').click();
     await shot("reports-expanded");
-    await page.getByRole("button", { name: "Accounts & instruments", exact: true }).click();
+    await page.getByRole("button", { name: "Instruments", exact: true }).click();
     const instrumentTable = page.getByRole("table", { name: "Instruments", exact: true });
     const name = instrumentTable.getByRole("row").filter({ hasText: longName });
     await expect(name).toContainText("EUR per unit");
     await expect(name.getByRole("button", { name: "Edit instrument", exact: true })).toHaveText("Edit");
-    await shot("metadata");
+    await shot("instruments");
     await name.getByRole("button", { name: "Edit instrument", exact: true }).click();
     await shot("instrument-editor");
     await page.getByRole("button", { name: "Hide instrument form", exact: true }).click();
+    await page.getByRole("button", { name: "Accounts", exact: true }).click();
+    await shot("accounts");
     await page.getByRole("button", { name: "Add account", exact: true }).click();
     await expect(page.getByRole("button", { name: "Open calendar for Tracking end", exact: true })).toBeVisible();
     await shot("account-editor");

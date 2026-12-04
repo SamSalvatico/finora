@@ -1179,6 +1179,7 @@ button.primary:hover:not(:disabled), button.primary:active:not(:disabled) { back
 #main-navigation button { color: #d9dce5; padding: 12px 14px; border-radius: 12px; font-size: .9rem; }
 #main-navigation button:hover:not(:disabled) { background: #353944; border-color: transparent; }
 #main-navigation button[aria-current="page"] { background: var(--brand); color: var(--graphite); }
+#main-navigation button[aria-current="page"]:hover:not(:disabled) { background: var(--brand-hover); }
 .navigation-toggle { display: none; }
 main { padding: 32px 36px 48px; }
 footer { margin-left: 224px; border: 0; }
@@ -1187,6 +1188,7 @@ footer { margin-left: 224px; border: 0; }
 .record-workspace .section-heading p { max-width: 65ch; font-size: var(--text-small); }
 .records-surface { background: var(--surface); border-radius: var(--radius-panel); }
 .records-surface .record-heading { background: var(--brand); padding: 16px 22px; border-radius: var(--radius-panel) var(--radius-panel) 0 0; margin: 24px 0 0; }
+.record-heading-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
 .record-heading .primary { background: var(--graphite); border-color: var(--graphite); color: #fff; }
 .record-heading .primary:hover:not(:disabled) { background: #353944; border-color: #353944; }
 .records-surface > .success:not(:empty) { padding: 12px 22px 0; }
@@ -1217,6 +1219,7 @@ footer { margin-left: 224px; border: 0; }
 .record-workspace .saved-table td { vertical-align: middle; padding: 18px 10px; overflow-wrap: normal; }
 .record-workspace .saved-table th { padding: 10px; }
 .transaction-context { margin-top: 6px; }
+.transaction-amount small { display: block; color: var(--muted); font-size: var(--text-caption); white-space: normal; }
 .compact-columns .saved-transactions :is(th, td):is(:nth-child(1), :nth-child(2), :nth-child(4), :nth-child(8), :nth-child(10), :nth-child(11)) { display: none; }
 .expanded-columns .transaction-context { display: none; }
 .record-workspace .saved-transactions .row-actions { display: flex; gap: 2px; align-items: center; }
@@ -1281,6 +1284,7 @@ footer { margin-left: 224px; border: 0; }
   .transaction-workspace .saved-transactions tr { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); padding: 16px; background: var(--canvas); border-radius: 12px; gap: 12px; }
   .transaction-workspace .saved-transactions td { display: block; padding: 0; border: 0; min-width: 0; text-align: left; white-space: normal; overflow-wrap: anywhere; }
   .transaction-workspace .saved-transactions td::before { content: attr(data-label); display: block; color: var(--muted); font-size: var(--text-caption); margin-bottom: 3px; }
+  .transaction-workspace .saved-transactions .transaction-amount::before { display: none; }
   .transaction-workspace .saved-transactions td:nth-child(3) { grid-column: 1 / -1; }
   .transaction-workspace .saved-transactions .record-name { min-width: 0; }
   .transaction-workspace .saved-transactions .row-action-cell { grid-column: 1 / -1; position: static; background: transparent; }

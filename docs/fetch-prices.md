@@ -7,8 +7,8 @@ Vault In Time retrieves daily EUR closing prices for the listings you configure.
 1. Copy `apps/api/.env.sample` to `apps/api/.env`.
 2. Set `EODHD_API_KEY` in `apps/api/.env`.
 3. Restart the server.
-4. Open **Accounts & instruments**.
-5. Set the EODHD ticker and exchange for the instrument.
+4. Open **Instruments** under **Manage**, or select **Configure instruments** from **Automatic pricing**.
+5. Edit the instrument and expand **EODHD provider**. Set the ticker and exchange.
 6. Confirm that the instrument's quotation convention matches the listing.
 
 **Market** is an optional description. The ticker and exchange identify the listing. Vault In Time checks the listing currency and uses the quote units from EODHD.

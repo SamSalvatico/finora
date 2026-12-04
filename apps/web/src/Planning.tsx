@@ -108,7 +108,7 @@ export function Planning({ accounts, revision, loaded, onPendingChange }: { acco
         <form className="report-section-content" onSubmit={event => { event.preventDefault(); void saveTargets(); }}>
           <fieldset disabled={saving} className="planning-settings">
             <div><h3>Account selection</h3><p className="field-help">Select every account to include. New accounts stay excluded until you select and save them.</p>
-              {!accounts.length && <p className="notice planning-warning">Add an account in Accounts &amp; instruments, then return here.</p>}
+              {!accounts.length && <p className="notice planning-warning">Add an account in Accounts, then return here.</p>}
               <div className="planning-accounts">{accounts.map(account => <label className="checkbox" key={account.id}><input type="checkbox" checked={accountIds.includes(account.id)} onChange={event => { setAccountIds(ids => event.target.checked ? [...ids, account.id] : ids.filter(id => id !== account.id)); setSavedMessage(""); }} />{account.name}</label>)}
               {unknownAccounts.map(id => <label className="checkbox incomplete" key={id}><input type="checkbox" checked onChange={() => setAccountIds(ids => ids.filter(value => value !== id))} />{accountName(id)} — clear this selection and review scope.</label>)}</div>
             </div>
@@ -140,7 +140,7 @@ export function Planning({ accounts, revision, loaded, onPendingChange }: { acco
           {plan.blockers.length > 0 && <div className="notice planning-warning"><strong>Recommendations unavailable</strong><ul>{plan.blockers.map(blocker => <li key={blocker}>{blocker}</li>)}</ul></div>}
           <p className="field-help"><strong>Price source dates:</strong> {sourceDates.length ? sourceDates.map(displayDate).join(" · ") : "No recorded prices for open holdings in this selection."}</p>
           {stale && <p className="notice planning-warning">Older prices are carried forward. Source dates below use the {staleDays}-calendar-day observation cutoff at {displayDate(plan.date)}.</p>}
-          {unspecified && <p className="notice planning-warning"><strong>Review Unspecified holdings</strong>. Their full values remain in the allocation. Classify them in Accounts &amp; instruments when known.</p>}
+          {unspecified && <p className="notice planning-warning"><strong>Review Unspecified holdings</strong>. Their full values remain in the allocation. Set their classifications in Instruments when known.</p>}
           <dl className="comparison"><div><dt>{plan.complete ? "Current investments" : "Known investment subtotal (partial)"}</dt><dd>{money(plan.complete ? plan.currentTotal : plan.knownSubtotal)}</dd></div><div><dt>Added contribution</dt><dd>{money(plan.contribution)}</dd></div><div><dt>Projected investments</dt><dd>{money(plan.projectedTotal)}</dd></div></dl>
           {plan.complete && (plan.currentTotal === "0" || plan.projectedTotal === "0") && <p className="field-help">Weights are unavailable when their investment total is zero. Targets remain visible.</p>}
           <p className="field-help">All values and proposed purchases are in EUR. Deviations are projected value minus target: positive is above target, negative is below.</p>

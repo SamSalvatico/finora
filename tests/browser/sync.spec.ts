@@ -116,7 +116,7 @@ test("an automatic merge retains a blurred draft in another browser tab and prev
   const other = await context.newPage();
   try {
     await openApp(other);
-    await other.getByRole("button", { name: "Accounts & instruments" }).click();
+    await other.getByRole("button", { name: "Accounts" }).click();
     await other.getByRole("button", { name: "Add account", exact: true }).click();
     const name = other.getByLabel("Account name");
     await name.fill("Unsaved bank");
@@ -286,7 +286,7 @@ test("conflicts retain failed corrections and permit financial browsing and expo
   await expect(page.getByRole("alert")).toContainText("frontier changed");
   await expect(draft).toHaveValue(value);
   await page
-    .getByRole("button", { name: "Accounts & instruments", exact: true })
+    .getByRole("button", { name: "Accounts", exact: true })
     .click();
   await expect(
     page.getByRole("button", { name: /^(?:Add account|Hide account form)$/ }),

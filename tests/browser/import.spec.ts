@@ -25,7 +25,7 @@ test("instrument CSV previews and saves a default broker and a blank manual tax 
   defaultBrokerId: a.id,
   taxHistory: [{ mode: "manual", manualRate: null }],
  });
- await page.getByRole("button", { name: "Accounts & instruments", exact: true }).click();
+ await page.getByRole("button", { name: "Instruments", exact: true }).click();
  await expect(page.getByRole("row").filter({ hasText: "CSV assigned ETF" })).toContainText(a.name);
 });
 

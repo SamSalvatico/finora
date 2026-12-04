@@ -30,7 +30,7 @@ Vault In Time uses the latest available price or cash snapshot on or before each
 
 A missing price or cash snapshot makes the combined valuation incomplete. Vault In Time shows a known subtotal where possible. An explicit zero is a known value. Missing cash does not prevent profit or loss calculations for fully priced investments.
 
-If a broker never holds cash, turn off **This account holds cash** in **Accounts & instruments**. The report still includes the investments in that account.
+If a broker never holds cash, turn off **This account holds cash** in **Accounts**. The report still includes the investments in that account.
 
 Allocation percentages require a complete valuation, a positive total, and no negative balances. If these conditions fail, the report shows values in EUR. Cash has its own category. Historical allocations use the current instrument classifications.
 

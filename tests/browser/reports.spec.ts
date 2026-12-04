@@ -311,7 +311,7 @@ test("period comparison distinguishes a missing end price from a zero starting v
   await expect(page.getByText(/Wealth change is unavailable/)).toHaveCount(0);
 });
 
-test("financial tables round displayed values while editing and saving retain exact precision", async ({ page, request }) => {
+test("transaction inputs retain exact precision while holdings displays round", async ({ page, request }) => {
   const { a, i } = await seed(request, "ui-rounding");
   const quote = "108.8315789473684210526315789473684210526", quantity = "3.12345";
   const saved = await request.post("/api/transactions", { data: { accountId: a.id, instrumentId: i.id, date: "2024-01-01", action: "buy", quantity, quote, fee: "0", transactionRef: "rounding-precision" } });
@@ -320,8 +320,8 @@ test("financial tables round displayed values while editing and saving retain ex
   await openApp(page);
   await page.getByRole("button", { name: "More columns", exact: true }).click();
   const row = page.getByRole("table", { name: "Saved transactions" }).getByRole("row").filter({ hasText: "rounding-precision" });
-  await expect(row.locator('[data-label="Quantity / nominal"]')).toHaveText("3.12");
-  await expect(row.locator('[data-label="Quote"]')).toHaveText("108.83");
+  await expect(row.locator('[data-label="Quantity / nominal"]')).toHaveText(quantity);
+  await expect(row.locator('[data-label="Quote"]')).toHaveText(quote);
   await expect(row.locator('[data-label="Fee"]')).toHaveText("0.00");
   await row.getByRole("button", { name: "Edit", exact: true }).click();
   await expect(page.getByLabel("Quote", { exact: true })).toHaveValue(quote);
@@ -481,7 +481,7 @@ test("a broker can opt out of cash while remaining in all-account reports", asyn
   await request.post("/api/transactions", { data: { accountId: a.id, instrumentId: i.id, date: "2026-01-01", action: "buy", quantity: "2", quote: "3", fee: "0" } });
   expect((await request.patch(`/api/prices/${i.id}/2026-01-01`, { data: { quote: "4" } })).ok()).toBeTruthy();
   await openApp(page);
-  await page.getByRole("button", { name: "Accounts & instruments", exact: true }).click();
+  await page.getByRole("button", { name: "Accounts", exact: true }).click();
   await page.getByRole("row").filter({ has: page.getByRole("cell").filter({ hasText: a.id }) }).getByRole("button", { name: "Edit account", exact: true }).click();
   await expect(page.getByLabel("This account holds cash")).toBeChecked();
   await page.getByLabel("This account holds cash").uncheck();

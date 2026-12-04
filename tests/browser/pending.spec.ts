@@ -69,13 +69,14 @@ test("pending row save protects fields, row actions and the new-row shortcut", a
   await expect(page.getByRole("status")).toContainText("Saved");
   await expect(page.getByRole("button", { name: "Add transaction", exact: true })).toBeFocused();
 });
-test("pending metadata save protects both forms and navigation", async ({
+test("pending account save protects the form and navigation", async ({
   page,
+  request,
 }) => {
+  await seed(request, "pending-account");
   await openApp(page);
-  await page.getByRole("button", { name: "Accounts & instruments" }).click();
+  await page.getByRole("button", { name: "Accounts", exact: true }).click();
   await page.getByRole("button", { name: "Add account", exact: true }).click();
-  await page.getByRole("button", { name: "Add instrument", exact: true }).click();
   await page.getByLabel("Account name").fill("Pending metadata");
   await page.getByLabel("Institution").fill("Bank");
   const pending = await delay(page, "/api/accounts");
@@ -85,7 +86,7 @@ test("pending metadata save protects both forms and navigation", async ({
       .click();
     await pending.started;
     await expect(page.getByLabel("Account name")).toBeDisabled();
-    await expect(page.getByLabel("Instrument name")).toBeDisabled();
+    await expect(page.getByRole("button", { name: "Instruments", exact: true })).toBeDisabled();
     await expect(
       page.getByRole("button", { name: "Transactions", exact: true }),
     ).toBeDisabled();
